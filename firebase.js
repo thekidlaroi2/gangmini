@@ -24,7 +24,7 @@ import {
 /* ===== FIREBASE CONFIG ===== */
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCIeY1NhDbtYo3Nx72FgNeAUX5Vq_U5pbg",
+  apiKey: "AIzaSyCIeW1NhDbtYo3Nx72FgNeAUX5Vq_U5pbg",
   authDomain: "gangmini-53dfd.firebaseapp.com",
   databaseURL: "https://gangmini-53dfd-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "gangmini-53dfd",
