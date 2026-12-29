@@ -60,15 +60,6 @@ const avatarDefaults = {
   glasses: "none"
 };
 
-  species: "human",
-  hair: "short",
-  hairColor: "#49305f",
-  face: "smile",
-  outfit: "hoodie",
-  outfitColor: "#9b7cff",
-  hat: "none",
-  glasses: "none"
-};
 
 let avatar = {
   ...avatarDefaults,
