@@ -47,16 +47,28 @@ function ui(html) {
 /* ===== PIXEL AVATAR ===== */
 
 const avatarDefaults = {
+ 
+/* ===== PIXEL AVATAR CUSTOMIZATION ===== */
+
+const avatarDefaults = {
+  species: "human",
   hair: "short",
   hairColor: "#49305f",
   face: "smile",
   outfit: "hoodie",
-  outfitColor: "#9b7cff"
+  outfitColor: "#9b7cff",
+  hat: "none",
+  glasses: "none"
 };
 
-let avatar = {
+const avatar = {
   ...avatarDefaults,
   ...JSON.parse(localStorage.getItem("guildAvatar") || "{}")
+};
+
+const avatarPalettes = {
+  hairColor: ["#302c35","#49305f","#d9a45b","#e8d5b4","#b56a82","#8b5e3c","#d8d8e8","#e58b52"],
+  outfitColor: ["#9b7cff","#54e4ef","#ff82bd","#6be0ad","#f1c76b","#e8d5b4","#39445e","#ef7777"]
 };
 
 function saveAvatar() {
@@ -64,43 +76,118 @@ function saveAvatar() {
 }
 
 function pixelCharacter() {
-  const hairColors = {
-    "#49305f": "#49305f",
-    "#302c35": "#302c35",
-    "#d9a45b": "#d9a45b",
-    "#e8d5b4": "#e8d5b4",
-    "#b56a82": "#b56a82"
-  };
+  const pick = (key, values, fallback) =>
+    values.includes(avatar[key]) ? avatar[key] : fallback;
 
-  const hair = hairColors[avatar.hairColor] || "#49305f";
-  const outfit = avatar.outfitColor || "#9b7cff";
+  const species = pick("species",
+    ["human","cat","bunny","bear","frog","ghost"], "human");
+
+  const hair = pick("hair",
+    ["short","bob","long","pony","curly","twin","none"], "short");
+
+  const face = pick("face",
+    ["smile","wink","shy","sleepy","surprised"], "smile");
+
+  const outfit = pick("outfit",
+    ["hoodie","shirt","knit","overalls","pajamas","uniform","wizard"], "hoodie");
+
+  const hat = pick("hat",
+    ["none","beanie","beret","cap","crown","flower"], "none");
+
+  const glasses = pick("glasses",
+    ["none","round","square","star"], "none");
+
+  const hairColor = avatarPalettes.hairColor.includes(avatar.hairColor)
+    ? avatar.hairColor : "#49305f";
+
+  const outfitColor = avatarPalettes.outfitColor.includes(avatar.outfitColor)
+    ? avatar.outfitColor : "#9b7cff";
+
+  let ears = "";
+
+  if (species === "cat") {
+    ears = `
+      <rect x="20" y="10" width="16" height="24" fill="#f2c7a5"/>
+      <rect x="64" y="10" width="16" height="24" fill="#f2c7a5"/>
+      <rect x="24" y="16" width="8" height="12" fill="#e99baa"/>
+      <rect x="68" y="16" width="8" height="12" fill="#e99baa"/>
+    `;
+  } else if (species === "bunny") {
+    ears = `
+      <rect x="28" y="0" width="12" height="32" fill="#f2c7a5"/>
+      <rect x="56" y="0" width="12" height="32" fill="#f2c7a5"/>
+      <rect x="32" y="8" width="4" height="18" fill="#e99baa"/>
+      <rect x="60" y="8" width="4" height="18" fill="#e99baa"/>
+    `;
+  } else if (species === "bear") {
+    ears = `
+      <rect x="16" y="20" width="20" height="20" fill="#b98568"/>
+      <rect x="60" y="20" width="20" height="20" fill="#b98568"/>
+      <rect x="22" y="26" width="8" height="8" fill="#e9b7a0"/>
+      <rect x="66" y="26" width="8" height="8" fill="#e9b7a0"/>
+    `;
+  } else if (species === "frog") {
+    ears = `
+      <rect x="20" y="16" width="20" height="20" fill="#72c88b"/>
+      <rect x="56" y="16" width="20" height="20" fill="#72c88b"/>
+      <rect x="26" y="20" width="8" height="8" fill="#ffffff"/>
+      <rect x="62" y="20" width="8" height="8" fill="#ffffff"/>
+      <rect x="30" y="24" width="4" height="8" fill="#25243b"/>
+      <rect x="66" y="24" width="4" height="8" fill="#25243b"/>
+    `;
+  }
 
   let hairShape = "";
 
-  if (avatar.hair === "short") {
-    hairShape = `
-      <rect x="28" y="12" width="40" height="8" fill="${hair}"/>
-      <rect x="20" y="20" width="56" height="12" fill="${hair}"/>
-      <rect x="16" y="28" width="8" height="16" fill="${hair}"/>
-      <rect x="72" y="28" width="8" height="16" fill="${hair}"/>
-    `;
-  } else if (avatar.hair === "long") {
-    hairShape = `
-      <rect x="28" y="12" width="40" height="8" fill="${hair}"/>
-      <rect x="20" y="20" width="56" height="16" fill="${hair}"/>
-      <rect x="16" y="28" width="8" height="52" fill="${hair}"/>
-      <rect x="72" y="28" width="8" height="52" fill="${hair}"/>
-      <rect x="24" y="28" width="48" height="8" fill="${hair}"/>
-    `;
-  } else {
-    hairShape = `
-      <rect x="24" y="12" width="48" height="8" fill="${hair}"/>
-      <rect x="16" y="20" width="64" height="16" fill="${hair}"/>
-      <rect x="16" y="28" width="8" height="24" fill="${hair}"/>
-      <rect x="72" y="28" width="8" height="24" fill="${hair}"/>
-      <rect x="32" y="28" width="16" height="8" fill="${hair}"/>
-    `;
-  }
+  const hairStyles = {
+    short: `
+      <rect x="28" y="12" width="40" height="8" fill="${hairColor}"/>
+      <rect x="20" y="20" width="56" height="12" fill="${hairColor}"/>
+      <rect x="16" y="28" width="8" height="20" fill="${hairColor}"/>
+      <rect x="72" y="28" width="8" height="20" fill="${hairColor}"/>
+    `,
+    bob: `
+      <rect x="24" y="12" width="48" height="12" fill="${hairColor}"/>
+      <rect x="16" y="24" width="64" height="24" fill="${hairColor}"/>
+      <rect x="16" y="40" width="8" height="28" fill="${hairColor}"/>
+      <rect x="72" y="40" width="8" height="28" fill="${hairColor}"/>
+      <rect x="24" y="28" width="48" height="8" fill="${hairColor}"/>
+    `,
+    long: `
+      <rect x="24" y="12" width="48" height="12" fill="${hairColor}"/>
+      <rect x="16" y="24" width="64" height="16" fill="${hairColor}"/>
+      <rect x="16" y="32" width="8" height="64" fill="${hairColor}"/>
+      <rect x="72" y="32" width="8" height="64" fill="${hairColor}"/>
+      <rect x="24" y="28" width="48" height="8" fill="${hairColor}"/>
+    `,
+    pony: `
+      <rect x="24" y="12" width="48" height="12" fill="${hairColor}"/>
+      <rect x="16" y="24" width="64" height="16" fill="${hairColor}"/>
+      <rect x="16" y="32" width="8" height="32" fill="${hairColor}"/>
+      <rect x="72" y="32" width="8" height="32" fill="${hairColor}"/>
+      <rect x="72" y="12" width="16" height="16" fill="${hairColor}"/>
+      <rect x="80" y="24" width="8" height="24" fill="${hairColor}"/>
+    `,
+    curly: `
+      <rect x="24" y="8" width="48" height="16" fill="${hairColor}"/>
+      <rect x="16" y="20" width="64" height="24" fill="${hairColor}"/>
+      <rect x="12" y="28" width="12" height="20" fill="${hairColor}"/>
+      <rect x="72" y="28" width="12" height="20" fill="${hairColor}"/>
+      <rect x="28" y="32" width="12" height="8" fill="${hairColor}"/>
+      <rect x="52" y="28" width="12" height="12" fill="${hairColor}"/>
+    `,
+    twin: `
+      <rect x="24" y="12" width="48" height="12" fill="${hairColor}"/>
+      <rect x="16" y="24" width="64" height="16" fill="${hairColor}"/>
+      <rect x="8" y="28" width="16" height="36" fill="${hairColor}"/>
+      <rect x="72" y="28" width="16" height="36" fill="${hairColor}"/>
+      <rect x="12" y="56" width="8" height="12" fill="${hairColor}"/>
+      <rect x="76" y="56" width="8" height="12" fill="${hairColor}"/>
+    `,
+    none: ""
+  };
+
+  hairShape = hairStyles[hair];
 
   const faces = {
     smile: `
@@ -110,53 +197,199 @@ function pixelCharacter() {
       <rect x="24" y="56" width="8" height="4" fill="#f19aab"/>
       <rect x="64" y="56" width="8" height="4" fill="#f19aab"/>
     `,
-    cute: `
-      <rect x="32" y="44" width="8" height="12" fill="#29243a"/>
-      <rect x="56" y="44" width="8" height="12" fill="#29243a"/>
+    wink: `
+      <rect x="32" y="48" width="8" height="4" fill="#29243a"/>
+      <rect x="56" y="44" width="8" height="8" fill="#29243a"/>
       <rect x="40" y="60" width="16" height="4" fill="#bd667d"/>
       <rect x="24" y="56" width="8" height="4" fill="#f19aab"/>
       <rect x="64" y="56" width="8" height="4" fill="#f19aab"/>
     `,
-    calm: `
+    shy: `
+      <rect x="32" y="48" width="8" height="4" fill="#29243a"/>
+      <rect x="56" y="48" width="8" height="4" fill="#29243a"/>
+      <rect x="44" y="60" width="8" height="4" fill="#bd667d"/>
+      <rect x="24" y="56" width="12" height="6" fill="#f19aab"/>
+      <rect x="60" y="56" width="12" height="6" fill="#f19aab"/>
+    `,
+    sleepy: `
       <rect x="32" y="48" width="8" height="4" fill="#29243a"/>
       <rect x="56" y="48" width="8" height="4" fill="#29243a"/>
       <rect x="40" y="60" width="16" height="4" fill="#bd667d"/>
+    `,
+    surprised: `
+      <rect x="32" y="44" width="8" height="12" fill="#29243a"/>
+      <rect x="56" y="44" width="8" height="12" fill="#29243a"/>
+      <rect x="44" y="60" width="8" height="8" fill="#bd667d"/>
     `
   };
 
   const outfits = {
     hoodie: `
-      <rect x="24" y="88" width="48" height="32" fill="${outfit}"/>
-      <rect x="32" y="80" width="32" height="12" fill="${outfit}"/>
+      <rect x="24" y="88" width="48" height="32" fill="${outfitColor}"/>
+      <rect x="32" y="80" width="32" height="12" fill="${outfitColor}"/>
       <rect x="40" y="92" width="16" height="8" fill="#ffffff55"/>
       <rect x="44" y="100" width="8" height="12" fill="#ffffff55"/>
     `,
     shirt: `
-      <rect x="24" y="88" width="48" height="32" fill="${outfit}"/>
-      <rect x="32" y="80" width="32" height="12" fill="${outfit}"/>
+      <rect x="24" y="88" width="48" height="32" fill="${outfitColor}"/>
+      <rect x="32" y="80" width="32" height="12" fill="${outfitColor}"/>
       <rect x="44" y="88" width="8" height="32" fill="#ffffff55"/>
     `,
-    sweater: `
-      <rect x="20" y="88" width="56" height="32" fill="${outfit}"/>
-      <rect x="32" y="80" width="32" height="12" fill="${outfit}"/>
+    knit: `
+      <rect x="20" y="88" width="56" height="32" fill="${outfitColor}"/>
+      <rect x="32" y="80" width="32" height="12" fill="${outfitColor}"/>
       <rect x="28" y="96" width="48" height="4" fill="#ffffff55"/>
+      <rect x="28" y="108" width="48" height="4" fill="#ffffff55"/>
+    `,
+    overalls: `
+      <rect x="24" y="88" width="48" height="32" fill="#6c8ec7"/>
+      <rect x="32" y="80" width="12" height="24" fill="${outfitColor}"/>
+      <rect x="52" y="80" width="12" height="24" fill="${outfitColor}"/>
+      <rect x="40" y="100" width="16" height="8" fill="#ffffff55"/>
+    `,
+    pajamas: `
+      <rect x="20" y="88" width="56" height="32" fill="#9bb5cf"/>
+      <rect x="32" y="80" width="32" height="12" fill="#9bb5cf"/>
+      <rect x="32" y="96" width="8" height="8" fill="#ffffff"/>
+      <rect x="56" y="108" width="8" height="8" fill="#ffffff"/>
+    `,
+    uniform: `
+      <rect x="24" y="88" width="48" height="32" fill="#39445e"/>
+      <rect x="32" y="80" width="32" height="12" fill="#39445e"/>
+      <rect x="44" y="88" width="8" height="20" fill="#ffffff"/>
+      <rect x="36" y="88" width="8" height="8" fill="#ffffff"/>
+      <rect x="52" y="88" width="8" height="8" fill="#ffffff"/>
+    `,
+    wizard: `
+      <rect x="20" y="88" width="56" height="32" fill="#49305f"/>
+      <rect x="32" y="80" width="32" height="12" fill="#49305f"/>
+      <rect x="44" y="92" width="8" height="8" fill="#f1c76b"/>
+      <rect x="44" y="104" width="8" height="8" fill="#f1c76b"/>
     `
   };
 
+  let hatShape = "";
+
+  const hats = {
+    none: "",
+    beanie: `
+      <rect x="24" y="4" width="48" height="16" fill="#e68cae"/>
+      <rect x="20" y="16" width="56" height="8" fill="#e68cae"/>
+      <rect x="44" y="0" width="8" height="8" fill="#ffffff"/>
+    `,
+    beret: `
+      <rect x="20" y="8" width="48" height="12" fill="#c76c7d"/>
+      <rect x="32" y="0" width="32" height="12" fill="#c76c7d"/>
+      <rect x="60" y="4" width="8" height="8" fill="#c76c7d"/>
+    `,
+    cap: `
+      <rect x="24" y="8" width="48" height="12" fill="#54a8c8"/>
+      <rect x="16" y="16" width="64" height="8" fill="#54a8c8"/>
+      <rect x="64" y="20" width="20" height="4" fill="#54a8c8"/>
+    `,
+    crown: `
+      <rect x="28" y="4" width="40" height="16" fill="#f1c76b"/>
+      <rect x="24" y="12" width="48" height="8" fill="#f1c76b"/>
+      <rect x="28" y="0" width="8" height="8" fill="#ffffff"/>
+      <rect x="44" y="0" width="8" height="8" fill="#ffffff"/>
+      <rect x="60" y="0" width="8" height="8" fill="#ffffff"/>
+    `,
+    flower: `
+      <rect x="68" y="24" width="8" height="8" fill="#ff82bd"/>
+      <rect x="60" y="16" width="8" height="8" fill="#ff82bd"/>
+      <rect x="76" y="16" width="8" height="8" fill="#ff82bd"/>
+      <rect x="68" y="8" width="8" height="8" fill="#ff82bd"/>
+      <rect x="68" y="16" width="8" height="8" fill="#f1c76b"/>
+    `
+  };
+
+  let glassesShape = "";
+
+  const glassesStyles = {
+    none: "",
+    round: `
+      <rect x="28" y="42" width="16" height="16" fill="none" stroke="#29243a" stroke-width="3"/>
+      <rect x="52" y="42" width="16" height="16" fill="none" stroke="#29243a" stroke-width="3"/>
+      <rect x="44" y="48" width="8" height="3" fill="#29243a"/>
+    `,
+    square: `
+      <rect x="28" y="42" width="16" height="12" fill="none" stroke="#29243a" stroke-width="3"/>
+      <rect x="52" y="42" width="16" height="12" fill="none" stroke="#29243a" stroke-width="3"/>
+      <rect x="44" y="46" width="8" height="3" fill="#29243a"/>
+    `,
+    star: `
+      <text x="27" y="56" font-size="17" fill="#f1c76b">★</text>
+      <text x="53" y="56" font-size="17" fill="#f1c76b">★</text>
+    `
+  };
+
+  hatShape = hats[hat];
+  glassesShape = glassesStyles[glasses];
+
+  const headColor = species === "frog" ? "#72c88b" :
+    species === "bear" ? "#b98568" :
+    species === "ghost" ? "#e8ecff" : "#f2c7a5";
+
+  const ghostBody = species === "ghost" ? `
+    <rect x="24" y="88" width="48" height="24" fill="#e8ecff"/>
+    <rect x="16" y="96" width="8" height="16" fill="#e8ecff"/>
+    <rect x="72" y="96" width="8" height="16" fill="#e8ecff"/>
+    <rect x="24" y="112" width="12" height="8" fill="#e8ecff"/>
+    <rect x="44" y="112" width="12" height="8" fill="#e8ecff"/>
+    <rect x="64" y="112" width="8" height="8" fill="#e8ecff"/>
+  ` : outfits[outfit];
+
   return `
-    <svg class="pixel-character" viewBox="0 0 96 140"
+    <svg class="pixel-character" viewBox="0 0 100 145"
       xmlns="http://www.w3.org/2000/svg"
       shape-rendering="crispEdges">
-      <rect x="24" y="20" width="48" height="52" fill="#f2c7a5"/>
+      ${ears}
+      ${species === "ghost" ? `
+        <rect x="24" y="20" width="48" height="64" fill="#e8ecff"/>
+        <rect x="16" y="32" width="8" height="40" fill="#e8ecff"/>
+        <rect x="72" y="32" width="8" height="40" fill="#e8ecff"/>
+      ` : `
+        <rect x="24" y="20" width="48" height="52" fill="${headColor}"/>
+      `}
       ${hairShape}
-      ${faces[avatar.face] || faces.smile}
-      <rect x="16" y="80" width="64" height="8" fill="#f2c7a5"/>
-      ${outfits[avatar.outfit] || outfits.hoodie}
-      <rect x="32" y="120" width="12" height="12" fill="#d6d8e8"/>
-      <rect x="52" y="120" width="12" height="12" fill="#d6d8e8"/>
-      <rect x="28" y="132" width="20" height="4" fill="#34344c"/>
-      <rect x="48" y="132" width="20" height="4" fill="#34344c"/>
+      ${faces[face]}
+      ${glassesShape}
+      ${hatShape}
+      ${species === "ghost" ? "" : `
+        <rect x="16" y="80" width="64" height="8" fill="${headColor}"/>
+      `}
+      ${ghostBody}
+      ${species === "ghost" ? "" : `
+        <rect x="32" y="120" width="12" height="12" fill="#d6d8e8"/>
+        <rect x="52" y="120" width="12" height="12" fill="#d6d8e8"/>
+        <rect x="28" y="132" width="20" height="4" fill="#34344c"/>
+        <rect x="48" y="132" width="20" height="4" fill="#34344c"/>
+      `}
     </svg>
+  `;
+}
+
+function avatarOptionGroup(title, type, options) {
+  return `
+    <div class="avatar-section">
+      <h4>${title}</h4>
+      <div class="avatar-options">
+        ${options.map(option => {
+          const value = option.value;
+          const isColor = type.includes("Color");
+          return `
+            <button
+              class="${avatar[type] === value ? "active" : ""} ${isColor ? "color-option" : ""}"
+              data-type="${type}"
+              data-value="${value}"
+              ${isColor ? `style="--swatch:${value}" title="${value}"` : ""}
+            >
+              ${isColor ? "" : option.label}
+            </button>
+          `;
+        }).join("")}
+      </div>
+    </div>
   `;
 }
 
@@ -171,58 +404,79 @@ function renderDashboard() {
     if (stats) stats.after(dashboard);
   }
 
+  const options = [
+    avatarOptionGroup("🐾 캐릭터 종류", "species", [
+      {value:"human",label:"🧑 사람"},
+      {value:"cat",label:"🐱 고양이"},
+      {value:"bunny",label:"🐰 토끼"},
+      {value:"bear",label:"🐻 곰"},
+      {value:"frog",label:"🐸 개구리"},
+      {value:"ghost",label:"👻 유령"}
+    ]),
+    avatarOptionGroup("💇 헤어스타일", "hair", [
+      {value:"short",label:"숏컷"},
+      {value:"bob",label:"단발"},
+      {value:"long",label:"긴 머리"},
+      {value:"pony",label:"포니테일"},
+      {value:"curly",label:"곱슬"},
+      {value:"twin",label:"양갈래"},
+      {value:"none",label:"민머리"}
+    ]),
+    avatarOptionGroup("🎨 헤어 컬러", "hairColor",
+      avatarPalettes.hairColor.map(value => ({value}))),
+    avatarOptionGroup("😊 표정", "face", [
+      {value:"smile",label:"😊"},
+      {value:"wink",label:"😉"},
+      {value:"shy",label:"🥺"},
+      {value:"sleepy",label:"😴"},
+      {value:"surprised",label:"😮"}
+    ]),
+    avatarOptionGroup("👕 의상", "outfit", [
+      {value:"hoodie",label:"후드티"},
+      {value:"shirt",label:"셔츠"},
+      {value:"knit",label:"니트"},
+      {value:"overalls",label:"멜빵"},
+      {value:"pajamas",label:"잠옷"},
+      {value:"uniform",label:"교복"},
+      {value:"wizard",label:"마법사"}
+    ]),
+    avatarOptionGroup("🧵 의상 컬러", "outfitColor",
+      avatarPalettes.outfitColor.map(value => ({value}))),
+    avatarOptionGroup("🎩 모자", "hat", [
+      {value:"none",label:"없음"},
+      {value:"beanie",label:"비니"},
+      {value:"beret",label:"베레모"},
+      {value:"cap",label:"캡모자"},
+      {value:"crown",label:"왕관"},
+      {value:"flower",label:"꽃장식"}
+    ]),
+    avatarOptionGroup("👓 액세서리", "glasses", [
+      {value:"none",label:"없음"},
+      {value:"round",label:"동그란 안경"},
+      {value:"square",label:"네모 안경"},
+      {value:"star",label:"별 장식"}
+    ])
+  ].join("");
+
   dashboard.innerHTML = `
-    <div class="guild-panel">
+    <div class="guild-panel avatar-panel">
       <h3>🎮 MY PIXEL AVATAR</h3>
+
       <div class="avatar-preview" id="avatarPreview">
         ${pixelCharacter()}
       </div>
-      <div style="text-align:center;margin-bottom:15px">
+
+      <div class="avatar-name">
         <strong>${escapeHTML(player)}</strong>
-        <br><small>나만의 픽셀 캐릭터</small>
+        <small>나만의 픽셀 캐릭터</small>
       </div>
 
-      <h3>헤어스타일</h3>
-      <div class="avatar-options">
-        <button data-type="hair" data-value="short">짧은 머리</button>
-        <button data-type="hair" data-value="long">긴 머리</button>
-        <button data-type="hair" data-value="curly">앞머리</button>
-      </div>
-
-      <h3 style="margin-top:17px">헤어 컬러</h3>
-      <div class="avatar-options">
-        <button data-type="hairColor" data-value="#49305f">🟣</button>
-        <button data-type="hairColor" data-value="#302c35">⚫</button>
-        <button data-type="hairColor" data-value="#d9a45b">🟡</button>
-        <button data-type="hairColor" data-value="#e8d5b4">⚪</button>
-        <button data-type="hairColor" data-value="#b56a82">🩷</button>
-      </div>
-
-      <h3 style="margin-top:17px">표정</h3>
-      <div class="avatar-options">
-        <button data-type="face" data-value="smile">😊</button>
-        <button data-type="face" data-value="cute">🥺</button>
-        <button data-type="face" data-value="calm">😐</button>
-      </div>
-
-      <h3 style="margin-top:17px">의상</h3>
-      <div class="avatar-options">
-        <button data-type="outfit" data-value="hoodie">후드티</button>
-        <button data-type="outfit" data-value="shirt">셔츠</button>
-        <button data-type="outfit" data-value="sweater">니트</button>
-      </div>
-
-      <h3 style="margin-top:17px">의상 컬러</h3>
-      <div class="avatar-options">
-        <button data-type="outfitColor" data-value="#9b7cff">🟣</button>
-        <button data-type="outfitColor" data-value="#54e4ef">🔵</button>
-        <button data-type="outfitColor" data-value="#ff82bd">🩷</button>
-        <button data-type="outfitColor" data-value="#6be0ad">🟢</button>
-        <button data-type="outfitColor" data-value="#f1c76b">🟡</button>
+      <div class="avatar-customizer">
+        ${options}
       </div>
 
       <button class="avatar-edit-button" id="saveAvatar">
-        캐릭터 저장하기 ✨
+        ✨ 캐릭터 저장하기
       </button>
     </div>
 
@@ -246,21 +500,33 @@ function renderDashboard() {
   `;
 
   dashboard.querySelectorAll("[data-type]").forEach(button => {
-    const type = button.dataset.type;
-    const value = button.dataset.value;
-
-    if (avatar[type] === value) button.classList.add("active");
-
     button.onclick = () => {
+      const type = button.dataset.type;
+      const value = button.dataset.value;
+
       avatar[type] = value;
       saveAvatar();
       renderDashboard();
     };
   });
 
-  $("#saveAvatar").onclick = () => {
+  $("#saveAvatar").onclick = async () => {
     saveAvatar();
-    alert("귀여운 캐릭터를 저장했어! 🎉");
+
+    if (window.guildFirebase) {
+      try {
+        await window.guildFirebase.saveProfile({
+          nickname: player,
+          avatar: avatar
+        });
+        alert("캐릭터 저장 완료! 🎉");
+      } catch (error) {
+        console.error("Firebase 캐릭터 저장 실패:", error);
+        alert("온라인 저장에 실패했어. 다시 시도해 줘.");
+      }
+    } else {
+      alert("캐릭터 저장 완료! 🎉");
+    }
   };
 }
 
