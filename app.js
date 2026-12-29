@@ -46,8 +46,7 @@ function ui(html) {
 
 /* ===== PIXEL AVATAR ===== */
 
-const avatarDefaults = {
- 
+
 /* ===== PIXEL AVATAR CUSTOMIZATION ===== */
 
 const avatarDefaults = {
@@ -61,7 +60,17 @@ const avatarDefaults = {
   glasses: "none"
 };
 
-const avatar = {
+  species: "human",
+  hair: "short",
+  hairColor: "#49305f",
+  face: "smile",
+  outfit: "hoodie",
+  outfitColor: "#9b7cff",
+  hat: "none",
+  glasses: "none"
+};
+
+let avatar = {
   ...avatarDefaults,
   ...JSON.parse(localStorage.getItem("guildAvatar") || "{}")
 };
