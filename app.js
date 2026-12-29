@@ -509,3 +509,118 @@ const games = {
 document.querySelectorAll("[data-game]").forEach(button => {
   button.onclick = () => games[button.dataset.game]?.();
 });
+
+/* ===== FIREBASE PROFILE & ONLINE CONNECTION ===== */
+
+function connectGuildFirebase() {
+  const firebase = window.guildFirebase;
+  if (!firebase) return;
+
+  console.log("길드 온라인 기능 연결 중...");
+
+  /* 내 프로필 불러오기 */
+  firebase.getMyProfile().then(profile => {
+    if (profile) {
+      if (profile.nickname) {
+        player = profile.nickname;
+        localStorage.setItem("guildPlayer", player);
+        $("#playerName").value = player;
+      }
+
+      if (profile.avatar && Object.keys(profile.avatar).length) {
+        avatar = { ...avatarDefaults, ...profile.avatar };
+        saveAvatar();
+      }
+
+      renderDashboard();
+    }
+  }).catch(error => {
+    console.error("프로필 불러오기 실패:", error);
+  });
+
+  /* 접속자 목록 실시간 표시 */
+  firebase.listenPresence(users => {
+    const list = $("#memberList");
+    if (!list) return;
+
+    const onlineUsers = Object.values(users)
+      .filter(user => user && user.online);
+
+    list.innerHTML = "";
+
+    if (onlineUsers.length === 0) {
+      list.innerHTML = `
+        <div class="dashboard-empty">
+          아직 접속 중인 길드원이 없어.
+        </div>
+      `;
+      return;
+    }
+
+    onlineUsers.forEach(user => {
+      const item = document.createElement("div");
+      item.className = "member-item";
+
+      const status = document.createElement("span");
+      status.className = "member-status";
+
+      const name = document.createElement("span");
+      name.className = "member-name";
+      name.textContent = user.nickname || "플레이어";
+
+      const state = document.createElement("small");
+      state.textContent = "ONLINE";
+
+      item.append(status, name, state);
+      list.append(item);
+    });
+
+    const heading = document.querySelector(
+      ".guild-panel:nth-child(2) h3"
+    );
+
+    if (heading) {
+      heading.textContent = `🟢 ONLINE MEMBERS (${onlineUsers.length})`;
+    }
+  });
+
+  /* 캐릭터 저장 시 Firebase에도 저장 */
+  document.addEventListener("click", async event => {
+    if (event.target.id !== "saveAvatar") return;
+
+    try {
+      await firebase.saveProfile({
+        nickname: player,
+        avatar: avatar
+      });
+
+      console.log("캐릭터 프로필 저장 성공!");
+    } catch (error) {
+      console.error("캐릭터 저장 실패:", error);
+      alert("온라인 저장에 실패했어. 인터넷 연결을 확인해 줘.");
+    }
+  });
+
+  /* 닉네임 변경 시 Firebase에도 반영 */
+  $("#saveName").addEventListener("click", async () => {
+    try {
+      await firebase.updateNickname(player);
+      await firebase.saveProfile({
+        nickname: player,
+        avatar: avatar
+      });
+
+      console.log("닉네임 동기화 성공!");
+    } catch (error) {
+      console.error("닉네임 동기화 실패:", error);
+    }
+  });
+}
+
+/* Firebase가 준비되면 연결 */
+window.addEventListener("guild-firebase-ready", connectGuildFirebase);
+
+/* 이미 Firebase가 준비된 경우에도 연결 */
+if (window.guildFirebase) {
+  connectGuildFirebase();
+}
