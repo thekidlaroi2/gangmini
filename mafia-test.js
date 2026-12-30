@@ -1,4 +1,4 @@
-/* GANGMINI | 8인 마피아 연습 모드 v7
+/* GANGMINI | 8인 마피아 연습 모드 v8
    독립형 로컬 테스트. Firebase, 코인, 랭킹, 실제 대기실에 쓰지 않습니다. */
 (function (root) {
   "use strict";
@@ -42,7 +42,7 @@
   function canChat(s,p,channel) {
     if(!s||!p)return false;
     if(channel==="dead")return !p.alive;
-    return channel==="public"&&p.alive&&["day","vote","ended"].includes(s.phase);
+    return channel==="public"&&p.alive&&(["day","vote","ended"].includes(s.phase)||(s.phase==="defense"&&p.id===s.nomineeId));
   }
   function deadNPCReply(s) {
     const ghost=pick(s.players.filter(p=>!p.alive&&p.id!==0),s.rng);
@@ -55,7 +55,7 @@
     if(!text||!canChat(s,p,channel))return false;
     chatSay(s,p,text,channel);
     if(id===0&&channel==="dead")deadNPCReply(s);
-    else if(id===0&&channel==="public"&&s.phase!=="ended") {
+    else if(id===0&&channel==="public"&&["day","vote"].includes(s.phase)) {
       const npc=pick(living(s).filter(x=>x.id!==0),s.rng);
       if(npc)chatSay(s,npc,pick(["그 의견도 참고할게.","조금 더 추리해 보자.","아직 확신은 없어."],s.rng),"public");
     }
@@ -194,7 +194,7 @@
   }
   function startVote(s) {
     if(s.phase!=="day")return false;
-    s.phase="vote"; say(s,"투표를 시작해. 최다 득표자는 탈락하고 동점이면 아무도 탈락하지 않아.","vote"); return true;
+    s.phase="vote"; say(s,"투표를 시작해. 단독 최다 득표자는 최후의 반론을 하고, 동점이면 밤으로 넘어가.","vote"); return true;
   }
   function resolveVote(s,humanTarget=null,overrides={}) {
     if(s.phase!=="vote")return false;
@@ -209,16 +209,46 @@
     }
     const max=Math.max(0,...Object.values(counts));
     const top=Object.keys(counts).map(Number).filter(id=>counts[id]===max);
-    s.ballots=ballots; s.lastVote={day:s.day,counts,eliminated:top.length===1?top[0]:null};
+    s.ballots=ballots; s.lastVote={day:s.day,counts,nominee:top.length===1?top[0]:null,eliminated:null};
     const tally=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([id,n])=>player(s,Number(id)).name+" "+n+"표").join(" · ");
     say(s,"투표 결과: "+(tally||"모두 기권"),"vote");
-    if(top.length===1)eliminate(s,player(s,top[0]),"투표로");
-    else say(s,"동점 또는 기권으로 탈락자가 없어.","vote");
+    if(top.length===1){
+      s.nomineeId=top[0];s.phase="defense";
+      say(s,player(s,s.nomineeId).name+"의 최후의 반론이 시작됐어. 지목된 사람만 발언할 수 있어.","defense");
+      if(s.nomineeId!==0)chatSay(s,player(s,s.nomineeId),"잠깐! 아직 확실한 근거가 없잖아. 내 말을 한 번 더 들어 줘.","public");
+      return true;
+    }
+    say(s,"동점 또는 기권으로 탈락자가 없어.","vote");
+    return finishDay(s);
+  }
+  function canVerdict(s,p){return s.phase==="verdict"&&p?.alive&&p.id!==s.nomineeId;}
+  function startVerdict(s){
+    if(s.phase!=="defense")return false;
+    s.phase="verdict";say(s,player(s,s.nomineeId).name+"의 최후의 반론이 종료됐어. 처형 찬성 또는 반대를 선택해.","verdict");return true;
+  }
+  function resolveVerdict(s,humanVote=null,overrides={}){
+    if(s.phase!=="verdict")return false;
+    const voters=living(s).filter(p=>canVerdict(s,p));
+    let yes=0,no=0;
+    for(const p of voters){
+      const choice=Object.prototype.hasOwnProperty.call(overrides,p.id)?overrides[p.id]:(p.id===0?humanVote:(p.known[s.nomineeId]==="mafia-team"||ROLES[p.known[s.nomineeId]]?.team==="mafia"? "yes":p.known[s.nomineeId]==="citizen"?"no":(s.rng()<.55?"yes":"no")));
+      if(choice==="yes")yes++;else if(choice==="no")no++;
+    }
+    const accepted=yes>voters.length/2;
+    const nominee=player(s,s.nomineeId);
+    s.lastVerdict={day:s.day,nominee:s.nomineeId,yes,no,abstain:voters.length-yes-no,accepted};
+    say(s,"최종 투표 결과: 찬성 "+yes+" · 반대 "+no+" · 기권 "+(voters.length-yes-no)+(accepted?" · 처형 가결":" · 처형 부결"),"verdict");
+    if(accepted){if(s.lastVote)s.lastVote.eliminated=nominee.id;eliminate(s,nominee,"최종 투표로");}
+    else say(s,nominee.name+"이(가) 생존했어.","guard");
+    return finishDay(s);
+  }
+  function finishDay(s){
+    s.nomineeId=null;
     if(checkWin(s))return true;
     if(s.day>=12){s.winner="draw";s.phase="ended";say(s,"12일 차 종료: 연습 모드 무승부.","result");return true;}
     s.day++;s.phase="night";say(s,"밤이 시작됐어.","night");return true;
   }
-  const engine={ROLES,createGame,targets,resolveNight,startVote,resolveVote,checkWin,legal,own,living,canChat,sendChat};
+  const engine={ROLES,createGame,targets,resolveNight,startVote,resolveVote,startVerdict,resolveVerdict,canVerdict,checkWin,legal,own,living,canChat,sendChat};
   if(typeof module!=="undefined"&&module.exports)module.exports=engine;
   if(!root.document)return;
 
@@ -226,8 +256,8 @@
   if(root.GangminiMafiaPractice)return;
   const D=root.document;
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const PHASE={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",ended:"게임 종료"};
-  const TIME={night:15,day:25,vote:15};
+  const PHASE={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",defense:"최후의 반론",verdict:"찬반 투표",ended:"게임 종료"};
+  const TIME={night:15,day:25,vote:15,defense:20,verdict:15};
   let dialog=null,game=null,selected=null,debug=false,auto=false,timer=null,endAt=0;
   let setupRole="random",chatChannel="public",mobileView="board",drafts={public:"",dead:""},wasAlive=true,infoOpen=false;
   const style=`
@@ -575,6 +605,15 @@
     }
     #gm-practice-dialog[data-compact="true"] .gmp-live .gmp-private-preview{display:none}
 
+    #gm-practice-dialog .gmp-live .gmp-status.defense,#gm-practice-dialog .gmp-live .gmp-status.verdict{background:#453126;border-color:#d6a05f}
+    #gm-practice-dialog .gmp-live .gmp-person.nominee,#gm-practice-dialog .gmp-live .gmp-person.nominee:disabled{border:2px solid #ffbd76;background:#473142;opacity:1}
+    #gm-practice-dialog .gmp-live .gmp-person.nominee .gmp-person-state{color:#ffe1ae;background:#60391e;font-weight:800}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-defense{background:#493225;border-color:#ac784e;border-left-color:#ffbd76}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-verdict{background:#38284e;border-color:#9472c8;border-left-color:#d0a7ff}
+    #gm-practice-dialog .gmp-live button.gmp-verdict-yes{background:#7d263b;border-color:#c66c83;color:#fff}
+    #gm-practice-dialog .gmp-live button.gmp-verdict-no{background:#235646;border-color:#669d89;color:#fff}
+    #gm-practice-dialog .gmp-live button.gmp-verdict-yes[aria-pressed="true"],#gm-practice-dialog .gmp-live button.gmp-verdict-no[aria-pressed="true"]{outline:2px solid #fff;outline-offset:-3px}
+
   `;
   function syncViewport(){
     if(!dialog?.style)return;
@@ -590,7 +629,7 @@
     const home=D.querySelector(".mafia-home");
     if(home&&!home.querySelector("#gm-practice-launch")) {
       const box=D.createElement("section");box.id="gm-practice-launch";
-      box.innerHTML='<h3>🤖 1인 연습 모드 · V7</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
+      box.innerHTML='<h3>🤖 1인 연습 모드 · V8</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
       box.querySelector("button").onclick=open;
       const anchor=home.querySelector(".mafia-create-box");
       if(anchor)anchor.before(box);else home.append(box);
@@ -607,7 +646,7 @@
       root.visualViewport?.addEventListener("resize",syncViewport);root.addEventListener?.("resize",syncViewport);syncViewport();
     }
   }
-  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습 · V7</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
+  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습 · V8</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
   function open() {
     install();stopTimer();game=null;selected=null;setupRole="random";debug=false;auto=false;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;infoOpen=false;
     renderSetup();if(!dialog.open)dialog.showModal();
@@ -639,6 +678,8 @@
     report:{label:"기자 보도",css:"report"},
     guard:{label:"방어",css:"guard"},
     vote:{label:"투표",css:"vote"},
+    defense:{label:"최후의 반론",css:"defense"},
+    verdict:{label:"찬반 투표",css:"verdict"},
     result:{label:"게임 결과",css:"result"},
     ghost:{label:"사망자",css:"ghost"}
   };
@@ -658,7 +699,7 @@
     const dead=chatChannel==="dead"&&!me.alive;
     const list=dead?s.deadLog:s.publicLog;
     const writable=canChat(s,me,chatChannel);
-    const hint=dead?"사망자 "+deadCount(s)+"명 · 생존자에게 표시되지 않아."+(deadCount(s)===1?" 다른 탈락자가 생기면 함께 대화할 수 있어.":""):!me.alive?"생존자 채팅은 관전만 가능해. 사망자 탭에서 대화해.":s.phase==="night"?"밤에는 생존자 채팅을 읽기만 할 수 있어.":s.phase==="ended"?"게임이 끝났어. 생존자끼리 대화할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어.";
+    const hint=dead?"사망자 "+deadCount(s)+"명 · 생존자에게 표시되지 않아."+(deadCount(s)===1?" 다른 탈락자가 생기면 함께 대화할 수 있어.":""):!me.alive?"생존자 채팅은 관전만 가능해. 사망자 탭에서 대화해.":s.phase==="defense"?(s.nomineeId===me.id?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):s.phase==="verdict"?"찬반 투표 중 · 채팅은 읽기만 가능해.":s.phase==="night"?"밤에는 생존자 채팅을 읽기만 할 수 있어.":s.phase==="ended"?"게임이 끝났어. 생존자끼리 대화할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어.";
     return `<aside class="gmp-chat-panel" data-channel="${dead?"dead":"public"}" aria-label="게임 채팅">
       <div class="gmp-chat-head"><h3>${dead?"👻 사망자 채팅":"💬 생존자 채팅"}</h3>
       <div class="gmp-chat-tools"><button type="button" class="gmp-expand" data-action="toggle-info" aria-expanded="${infoOpen}">${infoOpen?"내 정보 닫기":"내 정보"}</button><div class="gmp-chat-tabs"><button type="button" data-action="channel" data-channel="public" aria-pressed="${!dead}">생존자</button>${!me.alive?'<button type="button" data-action="channel" data-channel="dead" aria-pressed="'+dead+'">사망자</button>':""}</div></div></div>
@@ -687,12 +728,14 @@
     const validIds=new Set(targets(s,me).map(t=>t.id));
     const chosen=player(s,selected);
     const actionLabel=s.phase==="night"?(r.action||"능력 없음"):s.phase==="vote"?"투표":"";
-    const advanceLabel=s.phase==="night"?"밤 결과 확인":s.phase==="day"?"투표 시작":"투표 결과 확인";
+    const advanceLabel=s.phase==="night"?"밤 결과 확인":s.phase==="day"?"투표 시작":s.phase==="defense"?"반론 종료":s.phase==="verdict"?"찬반 결과 확인":"투표 결과 확인";
     let instructions="";
     if(!me.alive&&!end)instructions="탈락했어. 사망자 채팅에서 대화하며 진행을 관전할 수 있어.";
     else if(s.phase==="night")instructions=validIds.size?(r.action+" 대상을 선택해. 선택하지 않고 넘어가면 능력을 사용하지 않아."):(me.role==="reporter"&&me.reportUsed?"이미 취재 능력을 사용했어.":me.role==="medium"?"아직 교신할 탈락자가 없어.":"이번 밤은 자동 능력만 적용돼.");
     else if(s.phase==="vote")instructions="투표할 플레이어를 선택해. 미선택 시 기권이야.";
     else if(s.phase==="day")instructions="NPC 토론을 확인한 후 투표를 시작해.";
+    else if(s.phase==="defense")instructions=s.nomineeId===me.id?"지금은 네가 반론할 시간이야. 채팅창에 입력해.":player(s,s.nomineeId)?.name+"의 반론을 듣는 중이야.";
+    else if(s.phase==="verdict")instructions=s.nomineeId===me.id?"다른 참가자의 찬반 투표 결과를 기다려 줘.":player(s,s.nomineeId)?.name+"의 처형에 찬성 또는 반대해 줘.";
     const showRole=p=>debug||end||p.id===0;
     let result="";
     if(end){const won=s.winner===r.team; result=`<div class="gmp-end"><h3>${s.winner==="draw"?"무승부":s.winner==="mafia"?"마피아 팀 승리":"시민 팀 승리"}</h3><p>${s.winner==="draw"?"연습 종료":won?"내 팀이 이겼어!":"내 팀이 패배했어."} · 보상 없음</p></div>`;}
@@ -704,7 +747,7 @@
       </div>
       ${result}
       <div class="gmp-controls">
-      ${end?"":`<div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions"><strong>${chosen&&validIds.has(chosen.id)?esc(actionLabel+": "+chosen.name):"선택 없음"}</strong>${selected!==null?'<button type="button" data-action="clear">취소</button>':""}<button type="button" data-action="advance" class="gmp-primary">${advanceLabel}</button></div></div>`}
+      ${end?"":`<div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions">${s.phase==="verdict"&&canVerdict(s,me)?`<button type="button" data-action="verdict" data-choice="yes" class="gmp-verdict-yes" aria-pressed="${selected==="yes"}">찬성 (처형)</button><button type="button" data-action="verdict" data-choice="no" class="gmp-verdict-no" aria-pressed="${selected==="no"}">반대 (생존)</button>`:`<strong>${chosen&&validIds.has(chosen.id)?esc(actionLabel+": "+chosen.name):"선택 없음"}</strong>`}${selected!==null?'<button type="button" data-action="clear">취소</button>':""}<button type="button" data-action="advance" class="gmp-primary">${advanceLabel}</button></div></div>`}
       <nav class="gmp-mobile-tabs" aria-label="연습 화면"><button type="button" data-action="view" data-view="board" aria-pressed="${mobileView==="board"}">게임판</button><button type="button" data-action="view" data-view="chat" aria-pressed="${mobileView==="chat"}">${me.alive?"채팅":"사망자 채팅"}</button><button type="button" data-action="view" data-view="info" aria-pressed="${mobileView==="info"}">내 정보</button></nav>
       </div>
       <div class="gmp-workspace" data-view="${mobileView}" data-info-open="${infoOpen}">
@@ -713,7 +756,7 @@
           <div class="gmp-players">${s.players.map(p=>{
             const label=showRole(p)?ROLES[p.role].name:(p.alive?"생존":"탈락");
             const known=me.known[p.id],clue=!showRole(p)&&known?(known==="mafia-team"?"마피아 팀":known==="citizen"?"시민 팀":ROLES[known]?.name):"";
-            return `<button type="button" class="gmp-person ${p.alive?"":"dead"}" data-action="target" data-id="${p.id}" aria-pressed="${selected===p.id}" ${validIds.has(p.id)?"":"disabled"} aria-label="${esc(p.name)} ${esc(label)}"><div class="gmp-avatar">${avatarHTML(p)}</div><div class="gmp-personinfo"><span class="gmp-slotnum">${String(p.id+1).padStart(2,"0")} ${p.id===0?" · ME":""}</span><b>${esc(p.name)}${p.id===0?" (나)":""}</b>${showRole(p)?`<small class="gmp-role-${ROLES[p.role].team==="mafia"?"evil":"good"}">${esc(label)}</small>`:""}<small class="gmp-person-state">${p.alive?"생존":"탈락"}</small>${clue?`<small>확인: ${esc(clue)}</small>`:""}</div></button>`;
+            return `<button type="button" class="gmp-person ${p.alive?"":"dead"} ${["defense","verdict"].includes(s.phase)&&p.id===s.nomineeId?"nominee":""}" data-action="target" data-id="${p.id}" aria-pressed="${selected===p.id}" ${validIds.has(p.id)?"":"disabled"} aria-label="${esc(p.name)} ${esc(label)}"><div class="gmp-avatar">${avatarHTML(p)}</div><div class="gmp-personinfo"><span class="gmp-slotnum">${String(p.id+1).padStart(2,"0")} ${p.id===0?" · ME":""}</span><b>${esc(p.name)}${p.id===0?" (나)":""}</b>${showRole(p)?`<small class="gmp-role-${ROLES[p.role].team==="mafia"?"evil":"good"}">${esc(label)}</small>`:""}<small class="gmp-person-state">${["defense","verdict"].includes(s.phase)&&p.id===s.nomineeId?"반론 대상":p.alive?"생존":"탈락"}</small>${clue?`<small>확인: ${esc(clue)}</small>`:""}</div></button>`;
           }).join("")}</div>
         </section>
         <div class="gmp-bottom">
@@ -754,8 +797,10 @@
     if(game.phase==="night")resolveNight(game,selected);
     else if(game.phase==="day")startVote(game);
     else if(game.phase==="vote")resolveVote(game,selected);
+    else if(game.phase==="defense")startVerdict(game);
+    else if(game.phase==="verdict")resolveVerdict(game,selected);
     selected=null;
-    if(!own(game).alive){if(wasAlive){chatChannel="dead";mobileView="chat";}}else mobileView=game.phase==="day"?"chat":"board";
+    if(!own(game).alive){if(wasAlive){chatChannel="dead";mobileView="chat";}}else mobileView=["day","defense","verdict"].includes(game.phase)?"chat":"board";
     renderGame();if(previousView!==mobileView)dialog.scrollTop=0;startTimer();
   }
   function handle(e){
@@ -775,6 +820,7 @@
       case "target": {
         const id=Number(b.dataset.id);if(legal(game,own(game),id)){selected=selected===id?null:id;renderGame();}break;
       }
+      case "verdict":if(canVerdict(game,own(game))&&["yes","no"].includes(b.dataset.choice)){selected=b.dataset.choice;renderGame();}break;
       case "clear":selected=null;renderGame();break;
       case "advance":advance();break;
       case "restart":if(game?.phase==="ended"||root.confirm("현재 연습을 끝내고 새 게임을 시작할까?")){stopTimer();game=null;selected=null;renderSetup();}break;
