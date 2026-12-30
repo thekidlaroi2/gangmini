@@ -18,6 +18,9 @@ let profilesUnsubscribe = null;
 let whisperUnsubscribe = null;
 let currentWhisperUid = null;
 
+let currentPresence = {};
+let currentProfiles = {};
+
 const avatarDefaults = {
   hair: "short",
   hairColor: "#49305f",
@@ -37,9 +40,9 @@ if ($("#playerName")) {
   $("#playerName").value = player;
 }
 
-/* =========================
+/* =================================
    공통 기능
-========================= */
+================================= */
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -112,11 +115,11 @@ $("#saveName").onclick = async () => {
   alert("닉네임을 저장했어!");
 };
 
-/* =========================
+/* =================================
    픽셀 캐릭터
-========================= */
+================================= */
 
-function pixelCharacter(customAvatar = avatar) {
+function pixelCharacter(customAvatar = avatar, className = "") {
   const hair = customAvatar.hairColor || "#49305f";
   const outfit = customAvatar.outfitColor || "#9b7cff";
 
@@ -225,10 +228,11 @@ function pixelCharacter(customAvatar = avatar) {
   }
 
   return `
-    <svg class="pixel-character"
+    <svg class="pixel-character ${className}"
       viewBox="0 0 96 140"
       xmlns="http://www.w3.org/2000/svg"
-      shape-rendering="crispEdges">
+      shape-rendering="crispEdges"
+      aria-label="픽셀 아바타">
       <rect x="24" y="20" width="48" height="52" fill="#f2c7a5"/>
       ${hairShape}
       ${faces[customAvatar.face] || faces.smile}
@@ -257,6 +261,10 @@ function saveAvatar() {
   renderDashboard();
 }
 
+/* =================================
+   아바타 설정
+================================= */
+
 function renderDashboard() {
   let dashboard = document.querySelector(".guild-dashboard");
 
@@ -265,26 +273,54 @@ function renderDashboard() {
     dashboard.className = "guild-dashboard";
 
     const stats = document.querySelector(".stats");
-    if (stats) stats.after(dashboard);
+
+    if (stats) {
+      stats.after(dashboard);
+    } else {
+      const main = document.querySelector("main");
+      if (main) main.prepend(dashboard);
+    }
   }
 
+  const isEditing = dashboard.dataset.editing === "true";
+
   dashboard.innerHTML = `
-    <div class="guild-panel">
-      <h3>🎮 MY PIXEL AVATAR</h3>
-      <div class="avatar-preview">${pixelCharacter()}</div>
-      <div class="avatar-name">
-        <strong>${escapeHTML(player)}</strong>
-        <br><small>나만의 픽셀 캐릭터</small>
+    <div class="guild-profile-card">
+      <div class="profile-avatar">
+        ${pixelCharacter(avatar, "my-avatar")}
       </div>
 
-      <h3>헤어스타일</h3>
+      <div class="profile-info">
+        <span class="profile-label">MY PROFILE</span>
+        <strong>${escapeHTML(player)}</strong>
+        <small>나만의 픽셀 캐릭터</small>
+      </div>
+
+      <button id="editAvatarButton" class="avatar-edit-button">
+        ${isEditing ? "꾸미기 닫기" : "아바타 꾸미기"}
+      </button>
+    </div>
+
+    <div class="avatar-editor" ${isEditing ? "" : "hidden"}>
+      <div class="avatar-editor-heading">
+        <div>
+          <span class="profile-label">AVATAR CUSTOMIZE</span>
+          <h3>나만의 캐릭터 만들기</h3>
+        </div>
+      </div>
+
+      <div class="avatar-editor-preview">
+        ${pixelCharacter(avatar)}
+      </div>
+
+      <h4>헤어스타일</h4>
       <div class="avatar-options">
         <button data-type="hair" data-value="short">짧은 머리</button>
         <button data-type="hair" data-value="long">긴 머리</button>
         <button data-type="hair" data-value="curly">앞머리</button>
       </div>
 
-      <h3>헤어 컬러</h3>
+      <h4>헤어 컬러</h4>
       <div class="avatar-options">
         <button data-type="hairColor" data-value="#49305f">🟣</button>
         <button data-type="hairColor" data-value="#302c35">⚫</button>
@@ -293,21 +329,21 @@ function renderDashboard() {
         <button data-type="hairColor" data-value="#b56a82">🩷</button>
       </div>
 
-      <h3>표정</h3>
+      <h4>표정</h4>
       <div class="avatar-options">
         <button data-type="face" data-value="smile">😊</button>
         <button data-type="face" data-value="cute">🥰</button>
         <button data-type="face" data-value="calm">😐</button>
       </div>
 
-      <h3>의상</h3>
+      <h4>의상</h4>
       <div class="avatar-options">
         <button data-type="outfit" data-value="hoodie">후드</button>
         <button data-type="outfit" data-value="shirt">셔츠</button>
         <button data-type="outfit" data-value="sweater">니트</button>
       </div>
 
-      <h3>의상 컬러</h3>
+      <h4>의상 컬러</h4>
       <div class="avatar-options">
         <button data-type="outfitColor" data-value="#9b7cff">🟣</button>
         <button data-type="outfitColor" data-value="#4c9ed0">🔵</button>
@@ -316,14 +352,14 @@ function renderDashboard() {
         <button data-type="outfitColor" data-value="#30394f">⚫</button>
       </div>
 
-      <h3>모자</h3>
+      <h4>모자</h4>
       <div class="avatar-options">
         <button data-type="hat" data-value="none">없음</button>
         <button data-type="hat" data-value="cap">모자</button>
         <button data-type="hat" data-value="crown">왕관</button>
       </div>
 
-      <h3>안경</h3>
+      <h4>안경</h4>
       <div class="avatar-options">
         <button data-type="glasses" data-value="none">없음</button>
         <button data-type="glasses" data-value="round">동그란 안경</button>
@@ -331,6 +367,13 @@ function renderDashboard() {
       </div>
     </div>
   `;
+
+  $("#editAvatarButton").onclick = () => {
+    dashboard.dataset.editing =
+      dashboard.dataset.editing === "true" ? "false" : "true";
+
+    renderDashboard();
+  };
 
   dashboard.querySelectorAll("[data-type]").forEach(button => {
     button.onclick = () => {
@@ -340,9 +383,104 @@ function renderDashboard() {
   });
 }
 
-/* =========================
+/* =================================
+   게임 포털
+================================= */
+
+const gameCatalog = [
+  {
+    id: "mafia",
+    icon: "🕵️",
+    name: "마피아",
+    tag: "SOCIAL DEDUCTION",
+    description: "친구들 사이에 숨어 있는 마피아를 찾아라.",
+    status: "PLAY NOW",
+    ready: true
+  },
+  {
+    id: "dice",
+    icon: "🎲",
+    name: "주사위",
+    tag: "LUCKY GAME",
+    description: "운을 시험하고 친구들과 대결해 봐.",
+    status: "COMING SOON"
+  },
+  {
+    id: "random",
+    icon: "🎁",
+    name: "랜덤 뽑기",
+    tag: "RANDOM PICK",
+    description: "누가 뽑힐지 모르는 짜릿한 랜덤 게임.",
+    status: "COMING SOON"
+  },
+  {
+    id: "quiz",
+    icon: "💡",
+    name: "초성 퀴즈",
+    tag: "QUIZ",
+    description: "초성만 보고 정답을 맞혀 봐.",
+    status: "COMING SOON"
+  },
+  {
+    id: "word",
+    icon: "📝",
+    name: "끝말잇기",
+    tag: "WORD GAME",
+    description: "친구들과 이어 가는 단어 대결.",
+    status: "COMING SOON"
+  },
+  {
+    id: "number",
+    icon: "🔢",
+    name: "숫자 맞히기",
+    tag: "GUESS NUMBER",
+    description: "숨겨진 숫자를 추리해 봐.",
+    status: "COMING SOON"
+  },
+  {
+    id: "memory",
+    icon: "🃏",
+    name: "카드 뒤집기",
+    tag: "MEMORY GAME",
+    description: "기억력을 이용해 같은 카드를 찾아라.",
+    status: "COMING SOON"
+  },
+  {
+    id: "rps",
+    icon: "✊",
+    name: "가위바위보",
+    tag: "CLASSIC GAME",
+    description: "간단하지만 승부는 치열하게.",
+    status: "COMING SOON"
+  }
+];
+
+function renderGamePortal() {
+  const grid = document.querySelector(".game-grid");
+  if (!grid) return;
+
+  grid.innerHTML = gameCatalog.map(game => `
+    <button
+      class="game-card ${game.ready ? "available" : "coming-soon"}"
+      data-game="${game.id}"
+      ${game.ready ? "" : "disabled"}
+    >
+      <span class="game-icon">${game.icon}</span>
+      <span class="game-tag">${game.tag}</span>
+      <b>${game.name}</b>
+      <small>${game.description}</small>
+      <i>${game.status} ${game.ready ? "→" : "·"}</i>
+    </button>
+  `).join("");
+
+  grid.querySelectorAll('[data-game="mafia"]').forEach(button => {
+    button.onclick = mafiaHome;
+  });
+}
+
+/* =================================
    채팅
-========================= */
+================================= */
 
 function renderMessages(container, messages) {
   if (!container) return;
@@ -408,7 +546,8 @@ function renderMembers(presence, profiles = {}) {
       return 0;
     });
 
-  $("#chatOnlineCount").textContent = members.length;
+  const count = $("#chatOnlineCount");
+  if (count) count.textContent = members.length;
 
   if (!members.length) {
     list.innerHTML = `<div class="dashboard-empty">접속자가 없어.</div>`;
@@ -488,9 +627,9 @@ $("#whisperChatForm").onsubmit = async event => {
   }
 };
 
-/* =========================
+/* =================================
    마피아 게임
-========================= */
+================================= */
 
 function mafiaHome() {
   if (roomUnsubscribe) {
@@ -505,7 +644,7 @@ function mafiaHome() {
 
   currentRoomId = null;
 
-  openGame("마피아 게임");
+  openGame("마피아");
 
   gameBody.innerHTML = `
     <div class="game-ui mafia-home">
@@ -583,8 +722,11 @@ async function createRoom() {
   } catch (error) {
     console.error(error);
     alert(error.message || "방 생성에 실패했어.");
-    button.disabled = false;
-    button.textContent = "✦ 방 만들기";
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "✦ 방 만들기";
+    }
   }
 }
 
@@ -618,7 +760,10 @@ function loadRooms() {
     roomsUnsubscribe = null;
   }
 
-  $("#mafiaRooms").innerHTML = `<p class="hint">방 목록 불러오는 중...</p>`;
+  const container = $("#mafiaRooms");
+  if (!container) return;
+
+  container.innerHTML = `<p class="hint">방 목록 불러오는 중...</p>`;
 
   roomsUnsubscribe = window.guildFirebase.listenMafiaRooms(rooms => {
     renderRoomList(rooms);
@@ -684,7 +829,6 @@ function enterRoom(roomId) {
   }
 
   currentRoomId = roomId;
-
   renderWaitingRoom(null);
 
   roomUnsubscribe = window.guildFirebase.listenMafiaRoom(
@@ -699,6 +843,15 @@ function enterRoom(roomId) {
       renderWaitingRoom(room);
     }
   );
+}
+
+function getRoomPlayerAvatar(member) {
+  const profile = currentProfiles[member.uid] || {};
+
+  return {
+    ...avatarDefaults,
+    ...(profile.avatar || member.avatar || {})
+  };
 }
 
 function renderWaitingRoom(room) {
@@ -721,7 +874,7 @@ function renderWaitingRoom(room) {
   gameBody.innerHTML = `
     <div class="game-ui mafia-waiting-room">
       <div class="mafia-room-header">
-        <span class="eyebrow">MAFIA PRIVATE ROOM</span>
+        <span class="eyebrow">GUILD PLAY / MAFIA</span>
         <h3>게임 대기실</h3>
         <p>친구들에게 방 코드를 공유해 줘.</p>
       </div>
@@ -750,14 +903,20 @@ function renderWaitingRoom(room) {
           }
 
           const host = member.uid === room.hostUid;
+          const memberAvatar = getRoomPlayerAvatar(member);
 
           return `
             <div class="mafia-player-slot">
-              <div class="mafia-player-avatar">🧸</div>
+              <div class="mafia-player-avatar">
+                ${pixelCharacter(memberAvatar)}
+              </div>
+
               <b>${escapeHTML(member.nickname || "플레이어")}</b>
+
               ${host ? `<small class="host-label">👑 방장</small>` : ""}
+
               <small class="${member.ready ? "ready-label" : "not-ready-label"}">
-                ${member.ready ? "준비 완료" : "준비 중"}
+                ${member.ready ? "✓ 준비 완료" : "준비 중"}
               </small>
             </div>
           `;
@@ -779,8 +938,7 @@ function renderWaitingRoom(room) {
       </div>
 
       <p class="hint">
-        현재는 대기실 기능을 테스트하는 단계야.
-        게임 시작과 직업 배정은 다음 단계에서 연결할게.
+        참가자들의 아바타는 각자의 프로필 설정을 기준으로 표시돼.
       </p>
     </div>
   `;
@@ -824,21 +982,9 @@ function renderWaitingRoom(room) {
   };
 }
 
-/* =========================
-   게임 버튼
-========================= */
-
-document.querySelectorAll("[data-game]").forEach(button => {
-  button.onclick = () => {
-    if (button.dataset.game === "mafia") {
-      mafiaHome();
-    }
-  };
-});
-
-/* =========================
+/* =================================
    Firebase 연결
-========================= */
+================================= */
 
 function connectGuildFirebase() {
   if (firebaseConnected || !window.guildFirebase) return;
@@ -852,17 +998,19 @@ function connectGuildFirebase() {
   if (presenceUnsubscribe) presenceUnsubscribe();
   if (profilesUnsubscribe) profilesUnsubscribe();
 
-  let currentPresence = {};
-  let currentProfiles = {};
-
   presenceUnsubscribe = window.guildFirebase.listenPresence(data => {
-    currentPresence = data;
+    currentPresence = data || {};
     renderMembers(currentPresence, currentProfiles);
   });
 
   profilesUnsubscribe = window.guildFirebase.listenProfiles(data => {
-    currentProfiles = data;
+    currentProfiles = data || {};
     renderMembers(currentPresence, currentProfiles);
+
+    if (currentRoomId) {
+      // 프로필 변경 사항을 대기실에도 즉시 반영
+      // 현재 방 데이터는 실시간 구독에서 다시 렌더링돼.
+    }
   });
 
   window.guildFirebase.getMyProfile().then(profile => {
@@ -882,6 +1030,10 @@ function connectGuildFirebase() {
   }
 }
 
+/* =================================
+   시작
+================================= */
+
 window.addEventListener("guild-firebase-ready", connectGuildFirebase);
 
 if (window.guildFirebase) {
@@ -889,5 +1041,6 @@ if (window.guildFirebase) {
 }
 
 renderDashboard();
+renderGamePortal();
 
-console.log("GUILD PLAY MAFIA 준비 완료");
+console.log("GUILD PLAY 준비 완료");
