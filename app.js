@@ -282,25 +282,33 @@ const hairBack = {
   };
 
   // 앞머리와 헤어스타일
-  const hairFront = {
-    short: `
-      <path d="M28 51 V36 H35 V27 H49 V24 H61 V29 H72 V25 H84 V32 H94 V44 H99 V54 H91 V49 H82 V43 H72 V49 H64 V43 H55 V51 H46 V45 H37 V55 H29 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-      <rect x="38" y="31" width="17" height="4" fill="#ffffff" opacity=".18"/>
-      <rect x="57" y="28" width="12" height="4" fill="#ffffff" opacity=".15"/>
-    `,
-    long: `
-      <path d="M28 52 V36 H35 V27 H49 V24 H61 V29 H72 V25 H84 V32 H94 V44 H99 V54 H91 V49 H82 V43 H72 V49 H64 V43 H55 V51 H46 V45 H37 V55 H29 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-      <rect x="38" y="31" width="17" height="4" fill="#ffffff" opacity=".18"/>
-    `,
-    curly: `
-      <path d="M26 53 V38 H32 V29 H42 V24 H53 V27 H64 V22 H77 V28 H90 V35 H97 V50 H91 V47 H82 V42 H72 V48 H62 V43 H51 V51 H42 V46 H33 V55 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-      <rect x="39" y="29" width="12" height="4" fill="#ffffff" opacity=".18"/>
-      <rect x="66" y="27" width="12" height="4" fill="#ffffff" opacity=".15"/>
-    `
-  };
+ 
+const hairFront = {
+  short: `
+    <!-- 단정한 짧은 앞머리 -->
+    <path d="M28 48 L29 34 L39 25 L51 23 L60 27 L68 24 L82 29 L94 41 L96 52 L87 48 L80 40 L72 46 L64 40 L54 48 L46 42 L37 51 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <path d="M39 31 L51 27 L59 29"
+      fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="2"/>
+  `,
+
+  long: `
+    <!-- 긴 머리: 양쪽으로 자연스럽게 갈라지는 앞머리 -->
+    <path d="M27 51 L28 35 L38 25 L50 22 L62 25 L74 23 L87 30 L96 42 L98 55 L90 51 L83 44 L78 54 L71 60 L68 44 L59 50 L52 60 L47 44 L38 54 L33 62 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <path d="M38 32 L49 27 L59 29"
+      fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="2"/>
+  `,
+
+  curly: `
+    <!-- 곱슬 앞머리: 작은 컬이 이마 위에 모이는 형태 -->
+    <path d="M27 49 L29 34 L39 26 L52 23 L64 26 L77 24 L90 33 L97 47 L94 54 L85 49 L79 57 L71 49 L64 56 L56 49 L48 57 L40 48 L33 55 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <rect x="40" y="29" width="8" height="3" fill="#ffffff" opacity=".18"/>
+    <rect x="68" y="28" width="8" height="3" fill="#ffffff" opacity=".18"/>
+  `
+};
+
 
   // 모자
   const hats = {
