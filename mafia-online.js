@@ -194,7 +194,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     }
   }
   function startVote(s) {
-    if(s.phase!=="day")return false;
+    if(!["day","extend"].includes(s.phase))return false;
     s.phase="vote"; say(s,"투표를 시작해. 단독 최다 득표자는 최후의 반론을 하고, 동점이면 밤으로 넘어가.","vote"); return true;
   }
   function resolveVote(s,humanTarget=null,overrides={}) {
@@ -287,9 +287,10 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const actions=Object.fromEntries(s.players.map(p=>{const t=incoming[p.uid]?.target;return [p.id,["verdict","extend"].includes(s.phase)?(["yes","no"].includes(t)?t:null):typeof t==="string"&&/^[0-7]$/.test(t)?Number(t):null];}));
     if(s.phase==="night")resolveNight(s,null,actions);
     else if(s.phase==="day"){
-      if(s.extensionAskedDay===s.day)startVote(s);
+      if(s.extensionAskedDay===s.day||s.extendedDay===s.day)startVote(s);
       else {s.extensionAskedDay=s.day;s.phase="extend";say(s,"낮 시간 연장 투표를 시작합니다.","notice");}
     }else if(s.phase==="extend"){
+      s.extensionAskedDay=s.day;
       const voters=living(s),yes=voters.filter(p=>actions[p.id]==="yes").length;
       if(yes>voters.length/2){s.extendedDay=s.day;s.phase="day";say(s,"연장 가결: 낮 시간이 30초 연장됩니다.","notice");}
       else {say(s,"연장 부결: 지목 투표를 시작합니다.","notice");startVote(s);}
@@ -779,7 +780,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):a.channel==="mafia"?"마피아 팀 비밀 채팅 · 밤에만 대화 가능":"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V4.1 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V4.2 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p></div>`:""}
       <div class="gmp-controls">
