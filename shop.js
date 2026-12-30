@@ -431,7 +431,7 @@
     return `<article class="gm-item" style="--gm-title-color:${item.color}">
        <div class="gm-item-top"><span class="gm-rarity">${esc(item.rarity)}</span><span class="gm-owned">${equipped ? "장착 중" : owned ? "보유" : ""}</span></div>
        <div class="gm-item-name">${esc(item.name)}</div>
-       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,[item.slot]:item.value})}</div>` : ""}
+       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,...(window.GangminiAvatarShop?.getAvatar() || {}),[item.slot]:item.value})}</div>` : ""}
        <p class="gm-title-preview">${item.locked ? "준비 중인 칭호" : premium && (item.slot==="outfit" || item.value==="silver") ? "고정 팔레트 · 영구 소유" : "구매 후 영구 소유"}</p>
        <button data-action="${action}" data-id="${esc(item.id)}" ${disabled ? "disabled" : ""} class="${equipped || owned ? "" : "gm-primary"}">${esc(label)}</button>
       </article>`;
