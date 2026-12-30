@@ -122,206 +122,238 @@ $("#saveName").onclick = async () => {
 
 
 function pixelCharacter(customAvatar = avatar, className = "") {
-  const hair = customAvatar.hairColor || "#49305f";
-  const outfit = customAvatar.outfitColor || "#9b7cff";
+  const hair = /^#[0-9a-fA-F]{6}$/.test(customAvatar.hairColor || "")
+    ? customAvatar.hairColor : "#49305f";
 
-  const hairShapes = {
+  const outfit = /^#[0-9a-fA-F]{6}$/.test(customAvatar.outfitColor || "")
+    ? customAvatar.outfitColor : "#9b7cff";
+
+  const skin = "#ffdfc5";
+  const outline = "#35263d";
+
+  // 머리 뒤쪽
+  const hairBack = {
     short: `
-      <path d="M19 54 Q14 20 47 13 Q82 8 82 47 L77 70 L68 55 L28 60 L23 76 Z"
-        fill="url(#hairGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M23 39 Q36 13 59 21 Q70 23 77 38 Q62 30 54 43 Q42 34 32 53 Z"
-        fill="${hair}" stroke="#302238" stroke-width="2"/>
-      <path d="M27 37 Q38 19 53 22" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="4" stroke-linecap="round"/>
+      <path d="M24 53 H21 V38 H25 V28 H34 V20 H46 V16 H79 V20 H91 V28 H99 V40 H103 V62 H99 V80 H91 V88 H35 V81 H27 V67 H24 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
     `,
     long: `
-      <path d="M17 52 Q13 15 48 12 Q84 9 84 48 L83 111 Q74 122 66 108 L66 59 L29 59 L29 111 Q18 119 14 105 Z"
-        fill="url(#hairGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M21 40 Q30 14 55 19 Q73 19 80 41 Q63 31 52 43 Q40 33 28 53 Z"
-        fill="${hair}" stroke="#302238" stroke-width="2"/>
-      <path d="M26 36 Q39 19 54 22" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="4" stroke-linecap="round"/>
+      <path d="M23 52 H20 V34 H25 V24 H35 V17 H48 V14 H80 V18 H93 V26 H101 V42 H105 V104 H99 V115 H88 V108 H84 V76 H43 V108 H37 V116 H25 V105 H21 V75 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
     `,
     curly: `
-      <path d="M17 54 Q10 19 39 14 Q57 4 75 19 Q91 31 81 65 L76 90 L67 57 L28 59 L22 88 Z"
-        fill="url(#hairGrad)" stroke="#302238" stroke-width="3"/>
-      <circle cx="27" cy="29" r="12" fill="${hair}"/>
-      <circle cx="43" cy="18" r="12" fill="${hair}"/>
-      <circle cx="59" cy="20" r="12" fill="${hair}"/>
-      <circle cx="74" cy="32" r="12" fill="${hair}"/>
-      <path d="M28 38 Q41 25 53 30 Q65 27 75 40 Q60 35 52 49 Q39 39 29 54 Z"
-        fill="${hair}" stroke="#302238" stroke-width="2"/>
-      <path d="M34 25 Q43 17 50 20" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
+      <path d="M22 54 H18 V39 H22 V27 H31 V19 H44 V13 H61 V16 H79 V20 H94 V29 H101 V43 H105 V60 H100 V81 H91 V91 H31 V82 H23 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
+      <rect x="27" y="20" width="15" height="13" fill="${hair}"/>
+      <rect x="43" y="14" width="16" height="12" fill="${hair}"/>
+      <rect x="64" y="15" width="16" height="12" fill="${hair}"/>
+      <rect x="83" y="23" width="13" height="13" fill="${hair}"/>
     `
   };
 
-  const expressions = {
-    smile: `
-      <ellipse cx="36" cy="66" rx="6" ry="8" fill="#302238"/>
-      <ellipse cx="60" cy="66" rx="6" ry="8" fill="#302238"/>
-      <ellipse cx="34" cy="63" rx="2.3" ry="3" fill="white"/>
-      <ellipse cx="58" cy="63" rx="2.3" ry="3" fill="white"/>
-      <path d="M43 83 Q49 91 56 82" fill="none" stroke="#a94f67" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="27" cy="79" rx="6" ry="3" fill="#ee8e9c" opacity=".55"/>
-      <ellipse cx="69" cy="79" rx="6" ry="3" fill="#ee8e9c" opacity=".55"/>
-    `,
-    cute: `
-      <ellipse cx="36" cy="66" rx="7" ry="9" fill="#302238"/>
-      <ellipse cx="60" cy="66" rx="7" ry="9" fill="#302238"/>
-      <circle cx="34" cy="63" r="3" fill="white"/>
-      <circle cx="58" cy="63" r="3" fill="white"/>
-      <circle cx="39" cy="70" r="1.5" fill="white"/>
-      <circle cx="63" cy="70" r="1.5" fill="white"/>
-      <path d="M44 82 Q49 89 55 82" fill="none" stroke="#a94f67" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="27" cy="78" rx="7" ry="4" fill="#f17e99" opacity=".65"/>
-      <ellipse cx="69" cy="78" rx="7" ry="4" fill="#f17e99" opacity=".65"/>
-    `,
-    calm: `
-      <path d="M30 66 Q36 62 42 66" fill="none" stroke="#302238" stroke-width="3" stroke-linecap="round"/>
-      <path d="M54 66 Q60 62 66 66" fill="none" stroke="#302238" stroke-width="3" stroke-linecap="round"/>
-      <path d="M44 84 Q49 85 54 84" fill="none" stroke="#a94f67" stroke-width="3" stroke-linecap="round"/>
-    `
-  };
+  // 몸체와 다리: 목을 그리지 않고 머리가 어깨를 덮도록 구성
+  const body = `
+    <path d="M39 91 H89 V101 H96 V119 H89 V126 H39 V119 H32 V101 H39 Z"
+      fill="${skin}" stroke="${outline}" stroke-width="3"/>
 
+    <path d="M42 112 H58 V125 H42 Z" fill="${skin}"/>
+    <path d="M70 112 H85 V125 H70 Z" fill="${skin}"/>
+
+    <path d="M34 119 H59 V126 H34 Z" fill="#51445d" stroke="${outline}" stroke-width="2"/>
+    <path d="M68 119 H94 V126 H68 Z" fill="#51445d" stroke="${outline}" stroke-width="2"/>
+
+    <rect x="39" y="120" width="16" height="2" fill="#bcb0c9"/>
+    <rect x="73" y="120" width="16" height="2" fill="#bcb0c9"/>
+  `;
+
+  // 팔
+  const arms = `
+    <path d="M36 86 H25 V94 H21 V108 H27 V112 H39 V102 H43 Z"
+      fill="${skin}" stroke="${outline}" stroke-width="3"/>
+    <path d="M88 86 H99 V94 H103 V108 H97 V112 H85 V102 H81 Z"
+      fill="${skin}" stroke="${outline}" stroke-width="3"/>
+    <rect x="25" y="103" width="9" height="6" fill="#ffe9d7"/>
+    <rect x="95" y="103" width="8" height="6" fill="#ffe9d7"/>
+  `;
+
+  // 의상
   const clothes = {
     hoodie: `
-      <path d="M31 105 Q33 91 43 91 L56 91 Q69 93 72 105 L80 140 L22 140 Z"
-        fill="url(#outfitGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M40 94 Q49 108 60 94" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="3"/>
-      <path d="M41 111 L42 123 M59 111 L58 123" stroke="#ffffff" stroke-opacity=".7" stroke-width="2"/>
-      <path d="M39 126 Q49 132 61 126" fill="none" stroke="#302238" stroke-opacity=".35" stroke-width="2"/>
+      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
+        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+      <path d="M43 83 H55 V90 H73 V83 H85 V94 H91 V113 H37 V94 H43 Z"
+        fill="${outfit}"/>
+      <rect x="45" y="91" width="38" height="3" fill="#ffffff" opacity=".22"/>
+      <rect x="47" y="96" width="34" height="3" fill="#ffffff" opacity=".15"/>
+      <path d="M47 99 V108 H54 V99 M74 99 V108 H81 V99"
+        fill="none" stroke="#ffffff" stroke-width="2" opacity=".65"/>
+      <rect x="54" y="111" width="20" height="6" fill="#ffffff" opacity=".12"/>
     `,
     shirt: `
-      <path d="M31 105 Q35 92 44 92 L55 92 Q66 92 72 105 L80 140 L22 140 Z"
-        fill="url(#outfitGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M39 94 L49 106 L59 94 L54 115 L44 115 Z"
-        fill="#fff1dc" stroke="#302238" stroke-width="2"/>
-      <path d="M49 107 L49 137" stroke="#ffffff" stroke-opacity=".65" stroke-width="2"/>
-      <circle cx="49" cy="120" r="1.5" fill="#fff1dc"/>
-      <circle cx="49" cy="130" r="1.5" fill="#fff1dc"/>
+      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
+        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+      <path d="M49 81 L64 97 L79 81 L73 107 H55 Z"
+        fill="#fff0dc" stroke="${outline}" stroke-width="2"/>
+      <path d="M64 97 V117" stroke="#fff0dc" stroke-width="3"/>
+      <rect x="62" y="102" width="4" height="3" fill="#d6b98d"/>
+      <rect x="62" y="111" width="4" height="3" fill="#d6b98d"/>
     `,
     sweater: `
-      <path d="M31 105 Q34 92 43 92 L57 92 Q67 94 72 105 L80 140 L22 140 Z"
-        fill="url(#outfitGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M35 97 Q49 110 65 97" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="4"/>
-      <path d="M26 124 L72 124" stroke="#ffffff" stroke-opacity=".2" stroke-width="3"/>
-      <path d="M28 133 L70 133" stroke="#302238" stroke-opacity=".18" stroke-width="2"/>
+      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
+        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+      <rect x="39" y="91" width="50" height="4" fill="#ffffff" opacity=".25"/>
+      <rect x="39" y="110" width="50" height="3" fill="#ffffff" opacity=".14"/>
+      <rect x="43" y="115" width="42" height="4" fill="${outline}" opacity=".12"/>
+      <path d="M48 83 H80" stroke="#ffffff" stroke-width="3" opacity=".3"/>
     `
   };
 
+  // 둥글고 통통한 얼굴
+  const faceShape = `
+    <path d="M35 34 H43 V29 H84 V34 H92 V42 H97 V54 H100 V72 H96 V81 H89 V88 H78 V92 H48 V88 H37 V81 H30 V72 H27 V54 H30 V42 H35 Z"
+      fill="${skin}" stroke="${outline}" stroke-width="3"/>
+
+    <!-- 귀 -->
+    <rect x="23" y="57" width="8" height="15" fill="${skin}" stroke="${outline}" stroke-width="2"/>
+    <rect x="97" y="57" width="8" height="15" fill="${skin}" stroke="${outline}" stroke-width="2"/>
+
+    <!-- 피부는 깨끗하게, 턱 음영 없음 -->
+    <rect x="35" y="39" width="7" height="5" fill="#ffffff" opacity=".18"/>
+    <rect x="42" y="34" width="15" height="3" fill="#ffffff" opacity=".15"/>
+  `;
+
+  // 표정
+  const expressions = {
+    smile: `
+      <!-- 큰 눈 -->
+      <rect x="40" y="54" width="15" height="19" fill="#ffffff"/>
+      <rect x="73" y="54" width="15" height="19" fill="#ffffff"/>
+      <rect x="43" y="55" width="10" height="16" fill="#302238"/>
+      <rect x="76" y="55" width="10" height="16" fill="#302238"/>
+      <rect x="44" y="55" width="5" height="6" fill="#ffffff"/>
+      <rect x="77" y="55" width="5" height="6" fill="#ffffff"/>
+      <rect x="49" y="66" width="4" height="4" fill="#a78ad1"/>
+      <rect x="82" y="66" width="4" height="4" fill="#a78ad1"/>
+
+      <!-- 작은 웃는 입 -->
+      <path d="M55 78 H73 V82 H69 V85 H60 V82 H55 Z" fill="#b85f72"/>
+      <rect x="60" y="78" width="9" height="3" fill="#fff0e8"/>
+
+      <!-- 볼터치 -->
+      <rect x="32" y="73" width="12" height="5" fill="#f58d9d" opacity=".55"/>
+      <rect x="84" y="73" width="12" height="5" fill="#f58d9d" opacity=".55"/>
+    `,
+    cute: `
+      <rect x="39" y="53" width="17" height="21" fill="#302238"/>
+      <rect x="72" y="53" width="17" height="21" fill="#302238"/>
+      <rect x="42" y="54" width="7" height="7" fill="#ffffff"/>
+      <rect x="75" y="54" width="7" height="7" fill="#ffffff"/>
+      <rect x="50" y="66" width="4" height="4" fill="#b99de8"/>
+      <rect x="83" y="66" width="4" height="4" fill="#b99de8"/>
+      <path d="M56 79 H72 V83 H68 V86 H60 V83 H56 Z" fill="#b85f72"/>
+      <rect x="61" y="79" width="7" height="3" fill="#fff0e8"/>
+      <rect x="30" y="73" width="15" height="6" fill="#f17e99" opacity=".65"/>
+      <rect x="83" y="73" width="15" height="6" fill="#f17e99" opacity=".65"/>
+    `,
+    calm: `
+      <rect x="40" y="60" width="15" height="5" fill="#302238"/>
+      <rect x="74" y="60" width="15" height="5" fill="#302238"/>
+      <rect x="43" y="58" width="9" height="3" fill="#302238"/>
+      <rect x="77" y="58" width="9" height="3" fill="#302238"/>
+      <rect x="59" y="81" width="12" height="3" fill="#b85f72"/>
+      <rect x="32" y="74" width="11" height="4" fill="#f58d9d" opacity=".45"/>
+      <rect x="85" y="74" width="11" height="4" fill="#f58d9d" opacity=".45"/>
+    `
+  };
+
+  // 앞머리와 헤어스타일
+  const hairFront = {
+    short: `
+      <path d="M28 51 V36 H35 V27 H49 V24 H61 V29 H72 V25 H84 V32 H94 V44 H99 V54 H91 V49 H82 V43 H72 V49 H64 V43 H55 V51 H46 V45 H37 V55 H29 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
+      <rect x="38" y="31" width="17" height="4" fill="#ffffff" opacity=".18"/>
+      <rect x="57" y="28" width="12" height="4" fill="#ffffff" opacity=".15"/>
+    `,
+    long: `
+      <path d="M28 52 V36 H35 V27 H49 V24 H61 V29 H72 V25 H84 V32 H94 V44 H99 V54 H91 V49 H82 V43 H72 V49 H64 V43 H55 V51 H46 V45 H37 V55 H29 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
+      <rect x="38" y="31" width="17" height="4" fill="#ffffff" opacity=".18"/>
+    `,
+    curly: `
+      <path d="M26 53 V38 H32 V29 H42 V24 H53 V27 H64 V22 H77 V28 H90 V35 H97 V50 H91 V47 H82 V42 H72 V48 H62 V43 H51 V51 H42 V46 H33 V55 Z"
+        fill="${hair}" stroke="${outline}" stroke-width="3"/>
+      <rect x="39" y="29" width="12" height="4" fill="#ffffff" opacity=".18"/>
+      <rect x="66" y="27" width="12" height="4" fill="#ffffff" opacity=".15"/>
+    `
+  };
+
+  // 모자
   const hats = {
     cap: `
-      <path d="M23 38 Q25 13 49 13 Q73 13 76 38 Z"
-        fill="#d9a45b" stroke="#302238" stroke-width="3"/>
-      <path d="M47 35 Q69 30 83 43 Q65 49 47 42 Z"
-        fill="#b77a40" stroke="#302238" stroke-width="2"/>
-      <path d="M34 22 Q47 14 59 22" fill="none" stroke="#ffe0a0" stroke-width="3"/>
+      <path d="M29 37 V28 H37 V21 H50 V17 H76 V21 H89 V28 H96 V39 H78 V35 H47 V39 Z"
+        fill="#d9a45b" stroke="${outline}" stroke-width="3"/>
+      <path d="M72 36 H99 V42 H76 Z" fill="#b77a40" stroke="${outline}" stroke-width="2"/>
+      <rect x="48" y="22" width="22" height="3" fill="#ffe0a0"/>
     `,
     crown: `
-      <path d="M27 35 L24 12 L39 25 L49 8 L60 25 L75 12 L72 38 Z"
-        fill="#f2c64d" stroke="#302238" stroke-width="3"/>
-      <path d="M29 34 L70 34 L70 41 L29 41 Z" fill="#e8a92f" stroke="#302238" stroke-width="2"/>
-      <circle cx="49" cy="29" r="4" fill="#e879a6"/>
-      <circle cx="36" cy="31" r="2.5" fill="#8bd6ed"/>
-      <circle cx="62" cy="31" r="2.5" fill="#8bd6ed"/>
+      <path d="M30 37 L27 19 L43 28 L63 12 L82 28 L98 19 L94 40 Z"
+        fill="#f2c64d" stroke="${outline}" stroke-width="3"/>
+      <rect x="33" y="36" width="59" height="7" fill="#e8a92f" stroke="${outline}" stroke-width="2"/>
+      <rect x="58" y="25" width="10" height="9" fill="#e879a6"/>
+      <rect x="40" y="32" width="6" height="5" fill="#8bd6ed"/>
+      <rect x="79" y="32" width="6" height="5" fill="#8bd6ed"/>
     `
   };
 
+  // 안경
   const glasses = {
     round: `
       <g fill="none" stroke="#302238" stroke-width="3">
-        <circle cx="36" cy="68" r="10"/>
-        <circle cx="60" cy="68" r="10"/>
-        <path d="M46 67 L50 67"/>
+        <rect x="37" y="53" width="21" height="23" rx="8"/>
+        <rect x="70" y="53" width="21" height="23" rx="8"/>
+        <path d="M58 62 H70"/>
       </g>
-      <path d="M29 62 L33 60 M53 62 L57 60" stroke="white" stroke-width="2" opacity=".8"/>
+      <rect x="41" y="56" width="6" height="3" fill="#ffffff" opacity=".7"/>
+      <rect x="74" y="56" width="6" height="3" fill="#ffffff" opacity=".7"/>
     `,
     black: `
-      <path d="M25 62 Q36 58 46 64 L44 73 Q35 79 27 72 Z
-               M51 64 Q62 58 72 62 L70 72 Q62 79 53 73 Z"
-        fill="#292334" stroke="#17131e" stroke-width="2"/>
-      <path d="M46 66 L51 66" stroke="#292334" stroke-width="3"/>
-      <path d="M29 64 L36 63 M55 64 L62 63" stroke="#ffffff" stroke-opacity=".4" stroke-width="2"/>
+      <path d="M35 54 H59 V73 H39 L35 68 Z M69 54 H93 V68 L89 73 H69 Z"
+        fill="#292334" stroke="#17131e" stroke-width="3"/>
+      <rect x="59" y="60" width="10" height="4" fill="#292334"/>
+      <rect x="39" y="57" width="8" height="3" fill="#ffffff" opacity=".35"/>
+      <rect x="73" y="57" width="8" height="3" fill="#ffffff" opacity=".35"/>
     `
   };
 
   return `
     <svg class="pixel-character ${className}"
-      viewBox="0 0 100 150"
+      viewBox="0 0 128 128"
       xmlns="http://www.w3.org/2000/svg"
+      shape-rendering="crispEdges"
       role="img"
       aria-label="GANGMINI 캐릭터">
 
-      <defs>
-        <linearGradient id="hairGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity=".22"/>
-          <stop offset="45%" stop-color="${hair}"/>
-          <stop offset="100%" stop-color="#211a2c"/>
-        </linearGradient>
-        <linearGradient id="outfitGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity=".3"/>
-          <stop offset="35%" stop-color="${outfit}"/>
-          <stop offset="100%" stop-color="#211a2c" stop-opacity=".35"/>
-        </linearGradient>
-        <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffe2c7"/>
-          <stop offset="100%" stop-color="#e7a98e"/>
-        </linearGradient>
-      </defs>
+      <!-- 발밑 그림자 -->
+      <ellipse cx="64" cy="126" rx="33" ry="3" fill="#17121f" opacity=".2"/>
 
-      <!-- 그림자 -->
-      <ellipse cx="50" cy="145" rx="24" ry="4" fill="#17121f" opacity=".22"/>
+      <!-- 뒷머리 -->
+      ${hairBack[customAvatar.hair] || hairBack.short}
 
-      <!-- 머리 뒤쪽 -->
-      <path d="M20 49 Q14 15 49 13 Q84 12 82 50 L78 102 L22 102 Z"
-        fill="url(#hairGrad)" stroke="#302238" stroke-width="3"/>
+      <!-- 몸과 팔 -->
+      ${body}
+      ${arms}
 
-      <!-- 다리와 신발 -->
-      <path d="M36 128 L35 140 L46 140 L47 128 Z" fill="#f0c5a5"/>
-      <path d="M54 128 L53 140 L65 140 L64 128 Z" fill="#e6b18f"/>
-      <path d="M30 137 Q40 132 48 139 L47 145 L29 145 Q25 142 30 137 Z"
-        fill="#51435f" stroke="#302238" stroke-width="2"/>
-      <path d="M51 139 Q60 132 69 138 L72 144 L52 145 Z"
-        fill="#51435f" stroke="#302238" stroke-width="2"/>
-      <path d="M32 140 L44 140 M55 140 L67 140" stroke="#ffffff" stroke-opacity=".5" stroke-width="2"/>
-
-      <!-- 팔 -->
-      <path d="M30 102 Q21 105 20 121 L27 129 L35 116 Z"
-        fill="url(#skinGrad)" stroke="#302238" stroke-width="3"/>
-      <path d="M70 102 Q79 105 80 121 L73 129 L65 116 Z"
-        fill="url(#skinGrad)" stroke="#302238" stroke-width="3"/>
-
-      <!-- 몸통 -->
+      <!-- 의상 -->
       ${clothes[customAvatar.outfit] || clothes.hoodie}
 
-      <!-- 목 -->
-      <path d="M42 87 L42 101 Q50 108 58 101 L58 87 Z"
-        fill="#eab89b"/>
+      <!-- 얼굴과 귀 -->
+      ${faceShape}
 
-      <!-- 얼굴 -->
-      <path d="M25 43 Q25 26 49 26 Q75 26 75 48 L73 77 Q70 95 50 96 Q29 95 26 77 Z"
-        fill="url(#skinGrad)" stroke="#302238" stroke-width="3"/>
-
-      <!-- 귀 -->
-      <ellipse cx="24" cy="65" rx="6" ry="9" fill="#edb89a" stroke="#302238" stroke-width="2"/>
-      <ellipse cx="76" cy="65" rx="6" ry="9" fill="#edb89a" stroke="#302238" stroke-width="2"/>
-
-      <!-- 얼굴 명암 -->
-      <path d="M30 77 Q36 89 49 90 Q64 90 70 77"
-        fill="none" stroke="#d58e83" stroke-opacity=".3" stroke-width="3"/>
-
-      <!-- 헤어 -->
-      ${hairShapes[customAvatar.hair] || hairShapes.short}
-
-      <!-- 앞머리 디테일 -->
-      <path d="M34 37 Q39 26 49 28" fill="none"
-        stroke="#ffffff" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
-      <path d="M60 29 Q69 32 71 42" fill="none"
-        stroke="#ffffff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
+      <!-- 앞머리 -->
+      ${hairFront[customAvatar.hair] || hairFront.short}
 
       <!-- 표정 -->
       ${expressions[customAvatar.face] || expressions.smile}
-
-      <!-- 코 -->
-      <ellipse cx="49" cy="76" rx="2" ry="1.5" fill="#cf907f" opacity=".65"/>
 
       <!-- 안경 -->
       ${glasses[customAvatar.glasses] || ""}
