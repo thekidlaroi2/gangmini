@@ -1,12 +1,12 @@
 
 /* =========================================
    GANGMINI CHARACTER SYSTEM
-   Hair + Face + Outfit + Color
+   Complete Avatar Customize
 ========================================= */
 
 window.GangminiCharacter = (() => {
   const ROOT = "./assets/characters/";
-  const VERSION = "?v=gangmini-face-outfit-3";
+  const VERSION = "?v=gangmini-accessories-4";
   const SIZE = 2048;
 
   const defaults = {
@@ -58,7 +58,7 @@ window.GangminiCharacter = (() => {
     Math.max(0, Math.min(255, Math.round(value)));
 
   /* =================================
-     이미지 불러오기
+     이미지 로딩
   ================================= */
 
   function loadImage(file) {
@@ -81,7 +81,7 @@ window.GangminiCharacter = (() => {
   }
 
   /* =================================
-     컬러 변경
+     컬러 변환
   ================================= */
 
   function recolor(file, color, type) {
@@ -165,7 +165,7 @@ window.GangminiCharacter = (() => {
   }
 
   /* =================================
-     색상 적용
+     컬러 적용
   ================================= */
 
   function applyColors() {
@@ -207,7 +207,7 @@ window.GangminiCharacter = (() => {
   });
 
   /* =================================
-     아바타 파츠 선택
+     캐릭터 파츠 선택
   ================================= */
 
   function getLayers(avatar) {
@@ -223,6 +223,14 @@ window.GangminiCharacter = (() => {
       ? avatar.outfit
       : defaults.outfit;
 
+    const hat = options.hat.includes(avatar.hat)
+      ? avatar.hat
+      : defaults.hat;
+
+    const glasses = options.glasses.includes(avatar.glasses)
+      ? avatar.glasses
+      : defaults.glasses;
+
     const hc = safeColor(
       avatar.hairColor,
       defaults.hairColor,
@@ -235,7 +243,7 @@ window.GangminiCharacter = (() => {
       outfitColors
     );
 
-    return [
+    const layers = [
       // 뒷머리
       {
         file: `hair-back-${hair}-purple.png`,
@@ -278,6 +286,22 @@ window.GangminiCharacter = (() => {
           : null
       }
     ];
+
+    // 안경 추가
+    if (glasses !== "none") {
+      layers.push({
+        file: `glasses-${glasses}.png`
+      });
+    }
+
+    // 모자 추가
+    if (hat !== "none") {
+      layers.push({
+        file: `hat-${hat}.png`
+      });
+    }
+
+    return layers;
   }
 
   /* =================================
