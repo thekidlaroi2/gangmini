@@ -54,6 +54,132 @@ function escapeHTML(value) {
   })[char]);
 }
 
+/* =================================
+   실시간 칭호 표시
+================================= */
+
+const gmPublicTitleSubscriptions = new Map();
+let gmPublicTitleObserver = null;
+let gmPublicTitleQueued = false;
+
+function gmValidUid(value) {
+  return typeof value === "string" &&
+    /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+function gmTitleSlot(uid, mode = "block") {
+  if (!gmValidUid(uid)) return "";
+  const layout = mode === "inline" ? "inline" : "block";
+  return `<span class="gm-public-title gm-title-${layout}" data-gm-title-uid="${escapeHTML(uid)}" hidden></span>`;
+}
+
+function paintPublicTitle(node, item) {
+  const hasTitle = !!item &&
+    typeof item.name === "string" &&
+    /^#[0-9a-fA-F]{6}$/.test(item.color);
+  const text = hasTitle
+    ? node.classList.contains("gm-title-inline") ? "[" + item.name + "]" : item.name
+    : "";
+  if (node.textContent !== text) node.textContent = text;
+  if (node.hidden === hasTitle) node.hidden = !hasTitle;
+  if (hasTitle) {
+    node.style.setProperty("--gm-public-title-color", item.color);
+    node.classList.toggle("gm-public-title-hero", item.rarity === "영웅");
+  } else {
+    node.style.removeProperty("--gm-public-title-color");
+    node.classList.remove("gm-public-title-hero");
+  }
+}
+
+function reconcilePublicTitles() {
+  gmPublicTitleQueued = false;
+
+  const firebase = window.guildFirebase;
+  if (!firebase || typeof firebase.listenEquippedTitle !== "function") return;
+
+  const wanted = new Map();
+  document.querySelectorAll("[data-gm-title-uid]").forEach(node => {
+    // Closed whisper and mafia panels do not need active listeners.
+    if (node.closest("#whisperSection")?.hidden) return;
+    if (node.closest("#modal")?.getAttribute("aria-hidden") === "true") return;
+
+    const uid = node.dataset.gmTitleUid;
+    if (!gmValidUid(uid)) return;
+    if (!wanted.has(uid)) wanted.set(uid, []);
+    wanted.get(uid).push(node);
+  });
+
+  for (const [uid, entry] of gmPublicTitleSubscriptions) {
+    if (!wanted.has(uid)) {
+      if (typeof entry.unsubscribe === "function") entry.unsubscribe();
+      gmPublicTitleSubscriptions.delete(uid);
+    }
+  }
+
+  for (const [uid, nodes] of wanted) {
+    let entry = gmPublicTitleSubscriptions.get(uid);
+    if (entry) {
+      entry.nodes = nodes;
+      nodes.forEach(node => paintPublicTitle(node, entry.item));
+      continue;
+    }
+
+    entry = { nodes, item: null, unsubscribe: null };
+    gmPublicTitleSubscriptions.set(uid, entry);
+    try {
+      entry.unsubscribe = firebase.listenEquippedTitle(uid, item => {
+        if (gmPublicTitleSubscriptions.get(uid) !== entry) return;
+        entry.item = item || null;
+        entry.nodes.forEach(node => paintPublicTitle(node, entry.item));
+      }, error => {
+        console.error("GANGMINI 칭호 읽기 오류:", error);
+        entry.item = null;
+        entry.nodes.forEach(node => paintPublicTitle(node, null));
+      });
+    } catch (error) {
+      console.error("GANGMINI 칭호 연결 오류:", error);
+      gmPublicTitleSubscriptions.delete(uid);
+    }
+  }
+}
+
+function schedulePublicTitles() {
+  if (gmPublicTitleQueued) return;
+  gmPublicTitleQueued = true;
+  queueMicrotask(reconcilePublicTitles);
+}
+
+function startPublicTitleSync() {
+  if (gmPublicTitleObserver) return;
+  if (typeof window.guildFirebase?.listenEquippedTitle !== "function") {
+    console.warn("칭호 표시: 새로운 firebase.js를 먼저 적용해 주세요.");
+    return;
+  }
+
+  if (!document.getElementById("gm-public-title-style")) {
+    const style = document.createElement("style");
+    style.id = "gm-public-title-style";
+    style.textContent = `
+      .gm-public-title[hidden]{display:none!important}
+      .gm-public-title{color:var(--gm-public-title-color,#c4c5ce)!important;font-size:11px!important;line-height:1.4;font-weight:900!important;overflow-wrap:anywhere;max-width:100%}
+      .gm-public-title.gm-title-block{display:block;text-align:inherit}
+      .gm-public-title.gm-title-inline{display:inline-block;margin-right:6px}
+      .gm-public-title-hero{text-shadow:0 0 9px #b680ed80}
+      .mafia-player-slot .gm-public-title{font-size:10px!important;text-align:center}
+    `;
+    document.head.append(style);
+  }
+
+  gmPublicTitleObserver = new MutationObserver(schedulePublicTitles);
+  gmPublicTitleObserver.observe(document.body, {
+    childList:true,
+    subtree:true,
+    attributes:true,
+    attributeFilter:["hidden","aria-hidden"]
+  });
+  schedulePublicTitles();
+}
+
 function openGame(name) {
   modalTitle.textContent = name;
   gameBody.innerHTML = "";
@@ -120,8 +246,8 @@ $("#saveName").onclick = async () => {
 ================================= */
 
 
+
 function pixelCharacter(customAvatar = avatar, className = "") {
-  // 새 레이어형 픽셀 캐릭터 시스템 사용
   if (
     window.GangminiCharacter &&
     typeof window.GangminiCharacter.render === "function"
@@ -132,7 +258,6 @@ function pixelCharacter(customAvatar = avatar, className = "") {
     );
   }
 
-  // character.js가 로드되지 않았을 때 표시할 기본 캐릭터
   return `
     <div class="gangmini-character-error">
       캐릭터를 불러오는 중...
@@ -392,6 +517,7 @@ function renderMessages(container, messages) {
   container.innerHTML = entries.map(([id, message]) => `
     <div class="chat-message">
       <div class="chat-message-meta">
+        ${gmTitleSlot(message.uid, "inline")}
         <b>${escapeHTML(message.nickname || "플레이어")}</b>
       </div>
       <div class="chat-message-text">${escapeHTML(message.text || "")}</div>
@@ -459,6 +585,7 @@ function renderMembers(presence, profiles = {}) {
           ${pixelCharacter(memberAvatar)}
         </div>
         <div class="member-info">
+          ${gmTitleSlot(uid)}
           <b>${escapeHTML(data.nickname || "플레이어")}</b>
           <small>온라인</small>
         </div>
@@ -803,6 +930,7 @@ function renderWaitingRoom(room) {
                 ${pixelCharacter(memberAvatar)}
               </div>
 
+              ${gmTitleSlot(member.uid)}
               <b>${escapeHTML(member.nickname || "플레이어")}</b>
 
               ${host ? `<small class="host-label">👑 방장</small>` : ""}
@@ -886,6 +1014,7 @@ function connectGuildFirebase() {
   console.log("GANGMINI 연결 완료");
 
   startLobbyChat();
+  startPublicTitleSync();
 
   if (presenceUnsubscribe) presenceUnsubscribe();
   if (profilesUnsubscribe) profilesUnsubscribe();
