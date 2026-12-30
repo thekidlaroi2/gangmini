@@ -1,7 +1,7 @@
 /* GANGMINI | aligned hair variants and color customization */
 window.GangminiCharacter = (() => {
   const ROOT = "./assets/characters/";
-  const VERSION = "?v=gangmini-expansion-5";
+  const VERSION = "?v=gangmini-expansion-6";
   const SIZE = 2048;
   const defaults = {
     hair: "short", hairColor: "#49305f", face: "smile",
@@ -9,10 +9,10 @@ window.GangminiCharacter = (() => {
     hat: "none", glasses: "none"
   };
   const options = {
-    hair: ["short", "long", "curly", "crop", "bob", "pony", "twin", "wolf", "straight", "buns", "pomade", "afro", "beanie", "silver"],
-    face: ["smile", "cute", "calm", "focus", "shock", "rage", "ko", "glow"],
-    outfit: ["hoodie", "shirt", "sweater", "tee", "zip", "school", "robe", "armor", "leather", "track", "work", "suit", "dress"],
-    hat: ["none", "cap", "crown", "cat"],
+    hair: ["short", "long", "curly", "crop", "bob", "pony", "twin", "wolf", "straight", "buns", "pomade", "afro", "beanie", "silver", "mohawk", "undercut", "braids", "locs"],
+    face: ["smile", "cute", "calm", "focus", "shock", "rage", "ko", "glow", "wink", "sleepy", "teary", "tongue"],
+    outfit: ["hoodie", "shirt", "sweater", "tee", "zip", "school", "robe", "armor", "leather", "track", "work", "suit", "dress", "trench", "sailor", "overalls", "astronaut"],
+    hat: ["none", "cap", "crown", "cat", "beret", "witch", "rabbit", "headphones"],
     glasses: ["none", "round", "black"]
   };
   const hairColors = ["#49305f", "#302c35", "#d9a45b", "#e8d5b4", "#b56a82"];
@@ -42,11 +42,12 @@ window.GangminiCharacter = (() => {
     if (tints.has(key)) return tints.get(key);
     const promise = loadImage(file).then(img => {
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = SIZE;
+      const bitmapSize = Math.min(SIZE, img.naturalWidth || SIZE);
+      canvas.width = canvas.height = bitmapSize;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, 0, 0, SIZE, SIZE);
-      const data = ctx.getImageData(0, 0, SIZE, SIZE);
+      ctx.drawImage(img, 0, 0, bitmapSize, bitmapSize);
+      const data = ctx.getImageData(0, 0, bitmapSize, bitmapSize);
       const px = data.data;
       const target = [1, 3, 5].map(i => parseInt(color.slice(i, i+2), 16));
       const reference = type === "hair" ? 62 : 160;
