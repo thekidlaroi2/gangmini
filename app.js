@@ -1179,6 +1179,14 @@ function forestRender(presence,profiles){
     const av={...avatarDefaults,...profiles[uid]?.avatar};const sig=JSON.stringify(av);
     if(n.dataset.avatar!==sig){n.dataset.avatar=sig;n.firstElementChild.innerHTML=pixelCharacter(av);}
     n.querySelector(".forest-name").textContent=(data.nickname||'플레이어')+(mine?' · 나':'');
+    if(!mine){
+      const prev=n._forestPos;
+      if(prev && Math.hypot(prev.x-pos.x,prev.y-pos.y)>.05){
+        n.classList.add('remote-walking');clearTimeout(n._walkTimer);
+        n._walkTimer=setTimeout(()=>n.classList.remove('remote-walking'),300);
+      }
+      n._forestPos=pos;
+    }
     forestPaint(n,mine&&forestPos?forestPos:pos);
     forestShowBubble(uid);
   }
