@@ -933,6 +933,10 @@ onAuthStateChanged(auth, async user => {
 
     window.guildFirebase = {
       uid,
+      async moveForest(x,y,dir) {
+        if(!Number.isFinite(x)||!Number.isFinite(y)) return;
+        await update(myPresence,{forest:{x:Math.max(5,Math.min(95,x)),y:Math.max(32,Math.min(94,y)),dir:dir===-1?-1:1}});
+      },
       account: () => ({anonymous:auth.currentUser?.isAnonymous,email:auth.currentUser?.email}),
       async accountAction(mode,email,password){
         if(mode==="register") await linkWithCredential(auth.currentUser,EmailAuthProvider.credential(email,password));

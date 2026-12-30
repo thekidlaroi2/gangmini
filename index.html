@@ -8,20 +8,20 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=6.2">
+  <link rel="stylesheet" href="style.css?v=7.0">
 </head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v6.2</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v7.0</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games">게임</a>
       <a href="#gm-profile">내 캐릭터</a>
       <a href="#gm-shop-panel">상점</a>
-      <a href="#lounge">길드 라운지</a>
+      <a href="#lounge">길드 광장</a>
     </nav>
     <div class="top-actions">
       <a class="gm-top-stat gm-top-level" href="#gm-profile" aria-label="내 레벨"><span id="gm-top-level-value">Lv. —</span></a>
@@ -31,68 +31,10 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <h1>오늘도 길드원들과<br><em>즐거운 한 판!</em></h1>
-        <p>함께 놀고, 나만의 캐릭터를 꾸며 봐.<br>우리 길드만의 작은 놀이터, 강미니.</p>
-        <div class="hero-buttons">
-          <a class="primary" href="#games" id="gm-hero-play">마피아 게임 입장 <b aria-hidden="true">→</b></a>
-          <a class="gm-hero-secondary" href="#lounge">길드 채팅</a>
-        </div>
-      </div>
-      <div class="hero-art gm-village" aria-hidden="true">
-        <div class="gm-village-sun"></div>
-        <div class="gm-village-cloud cloud-one"></div>
-        <div class="gm-village-cloud cloud-two"></div>
-        <div class="gm-village-hill hill-left"></div>
-        <div class="gm-village-hill hill-right"></div>
-        <div class="gm-village-house house-one"><span></span></div>
-        <div class="gm-village-house house-two"><span></span></div>
-        <div class="gm-village-path"></div>
-        <div class="gm-village-tree tree-one"></div>
-        <div class="gm-village-tree tree-two"></div>
-        <span class="gm-village-star star-one">✦</span>
-        <span class="gm-village-star star-two">✧</span>
-        <div class="gm-hero-sprite gm-hero-left" id="gm-hero-left"></div>
-        <div class="gm-hero-sprite gm-hero-center" id="gm-hero-center"></div>
-        <div class="gm-hero-sprite gm-hero-right" id="gm-hero-right"></div>
-        <span class="gm-village-flower flower-one">✿</span>
-        <span class="gm-village-flower flower-two">✿</span>
-        <span class="gm-village-flower flower-three">✿</span>
-      </div>
-    </section>
-
-    <section class="stats" aria-label="플레이어 설정">
-      <div class="nickname">
-        <label for="playerName">내 닉네임</label>
-        <input id="playerName" maxlength="12" placeholder="닉네임 입력" autocomplete="off">
-        <button id="saveName" type="button">저장</button>
-      </div>
-      <a class="gm-lounge-link" href="#lounge"><span class="live-dot" aria-hidden="true"></span>길드 라운지에서 친구 만나기 <span aria-hidden="true">→</span></a>
-    </section>
-
-    <section class="games-section" id="games">
-      <div class="section-heading">
-        <h2>함께 <em>게임하기</em></h2>
-        <span class="section-count">5~12인 실시간 플레이</span>
-      </div>
-      <div class="game-grid">
-        <button class="game-card available" data-game="mafia">
-          <span class="game-icon" aria-hidden="true">🕵️</span>
-          <span class="game-tag">5~12인 추리 게임</span>
-          <b>마피아</b>
-          <small>친구들 사이에 숨은 마피아를 찾아 봐.</small>
-          <i>입장하기 →</i>
-        </button>
-      </div>
-    </section>
-
-    <!-- 캐릭터 / 접속자 / 랭킹은 app.js에서 생성 -->
-
     <section class="guild-chat-section" id="lounge">
       <div class="section-heading">
         <div>
-          <h2>길드 <em>라운지</em></h2>
+          <h2>비밀의 <em>숲</em></h2>
         </div>
 
         <span class="section-count">
@@ -100,6 +42,8 @@
         </span>
       </div>
 
+      <div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲</div><div id="forestActors"></div></div>
+      <div class="forest-tools"><span id="forestStatus" role="status">연결 중…</span><span>방향키 / WASD / 클릭 / 터치</span><button id="forestGame" type="button">마피아 입장</button></div>
       <div class="guild-chat-layout">
         <div class="guild-chat-main">
           <h3>💬 전체 채팅</h3>
@@ -123,7 +67,7 @@
           </form>
         </div>
 
-        <div class="guild-chat-members">
+        <div class="guild-chat-members" hidden>
           <h3>🟢 접속 중인 길드원</h3>
 
           <div class="member-list" id="chatMemberList">
@@ -157,6 +101,35 @@
       </section>
     </section>
 
+    <section class="stats" aria-label="플레이어 설정">
+      <div class="nickname">
+        <label for="playerName">내 닉네임</label>
+        <input id="playerName" maxlength="12" placeholder="닉네임 입력" autocomplete="off">
+        <button id="saveName" type="button">저장</button>
+      </div>
+      <a class="gm-lounge-link" href="#lounge"><span class="live-dot" aria-hidden="true"></span>길드 광장에서 친구 만나기 <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="games-section" id="games">
+      <div class="section-heading">
+        <h2>함께 <em>게임하기</em></h2>
+        <span class="section-count">5~12인 실시간 플레이</span>
+      </div>
+      <div class="game-grid">
+        <button class="game-card available" data-game="mafia">
+          <span class="game-icon" aria-hidden="true">🕵️</span>
+          <span class="game-tag">5~12인 추리 게임</span>
+          <b>마피아</b>
+          <small>친구들 사이에 숨은 마피아를 찾아 봐.</small>
+          <i>입장하기 →</i>
+        </button>
+      </div>
+    </section>
+
+    <!-- 캐릭터 / 접속자 / 랭킹은 app.js에서 생성 -->
+
+
+
   </main>
 
   <footer>
@@ -177,36 +150,20 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=6.2"></script>
-<script type="module" src="app.js?v=6.2"></script>
+<script type="module" src="firebase.js?v=7.0"></script>
+<script type="module" src="app.js?v=7.0"></script>
 <script src="shop.js?v=7" defer></script>
-<script type="module" src="mafia-online.js?v=6.2"></script>
+<script type="module" src="mafia-online.js?v=7.0"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
 (() => {
   const $ = s => document.querySelector(s);
-  const character = window.GangminiCharacter;
-  if (character) {
-    $("#gm-hero-left").innerHTML = character.render({hair:"bob", hairColor:"#b56a82", outfit:"sweater", outfitColor:"#62bd91", face:"cute"});
-    $("#gm-hero-center").innerHTML = character.render({});
-    $("#gm-hero-right").innerHTML = character.render({hair:"short", hairColor:"#d9a45b", outfit:"hoodie", outfitColor:"#4c9ed0", face:"smile", hat:"cap"});
-  }
-  $("#gm-hero-play").addEventListener("click", e => {
-    const game = $('.game-grid [data-game="mafia"]');
-    // The app module installs the actual game action after rendering the game portal.
-    if (game && typeof game.onclick === "function") { e.preventDefault(); game.click(); }
-  });
-  let lastAvatar = "", scheduled = false;
+  let scheduled = false;
   function setText(node, value) { if (node && node.textContent !== value) node.textContent = value; }
   function enhance() {
     const dashboard = $(".guild-dashboard");
     if (dashboard && dashboard.id !== "gm-profile") dashboard.id = "gm-profile";
-    const profile = window.GangminiAvatarShop?.getAvatar?.();
-    if (character && profile) {
-      const key = JSON.stringify(profile);
-      if (key !== lastAvatar) { lastAvatar = key; $("#gm-hero-center").innerHTML = character.render(profile); }
-    }
     const level = $("#gm-level-profile .gm-lv-label");
     const coins = $("#gm-shop-panel .gm-balance");
     if (level) setText($("#gm-top-level-value"), level.textContent.trim());

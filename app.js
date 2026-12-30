@@ -545,6 +545,7 @@ $("#lobbyChatForm").onsubmit = async event => {
 };
 
 function renderMembers(presence, profiles = {}) {
+  forestRender(presence, profiles);
   const list = $("#chatMemberList");
   if (!list) return;
 
@@ -1132,3 +1133,50 @@ renderGamePortal();
 console.log("GANGMINI 준비 완료");
 
 setInterval(()=>renderMembers(currentPresence,currentProfiles),30000);
+
+/* v7.0 Secret Forest */
+const forestNodes=new Map();
+let forestPos=null, forestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
+const forestMap=$("#forestMap"), forestActors=$("#forestActors");
+function forestRender(presence,profiles){
+  if(!forestActors)return;
+  const active=new Set();
+  for(const [uid,data] of Object.entries(presence||{})){
+    if(!data?.online||Date.now()-Number(data.lastSeen||0)>=3600000)continue;
+    active.add(uid);
+    const mine=uid===window.guildFirebase?.uid;
+    const seed=[...uid].reduce((a,c)=>a+c.charCodeAt(0),0);
+    const raw=data.forest||{x:35+seed%31,y:72+seed%15,dir:1};
+    const pos={x:Math.max(5,Math.min(95,Number(raw.x)||50)),y:Math.max(32,Math.min(94,Number(raw.y)||80)),dir:raw.dir===-1?-1:1};
+    if(mine&&!forestPos){forestPos=pos;forestDirty=true;}
+    let n=forestNodes.get(uid);
+    if(!n){n=document.createElement('div');n.className='forest-actor';n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';forestActors.append(n);forestNodes.set(uid,n);}
+    const av={...avatarDefaults,...profiles[uid]?.avatar};const sig=JSON.stringify(av);
+    if(n.dataset.avatar!==sig){n.dataset.avatar=sig;n.firstElementChild.innerHTML=pixelCharacter(av);}
+    n.lastElementChild.textContent=(data.nickname||'플레이어')+(mine?' · 나':'');
+    forestPaint(n,mine&&forestPos?forestPos:pos);
+  }
+  for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);}
+  $('#forestStatus').textContent=window.guildFirebase?'숲에 연결됨':'연결 중…';
+}
+function forestPaint(n,p){n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);}
+const forestKeyMap={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!forestKeyMap[k]||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)||e.target.isContentEditable||modal.classList.contains('open')||document.activeElement!==forestMap)return;e.preventDefault();forestKeys.add(k);forestTarget=null;});
+window.addEventListener('keyup',e=>forestKeys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{forestKeys.clear();forestTarget=null;});
+forestMap.addEventListener('blur',()=>forestKeys.clear());
+forestMap.addEventListener('pointerdown',e=>{if(e.button!==0)return;forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();forestTarget={x:Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100)),y:Math.max(32,Math.min(94,(e.clientY-r.top)/r.height*100))};});
+$('#forestGame').onclick=()=>$('.game-grid [data-game="mafia"]')?.click();
+let forestTick=performance.now();
+function forestFrame(t){
+  const dt=Math.min(.05,(t-forestTick)/1000);forestTick=t;
+  if(forestPos&&window.guildFirebase){
+    let dx=0,dy=0;for(const k of forestKeys){dx+=forestKeyMap[k][0];dy+=forestKeyMap[k][1];}
+    if(forestTarget&&!dx&&!dy){dx=forestTarget.x-forestPos.x;dy=(forestTarget.y-forestPos.y)*forestMap.clientHeight/forestMap.clientWidth;if(Math.hypot(dx,dy)<.6){forestTarget=null;dx=dy=0;}}
+    const len=Math.hypot(dx,dy);const n=forestNodes.get(window.guildFirebase.uid);
+    if(len){const step=Math.min(18*dt,forestTarget?len:Infinity);forestPos.x=Math.max(5,Math.min(95,forestPos.x+dx/len*step));forestPos.y=Math.max(32,Math.min(94,forestPos.y+dy/len*step*forestMap.clientWidth/forestMap.clientHeight));if(dx)forestPos.dir=dx<0?-1:1;forestDirty=true;if(n)forestPaint(n,forestPos);}
+    if(n)n.classList.toggle('walking',!!len);
+    if(forestDirty&&!forestPending&&t-forestSent>180){forestDirty=false;forestPending=true;forestSent=t;window.guildFirebase.moveForest(forestPos.x,forestPos.y,forestPos.dir).catch(e=>{console.error(e);$('#forestStatus').textContent='이동 동기화 실패: '+(e.code||e.message);}).finally(()=>forestPending=false);}
+  }requestAnimationFrame(forestFrame);
+}
+requestAnimationFrame(forestFrame);
