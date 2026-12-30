@@ -719,7 +719,7 @@ onAuthStateChanged(auth, async user => {
             hostUid: uid,
             hostNickname: nickname,
             status: "waiting",
-            maxPlayers: 8,
+            maxPlayers: 12,
             createdAt: serverTimestamp(),
             players: {
               [uid]: {
@@ -770,7 +770,7 @@ onAuthStateChanged(auth, async user => {
         const room=(await get(loc)).val();
         if(!room||room.status!=="waiting"||room.kicked?.[uid])throw Error("방 상태가 바뀌었어.");
         if(room.players?.[uid])return roomId;
-        if(Object.keys(room.players||{}).length>=8)throw Error("방 인원이 가득 찼어.");
+        if(Object.keys(room.players||{}).length>=12)throw Error("방 인원이 가득 찼어.");
         await set(ref(db,"mafiaRooms/"+roomId+"/players/"+uid),{uid,nickname,ready:false,joinedAt:serverTimestamp()});
         return roomId;
       }finally{
