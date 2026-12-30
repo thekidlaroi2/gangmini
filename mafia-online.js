@@ -1,4 +1,4 @@
-/* GANGMINI · 실시간 마피아 V4.8 — 대기실 복귀 선택 */
+/* GANGMINI · 실시간 마피아 V5.0 — 레벨 / 길드 랭킹 */
 import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
@@ -705,6 +705,183 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   const forget=id=>{try{if(saved()===id)localStorage.removeItem(savedKey());}catch{}};
   let startupRestored=false;
   const safeAvatar=a=>{try{return root.GangminiCharacter?.render(a||{})||"👤";}catch{return "👤";}};
+  // Public progression is separate from the private coin wallet.
+  const XP_REWARD={win:120,draw:90,loss:60};
+  const rankModes={xp:"레벨",wins:"승리",rate:"승률"};
+  const RANK_PAGE_SIZE=10;
+  let rankStats=null,rankProfiles={},rankError="",rankMode="xp",rankPage=0,rankRev=0,rankPanel=null;
+  const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+  function levelInfo(value){
+    const xp=count(value);
+    const level=Math.max(1,Math.floor((1+Math.sqrt(1+xp/12.5))/2));
+    const floor=50*(level-1)*level, need=100*level;
+    const current=Math.max(0,xp-floor);
+    return {level,xp,current,need,remaining:Math.max(0,need-current),percent:Math.min(100,Math.max(0,100*current/need))};
+  }
+  function progressOf(key){
+    const s=rankStats?.[key]||{},wins=count(s.wins),losses=count(s.losses),draws=count(s.draws);
+    const games=wins+losses+draws;
+    return {...levelInfo(s.xp),wins,losses,draws,games,rate:games?wins/games*100:0};
+  }
+  const formatNum=n=>count(n).toLocaleString("ko-KR");
+  const rateText=p=>p.games?p.rate.toFixed(1)+"%":"—";
+  const levelText=key=>rankStats===null?"":"Lv. "+progressOf(key).level;
+  function rankedPlayers(mode=rankMode){
+    const rows=Object.keys(rankStats||{}).map(key=>({key,...progressOf(key)})).filter(p=>p.games>=(mode==="rate"?5:1));
+    // Stable ordering: primary metric, XP, wins, then UID (not changeable nickname).
+    rows.sort((a,b)=>(mode==="wins"?b.wins-a.wins:mode==="rate"?b.rate-a.rate:b.xp-a.xp)||b.xp-a.xp||b.wins-a.wins||a.key.localeCompare(b.key));
+    return rows;
+  }
+  function progressResult(pub,key){
+    const p=pub?.players?.[key];
+    if(pub?.phase!=="ended"||!p||!ROLES[p.role]||!["mafia","citizen","draw"].includes(pub.winner))throw Error("완료된 게임 결과를 확인하지 못했어.");
+    const outcome=pub.winner==="draw"?"draw":ROLES[p.role].team===pub.winner?"win":"loss";
+    return {outcome,xp:XP_REWARD[outcome]};
+  }
+  function nextProgress(state,pub,roomId,key){
+    const result=progressResult(pub,key);
+    const previous=state||{};
+    if(count(previous.lastMatchAt)>=pub.createdAt)return;
+    return {
+      xp:count(previous.xp)+result.xp,
+      wins:count(previous.wins)+(result.outcome==="win"?1:0),
+      losses:count(previous.losses)+(result.outcome==="loss"?1:0),
+      draws:count(previous.draws)+(result.outcome==="draw"?1:0),
+      lastMatchAt:pub.createdAt,lastRoom:roomId
+    };
+  }
+  // A participant or the original host may submit this exact completed-game result.
+  // Simultaneous submissions are idempotent at the UID transaction.
+  async function creditProgress(key,pub,roomId){
+    const earned=progressResult(pub,key);
+    const loc=ref(db,"mafiaStats/"+key);
+    await get(loc);
+    const tx=await runTransaction(loc,state=>nextProgress(state,pub,roomId,key),{applyLocally:false});
+    const value=tx.snapshot.val();
+    if(count(value?.lastMatchAt)>pub.createdAt)return {older:true};
+    if(!value||value.lastMatchAt!==pub.createdAt||value.lastRoom!==roomId)throw Error("경험치 저장을 확인하지 못했어.");
+    const after=levelInfo(value.xp),before=levelInfo(Math.max(0,value.xp-earned.xp));
+    return {xp:earned.xp,after,before,older:false};
+  }
+  function installProgressStyle(){
+    if(D.getElementById("gm-progress-style"))return;
+    const s=D.createElement("style");s.id="gm-progress-style";s.textContent=`
+      #gm-level-profile{min-width:0;width:min(240px,100%);margin-top:8px;color:#e6d7ef;font-size:11px}
+      #gm-level-profile .gm-lv-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
+      #gm-level-profile .gm-lv-label,.gm-level-mini{font-weight:900;letter-spacing:.03em;color:#dfc0ff;background:#4b325e;border:1px solid #795293;border-radius:6px;padding:2px 7px;white-space:nowrap;line-height:1.45}
+      #gm-level-profile .gm-lv-label{font-size:13px}
+      #gm-level-profile .gm-xp-track{height:7px;border-radius:8px;background:#37283e;overflow:hidden}
+      #gm-level-profile .gm-xp-fill{height:100%;background:linear-gradient(90deg,#8a59d0,#dfb4ff);border-radius:8px;transition:width .3s}
+      #gm-level-profile .gm-lv-foot{margin-top:5px;color:#b8a8bf;line-height:1.5;overflow-wrap:anywhere}
+      .gm-level-mini{display:inline-block;font-size:10px;margin:3px 0;vertical-align:middle}
+      #gm-guild-ranking{box-sizing:border-box;margin:24px 0;padding:22px;color:#f6edf5;background:#1b1422;border:1px solid #523950;border-radius:20px;box-shadow:0 14px 40px #09060b35;min-width:0}
+      #gm-guild-ranking *{box-sizing:border-box}
+      #gm-guild-ranking .gm-rank-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+      #gm-guild-ranking h2{font-size:25px;color:#f8ecfa;margin:0;line-height:1.25;font-weight:850}
+      #gm-guild-ranking .gm-rank-sub{font-size:12px;color:#bdacbc;margin:5px 0 0}
+      #gm-guild-ranking .gm-rank-tabs{display:flex;gap:6px;flex-wrap:wrap}
+      #gm-guild-ranking button{font:inherit;font-size:13px;cursor:pointer;border:1px solid #563c60;border-radius:9px;color:#f8effa!important;background:#32243c;padding:8px 13px;min-height:34px;font-weight:700}
+      #gm-guild-ranking button[aria-pressed="true"]{background:#754ca8;border-color:#b58bea}
+      #gm-guild-ranking button:disabled{opacity:.4;cursor:default}
+      #gm-guild-ranking .gm-rank-me{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#30213c;border:1px solid #624873;border-radius:12px;padding:12px;margin-bottom:12px}
+      #gm-guild-ranking .gm-rank-me b{font-size:17px;color:#e7c5ff}
+      #gm-guild-ranking .gm-rank-me-stats{font-size:12px;color:#c9b8d1;line-height:1.5}
+      #gm-guild-ranking .gm-rank-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+      #gm-guild-ranking th{font-size:11px;color:#b8a8bf;text-align:right;padding:9px 5px;font-weight:700;border-bottom:1px solid #4a354e}
+      #gm-guild-ranking td{border-bottom:1px solid #382a40;text-align:right;padding:8px 5px;color:#e2d3e9;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+      #gm-guild-ranking th:nth-child(1),#gm-guild-ranking td:nth-child(1){width:42px;text-align:center}
+      #gm-guild-ranking th:nth-child(2),#gm-guild-ranking td:nth-child(2){text-align:left;width:38%}
+      #gm-guild-ranking .gm-rank-name{display:flex;align-items:center;gap:8px;min-width:0;text-align:left}
+      #gm-guild-ranking .gm-rank-avatar{flex:none;width:40px;height:43px;background:#241a2d;border-radius:7px;display:grid;place-items:center;overflow:hidden}
+      #gm-guild-ranking .gm-rank-name b{color:#f8edf7;min-width:0;overflow-wrap:anywhere}
+      #gm-guild-ranking .gm-rank-name small{display:block;color:#b9a3c7;font-size:10px}
+      #gm-guild-ranking .gm-rank-place{font-weight:900;color:#d9c4e2}
+      #gm-guild-ranking .gm-rank-place.first{color:#ffcf75}
+      #gm-guild-ranking .gm-rank-place.second{color:#d6dce9}
+      #gm-guild-ranking .gm-rank-place.third{color:#e4a77b}
+      #gm-guild-ranking tr.gm-rank-self{background:#382641}
+      #gm-guild-ranking .gm-rank-empty{padding:25px 8px;color:#c0afc8;text-align:center;font-size:13px;line-height:1.7}
+      #gm-guild-ranking .gm-rank-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;color:#bcabc3;font-size:12px}
+      #gm-guild-ranking .gm-rank-footer button{min-width:66px}
+      @media(max-width:600px){
+        #gm-guild-ranking{padding:14px;margin:18px 0}
+        #gm-guild-ranking h2{font-size:21px}
+        #gm-guild-ranking .gm-rank-table{font-size:12px}
+        #gm-guild-ranking th,#gm-guild-ranking td{padding:6px 3px}
+        #gm-guild-ranking th:nth-child(1),#gm-guild-ranking td:nth-child(1){width:32px}
+        #gm-guild-ranking th:nth-child(2),#gm-guild-ranking td:nth-child(2){width:43%}
+        #gm-guild-ranking .gm-rank-xp{display:none}
+        #gm-guild-ranking .gm-rank-avatar{width:32px;height:36px}
+        #gm-guild-ranking .gm-rank-name{gap:4px}
+        #gm-guild-ranking .gm-rank-me{padding:10px;gap:6px}
+      }
+    `;D.head.append(s);
+  }
+  function paintLevelProfile(){
+    const target=D.querySelector(".guild-profile-card .profile-info");
+    if(!target)return;
+    let el=target.querySelector("#gm-level-profile");
+    if(!el){el=D.createElement("div");el.id="gm-level-profile";target.append(el);}
+    const p=progressOf(uid);
+    const markup=rankStats===null?`<span class="gm-lv-label">Lv. —</span><div class="gm-lv-foot">${rankError?"레벨 정보를 불러오지 못했어.":"레벨 정보 연결 중…"}</div>`:
+      `<div class="gm-lv-line"><span class="gm-lv-label">Lv. ${p.level}</span><span>${formatNum(p.current)} / ${formatNum(p.need)} XP</span></div><div class="gm-xp-track" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin="0" aria-valuemax="${p.need}" aria-valuenow="${p.current}"><div class="gm-xp-fill" style="width:${p.percent.toFixed(2)}%"></div></div><div class="gm-lv-foot">다음 레벨까지 ${formatNum(p.remaining)} XP · ${formatNum(p.games)}전 ${formatNum(p.wins)}승</div>`;
+    if(el.dataset.markup!==markup){el.dataset.markup=markup;el.innerHTML=markup;}
+  }
+  function paintMemberLevels(){
+    if(rankStats===null)return;
+    D.querySelectorAll(".chat-member [data-gm-title-uid], .mafia-player-slot [data-gm-title-uid]").forEach(title=>{
+      const key=title.dataset.gmTitleUid;
+      const text=levelText(key);
+      let el=title.nextElementSibling;
+      if(!el?.classList.contains("gm-level-mini")){el=D.createElement("span");el.className="gm-level-mini";title.after(el);}
+      if(el.textContent!==text)el.textContent=text;
+    });
+  }
+  function renderRanking(force=false){
+    if(!rankPanel)return;
+    const rows=rankedPlayers(),pages=Math.max(1,Math.ceil(rows.length/RANK_PAGE_SIZE));
+    rankPage=Math.max(0,Math.min(rankPage,pages-1));
+    const signature=rankRev+":"+rankMode+":"+rankPage;
+    if(!force&&rankPanel.dataset.rendered===signature)return;
+    rankPanel.dataset.rendered=signature;
+    const mine=progressOf(uid),myRank=rows.findIndex(p=>p.key===uid)+1;
+    let content;
+    if(rankStats===null)content=`<p class="gm-rank-empty">${rankError?esc(rankError):"랭킹을 불러오는 중…"}</p>`;
+    else if(!rows.length)content=`<p class="gm-rank-empty">${rankMode==="rate"?"5판 이상 완료한 플레이어부터 승률 순위에 표시돼.":"아직 집계된 마피아 게임이 없어."}</p>`;
+    else content=`<table class="gm-rank-table"><thead><tr><th scope="col">순위</th><th scope="col">플레이어</th><th scope="col">레벨</th><th scope="col" class="gm-rank-xp">누적 XP</th><th scope="col">승리</th><th scope="col">승률</th></tr></thead><tbody>${rows.slice(rankPage*RANK_PAGE_SIZE,(rankPage+1)*RANK_PAGE_SIZE).map((row,i)=>{
+      const n=rankPage*RANK_PAGE_SIZE+i+1,profile=rankProfiles[row.key]||{},name=profile.nickname||"플레이어";
+      return `<tr class="${row.key===uid?"gm-rank-self":""}"><td class="gm-rank-place ${n===1?"first":n===2?"second":n===3?"third":""}">${n}</td><td><div class="gm-rank-name"><div class="gm-rank-avatar">${safeAvatar(profile.avatar)}</div><div><b>${esc(name)}${row.key===uid?" (나)":""}</b><small>${formatNum(row.games)}전 ${formatNum(row.wins)}승 ${formatNum(row.losses)}패${row.draws?" "+formatNum(row.draws)+"무":""}</small></div></div></td><td>Lv.${row.level}</td><td class="gm-rank-xp">${formatNum(row.xp)}</td><td>${formatNum(row.wins)}</td><td>${rateText(row)}</td></tr>`;
+    }).join("")}</tbody></table>`;
+    rankPanel.innerHTML=`<header class="gm-rank-head"><div><h2>길드 랭킹</h2><p class="gm-rank-sub">${rankMode==="rate"?"5판 이상 · 승리 ÷ 전체 경기":"완료된 실시간 마피아 게임 기준"}</p></div><nav class="gm-rank-tabs" aria-label="랭킹 기준">${Object.entries(rankModes).map(([k,label])=>`<button type="button" data-rank-mode="${k}" aria-pressed="${rankMode===k}">${label}</button>`).join("")}</nav></header>
+      ${rankStats!==null?`<div class="gm-rank-me"><b>${myRank?"내 순위 "+myRank+"위":"내 순위 미집계"} · Lv. ${mine.level}</b><span class="gm-rank-me-stats">${formatNum(mine.xp)} XP · ${formatNum(mine.games)}전 ${formatNum(mine.wins)}승 ${formatNum(mine.losses)}패 ${formatNum(mine.draws)}무 · 승률 ${rateText(mine)}</span></div>`:""}
+      ${content}
+      ${rows.length>RANK_PAGE_SIZE?`<nav class="gm-rank-footer" aria-label="랭킹 페이지"><button type="button" data-rank-page="-1" ${rankPage===0?"disabled":""}>‹ 이전</button><span>${rankPage+1} / ${pages} 페이지</span><button type="button" data-rank-page="1" ${rankPage+1>=pages?"disabled":""}>다음 ›</button></nav>`:""}`;
+  }
+  function mountProgress(){
+    installProgressStyle();
+    paintLevelProfile();paintMemberLevels();
+    if(!rankPanel){
+      const anchor=D.querySelector(".guild-chat-section");
+      const main=D.querySelector("main");
+      if(!anchor&&!main)return;
+      rankPanel=D.createElement("section");rankPanel.id="gm-guild-ranking";rankPanel.setAttribute("aria-label","길드 랭킹");
+      rankPanel.addEventListener("click",event=>{
+        const b=event.target.closest("button");if(!b||b.disabled)return;
+        const mode=b.dataset.rankMode,step=b.dataset.rankPage;
+        if(mode&&Object.prototype.hasOwnProperty.call(rankModes,mode)){
+          rankMode=mode;rankPage=0;renderRanking(true);rankPanel.querySelector(`[data-rank-mode="${mode}"]`)?.focus({preventScroll:true});
+        }else if(step==="1"||step==="-1"){rankPage+=Number(step);renderRanking(true);rankPanel.querySelector(`[data-rank-page="${step}"]:not(:disabled)`)?.focus({preventScroll:true});}
+      });
+      if(anchor)anchor.before(rankPanel);else main.append(rankPanel);
+    }
+    if(!rankPanel.isConnected){const anchor=D.querySelector(".guild-chat-section");if(anchor)anchor.before(rankPanel);else D.querySelector("main")?.append(rankPanel);}
+    renderRanking();
+  }
+  function connectProgress(){
+    onValue(ref(db,"mafiaStats"),snap=>{rankStats=snap.val()||{};rankError="";rankRev++;schedule();},err=>{rankError="랭킹 연결 오류 · Firebase 규칙을 확인해 줘.";rankRev++;schedule();console.error(err);});
+    onValue(ref(db,"profiles"),snap=>{rankProfiles=snap.val()||{};rankRev++;schedule();},console.error);
+    schedule();
+  }
   const me=()=>active?.pub?.players?.[uid];
   const eligible=t=>Boolean(active?.view?.eligible?.[String(t)]);
   const isHost=()=>active?.pub?.hostUid===uid;
@@ -767,7 +944,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const room=a.replayRoom;if(active!==a||!room||!room.players?.[uid])return;
     const people=Object.entries(room.players),ready=people.filter(([,p])=>p.ready).length;
     audio.phase("lobby");dialog.setAttribute("data-mode","live");
-    dialog.innerHTML=`<div class="gmp-wrap gmp-live"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/8</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(p.avatar)}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div></div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${ready===8&&people.length===8&&!starting?"":"disabled"}>게임 다시 시작</button>`:""}<button type="button" data-action="replay-leave">방 나가기</button></div></div>`;
+    dialog.innerHTML=`<div class="gmp-wrap gmp-live"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/8</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(p.avatar)}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${levelText(k)?levelText(k)+" · ":""}${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div></div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${ready===8&&people.length===8&&!starting&&a.rewardDone?"":"disabled"}>게임 다시 시작</button>`:""}<button type="button" data-action="replay-leave">방 나가기</button></div></div>`;
   }
   function replayTick(a){
     if(!a.endSeen)a.endSeen=now();
@@ -779,7 +956,10 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(!active?.pub)return;
     const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
     const a=active;
-    if(a.pub.phase==="ended"){replayTick(a);if(a.replay)return;}
+    if(a.pub.phase==="ended"){
+      if(connected&&!a.rewardDone&&!a.rewardBusy&&Date.now()>=(a.nextRewardRetry||0))claimReward(a);
+      replayTick(a);if(a.replay)return;
+    }
     const intro=introRemaining(a.pub), overlay=dialog?.querySelector("#gm-role-intro");
     if(overlay&&!intro){render();return;}
     audio.phase(intro?"intro":a.pub.phase);if(!intro&&a.pub.phase!=="ended")audio.tick(a.pub.revKey,remaining);
@@ -837,9 +1017,9 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):a.channel==="mafia"?"마피아 팀 비밀 채팅 · 밤에만 대화 가능":"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V4.4 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V5.0 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
-      ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p></div>`:""}
+      ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p>${!a.rewardDone?`<button type="button" data-action="reward" ${a.rewardBusy?"disabled":""}>보상 다시 확인</button>`:""}</div>`:""}
       <div class="gmp-controls">
        <div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions">
         ${!ended&&own.alive&&(night||vote)&&hasTarget?`<strong>${submitted!==undefined?"✓ 제출 완료 · ":""}${esc(targetName||(submitted==="skip"?"기권":players.find(([,p])=>String(p.id)===submitted)?.[1].name)||"선택 없음")}</strong><button data-action="submit-target" type="button" class="gmp-primary" ${targetName&&connected?"":"disabled"}>선택 확정</button><button type="button" data-action="skip" ${connected?"":"disabled"}>기권</button>`:""}
@@ -853,7 +1033,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
         ${night&&!dead&&v.mafiaChat?`<div style="padding:8px;color:#f2c478">🔪 공격 현황 · ${teamPicks.map(([k,x])=>esc(pub.players[k]?.name||"마피아")+" → "+esc(players.find(([,p])=>String(p.id)===x.target)?.[1].name||"?")).join(" / ")||"아직 선택 없음"}${finalPick?`<br>최종 공격 예정: ${esc(players.find(([,p])=>String(p.id)===finalPick[1].target)?.[1].name||"?")}`:""}</div>`:""}<div class="gmp-players">${players.map(([k,p])=>{
           const role=k===uid?r:ended?ROLES[p.role]:null;
           const known=v.known?.[p.id],clue=!role&&known?(known==="mafia-team"?"마피아 팀":known==="citizen"?"시민 팀":ROLES[known]?.name):"";
-          return `<button class="gmp-person ${p.alive?"":"dead"} ${(defense||verdict)&&k===pub.nomineeUid?"nominee":""}" type="button" data-action="target" data-id="${p.id}" aria-pressed="${a.selection===p.id}" ${eligible(p.id)&&!ended?"":"disabled"}><div class="gmp-avatar">${safeAvatar(p.avatar)}</div>${(defense||verdict)&&pub.lastVote?.day===pub.day&&Number(pub.lastVote?.counts?.[p.id])>0?`<span class="gm-votes">${Number(pub.lastVote.counts[p.id])}표</span>`:""}<div class="gmp-personinfo"><span class="gmp-slotnum">${String(p.id+1).padStart(2,"0")}${k===uid?" · ME":k===pub.hostUid?" · 방장":""}</span><b>${esc(p.name)}${k===uid?" (나)":""}</b>${role?`<small class="gmp-role-${role.team==="mafia"?"evil":"good"}">${esc(role.name)}</small>`:""}${teamPicks.filter(([,x])=>x.target===String(p.id)).map(([k])=>`<small style="color:${k===uid?"#ff8094":"#f2c478"};font-weight:800">◎ ${k===uid?"내 선택":esc(pub.players[k]?.name||"동료")+" 선택"}</small>`).join("")}<small class="gmp-person-state">${(defense||verdict)&&k===pub.nomineeUid?"반론 대상":p.alive?"생존":"탈락"}</small>${clue?`<small>확인: ${esc(clue)}</small>`:""}</div></button>`;
+          return `<button class="gmp-person ${p.alive?"":"dead"} ${(defense||verdict)&&k===pub.nomineeUid?"nominee":""}" type="button" data-action="target" data-id="${p.id}" aria-pressed="${a.selection===p.id}" ${eligible(p.id)&&!ended?"":"disabled"}><div class="gmp-avatar">${safeAvatar(p.avatar)}</div>${(defense||verdict)&&pub.lastVote?.day===pub.day&&Number(pub.lastVote?.counts?.[p.id])>0?`<span class="gm-votes">${Number(pub.lastVote.counts[p.id])}표</span>`:""}<div class="gmp-personinfo"><span class="gmp-slotnum">${String(p.id+1).padStart(2,"0")}${k===uid?" · ME":k===pub.hostUid?" · 방장":""}${levelText(k)?" · "+levelText(k):""}</span><b>${esc(p.name)}${k===uid?" (나)":""}</b>${role?`<small class="gmp-role-${role.team==="mafia"?"evil":"good"}">${esc(role.name)}</small>`:""}${teamPicks.filter(([,x])=>x.target===String(p.id)).map(([k])=>`<small style="color:${k===uid?"#ff8094":"#f2c478"};font-weight:800">◎ ${k===uid?"내 선택":esc(pub.players[k]?.name||"동료")+" 선택"}</small>`).join("")}<small class="gmp-person-state">${(defense||verdict)&&k===pub.nomineeUid?"반론 대상":p.alive?"생존":"탈락"}</small>${clue?`<small>확인: ${esc(clue)}</small>`:""}</div></button>`;
         }).join("")}</div></section>
         <div class="gmp-bottom">
          <aside class="gmp-info"><div class="gmp-info-top"><div class="gmp-avatar">${safeAvatar(own.avatar)}</div><div class="gmp-info-copy"><h3>내 정보</h3><strong>${esc(own.name)}</strong><small class="gmp-role-${r.team==="mafia"?"evil":"good"}">${r.icon} ${r.name} · ${r.team==="mafia"?"마피아 팀":"시민 팀"}</small></div></div><p>${esc(r.help)}</p><section class="gmp-box gmp-private"><h3>내 능력 결과 · 비공개</h3><div class="gmp-log">${toArray(v.privateLog).map(x=>`<p><small>${x.day}일</small> · ${esc(x.text)}</p>`).join("")}</div></section></aside>
@@ -873,9 +1053,10 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function onClick(e){
     const b=e.target.closest("[data-action]");if(!b||b.disabled||!active)return;
     const a=active;
-    if(a.replay){const r=ref(db,"mafiaRooms/"+a.id);switch(b.dataset.action){case "replay-ready":runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid]||!a.rewardDone)return;room.players[uid].ready=!room.players[uid].ready;return room;},{applyLocally:false}).catch(report);break;case "replay-start":startRoom(a.id);break;case "replay-reward":claimReward(a);break;case "replay-leave":if(confirm("방에서 나갈까?")){b.disabled=true;leaveWaitingRoom(a.id).then(()=>{if(active===a)dialog.close();}).catch(report).finally(()=>{b.disabled=false;});}break;case "close":dialog.close();break;}return;}
+    if(a.replay){const r=ref(db,"mafiaRooms/"+a.id);switch(b.dataset.action){case "replay-ready":runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid]||!a.rewardDone)return;room.players[uid].ready=!room.players[uid].ready;return room;},{applyLocally:false}).catch(report);break;case "replay-start":startRoom(a.id);break;case "replay-reward":claimReward(a);break;case "replay-leave":if(confirm("방에서 나갈까?")){b.disabled=true;(async()=>{if(!a.rewardDone){await claimReward(a);if(!a.rewardDone)throw Error(a.rewardStatus||"보상 저장을 확인한 후 다시 시도해 줘.");}await leaveWaitingRoom(a.id);if(active===a)dialog.close();})().catch(report).finally(()=>{b.disabled=false;});}break;case "close":dialog.close();break;}return;}
     if(introRemaining(a.pub))return;
     switch(b.dataset.action){
+      case "reward":if(a.pub.phase==="ended")claimReward(a);break;
       case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
       case "view":a.mobile=b.dataset.view;render();break;
       case "info":a.info=!a.info;render();break;
@@ -965,21 +1146,50 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     },err=>console.error(err));
   }
   async function claimReward(a){
-    if(a.rewardBusy||a.rewardDone||!connected||!a.pub.createdAt)return;
+    if(a.rewardBusy||a.rewardDone||!connected||a.pub?.phase!=="ended"||!a.pub.createdAt)return;
     a.rewardBusy=true;
-    const amount=a.pub.winner==="draw"?75:ROLES[a.view.role]?.team===a.pub.winner?150:50;
+    a.nextRewardRetry=Date.now()+4500;
+    const pub=a.pub,host=pub.hostUid===uid;
+    const amount=pub.winner==="draw"?75:ROLES[a.view.role]?.team===pub.winner?150:50;
     try{
-      const loc=ref(db,"economy/"+uid);
-      await get(loc);
-      const result=await runTransaction(loc,e=>{
-        if(!e||!Number.isFinite(e.coins)||Number(e.rewardReceipt?.createdAt||0)>=a.pub.createdAt)return;
-        return {...e,coins:e.coins+amount,rewardReceipt:{room:a.id,createdAt:a.pub.createdAt}};
-      },{applyLocally:false});
-      const value=result.snapshot.val();
-      if(result.committed||value?.rewardReceipt?.createdAt===a.pub.createdAt){a.rewardStatus=`+${amount} COIN · 보상 지급 완료`;a.rewardDone=true;}
-      else if(Number(value?.rewardReceipt?.createdAt||0)>a.pub.createdAt){a.rewardStatus="이전 게임 보상 지급 기간 종료";a.rewardDone=true;}
-      else a.rewardStatus="코인 계정 확인 필요";
-    }catch(err){a.rewardStatus="보상 지급 실패: "+(err.code||err.message);console.error(err);}
+      // Preserve the original coin transaction and its anti-duplicate receipt.
+      const coinTask=(async()=>{
+        if(a.coinDone)return;
+        try{
+          const loc=ref(db,"economy/"+uid);
+          const initial=await get(loc);
+          if(!initial.exists()&&root.guildFirebase?.getMyEconomy)await root.guildFirebase.getMyEconomy();
+          const result=await runTransaction(loc,e=>{
+            if(!e||!Number.isFinite(e.coins)||Number(e.rewardReceipt?.createdAt||0)>=pub.createdAt)return;
+            return {...e,coins:e.coins+amount,rewardReceipt:{room:a.id,createdAt:pub.createdAt}};
+          },{applyLocally:false});
+          const value=result.snapshot.val();
+          if(result.committed||(value?.rewardReceipt?.createdAt===pub.createdAt&&value?.rewardReceipt?.room===a.id)){a.coinDone=true;a.coinText="+"+amount+" COIN";}
+          else if(Number(value?.rewardReceipt?.createdAt||0)>pub.createdAt){a.coinDone=true;a.coinText="이전 코인 보상 기간 종료";}
+          else a.coinText="코인 계정 확인 필요";
+        }catch(err){a.coinText="코인 저장 실패";console.error("코인",err);}
+      })();
+      const xpTask=(async()=>{
+        if(!a.xpDone){
+          try{
+            const result=await creditProgress(uid,pub,a.id);
+            a.xpDone=true;
+            a.xpText=result.older?"이전 XP 기간 종료":"+"+result.xp+" XP · Lv. "+result.after.level+(result.after.level>result.before.level?" (레벨 UP!)":"");
+          }catch(err){a.xpText="경험치 저장 실패";console.error("경험치",err);}
+        }
+        // Original host credits the other seven players, even disconnected
+        // participants. Self-claims are safe if both execute concurrently.
+        if(host&&!a.hostXpDone){
+          const others=Object.keys(pub.players||{}).filter(k=>k!==uid);
+          const results=await Promise.allSettled(others.map(k=>creditProgress(k,pub,a.id)));
+          a.hostXpDone=results.every(r=>r.status==="fulfilled");
+          for(const row of results)if(row.status==="rejected")console.error("랭킹 정산",row.reason);
+        }
+      })();
+      await Promise.all([coinTask,xpTask]);
+      a.rewardDone=Boolean(a.coinDone&&a.xpDone&&(!host||a.hostXpDone));
+      a.rewardStatus=[a.coinText||"코인 확인 중",a.xpText||"XP 확인 중",host&&!a.hostXpDone?"길드 랭킹 저장 재시도 중":""].filter(Boolean).join(" · ")+(a.rewardDone?" · 보상 완료":"");
+    }catch(err){a.rewardStatus="보상 확인 실패 · 다시 확인해 줘.";console.error(err);}
     finally{a.rewardBusy=false;if(active===a)render();}
   }
   function wireTeamTargets(a){
@@ -1035,6 +1245,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     }finally{opening=false;}
   }
   async function startRoom(id){
+    if(active?.id===id&&active.replay&&!active.rewardDone){report(Error("이전 게임 보상과 경험치를 먼저 확인해 줘."));return;}
     if(starting)return;starting=true;schedule();
     let locked=false;
     try{
@@ -1066,6 +1277,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function scan(){
     if(!db||!uid)return;
     polishHomepage();
+    mountProgress();
     const home=D.querySelector(".mafia-home");
     if(home&&!home.querySelector("#gm-online-resume")){
       const b=D.createElement("button");b.type="button";b.id="gm-online-resume";b.className="secondary";b.textContent="진행 중인 실시간 게임 재접속";
@@ -1253,7 +1465,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function boot(){
     if(db||!root.guildFirebase?.uid)return;
     audio.panel();audio.phase("lobby");
-    db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();installCoupon();
+    db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();installCoupon();connectProgress();
     onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
     onValue(ref(db,".info/connected"),snap=>{
       connected=Boolean(snap.val());if(active)render();
