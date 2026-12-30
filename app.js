@@ -378,7 +378,10 @@ function gmScrollToProfile(){
     renderDashboard();
   }
   if(location.hash!=="#gm-profile")history.pushState(null,"","#gm-profile");
-  requestAnimationFrame(()=>dashboard.scrollIntoView({behavior:"instant",block:"start"}));
+  requestAnimationFrame(()=>{
+    const editor=$("#gmAvatarEditor");
+    (editor&&!editor.hidden?editor:dashboard).scrollIntoView({behavior:"instant",block:"start"});
+  });
 }
 function gmNavClick(event,open){
   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
@@ -388,6 +391,16 @@ window.addEventListener("gm-avatar-inventory-changed",()=>{
   if($(".guild-dashboard")?.dataset.editing==="true")renderDashboard();
 });
 $(".gm-nav-character")?.addEventListener("click",event=>gmNavClick(event,gmScrollToProfile));
+const gmHeader=$(".topbar");
+function gmMeasureHeader(){
+  if(gmHeader)document.documentElement.style.setProperty("--gm-topbar-height",Math.ceil(gmHeader.getBoundingClientRect().height)+"px");
+}
+if(gmHeader){
+  gmMeasureHeader();
+  if(typeof ResizeObserver==="function")new ResizeObserver(gmMeasureHeader).observe(gmHeader);
+  else window.addEventListener("resize",gmMeasureHeader);
+}
+
 
 function renderDashboard() {
   let dashboard = document.querySelector(".guild-dashboard");
@@ -409,6 +422,13 @@ function renderDashboard() {
 
   dashboard.id = "gm-profile";
   const isEditing = dashboard.dataset.editing === "true";
+  // Preserve the scroll position even when a purchase or profile save
+  // rerenders the dashboard. Never replace the selected user's scroll with 0.
+  const previousChoices=dashboard.querySelector("#gmAvatarEditor:not([hidden]) #gmAvatarChoices");
+  if(previousChoices)dashboard.dataset.choicesScroll=String(previousChoices.scrollTop);
+  const choiceScroll=Number(dashboard.dataset.choicesScroll)||0;
+  const previousFocus=document.activeElement;
+  const focusChoice=previousChoices?.contains(previousFocus)&&previousFocus?.matches("[data-type]")?{...previousFocus.dataset}:null;
 
   dashboard.innerHTML = `
     <div class="guild-profile-card">
@@ -428,19 +448,23 @@ function renderDashboard() {
     </div>
 
     <div id="gmAvatarEditor" class="avatar-editor" ${isEditing ? "" : "hidden"}>
-      <div class="avatar-editor-heading">
-        <div>
-          <span class="profile-label">AVATAR CUSTOMIZE</span>
-          <h3>나만의 캐릭터 만들기</h3>
-          <p>기본 파츠와 상점에서 구매한 아이템을 선택해 장착할 수 있어.</p>
+      <aside class="gm-avatar-preview-pane" aria-label="고정 캐릭터 미리보기">
+        <div class="gm-avatar-preview-head">
+          <h3>내 캐릭터</h3>
+          <button type="button" id="gmAvatarClose" aria-label="아바타 꾸미기 닫기">닫기</button>
+        </div>
+        <div class="avatar-editor-preview">${pixelCharacter(avatar)}</div>
+        <div class="gm-avatar-preview-meta">
+          <strong>${escapeHTML(player)}</strong>
           <p id="gmAvatarStatus" class="gm-avatar-status${gmAvatarError?" gm-avatar-error":""}" role="status" aria-live="polite">${escapeHTML(gmAvatarNotice)}</p>
+        </div>
+      </aside>
+      <div id="gmAvatarChoices" class="gm-avatar-choices" tabindex="0" aria-label="아바타 파츠 선택 목록">
+        <div class="avatar-editor-heading">
+          <h3>아바타 꾸미기</h3>
+          <p>기본 파츠와 구매한 아이템을 선택해 장착해 봐.</p>
           ${window.GangminiShop?.isInventoryReady?.()?"":'<p class="gm-inventory-loading">보유 아이템을 불러오는 중…</p>'}
         </div>
-      </div>
-
-      <div class="avatar-editor-preview">
-        ${pixelCharacter(avatar)}
-      </div>
 
       <h4>헤어스타일</h4>
       <div class="avatar-options gm-part-options">
@@ -476,15 +500,41 @@ function renderDashboard() {
       <div class="avatar-options gm-part-options">
         ${gmAvatarOptions("glasses")}
       </div>
+      </div>
     </div>
   `;
 
   $("#editAvatarButton").onclick = () => {
-    dashboard.dataset.editing =
-      dashboard.dataset.editing === "true" ? "false" : "true";
-
-    renderDashboard();
+    if(dashboard.dataset.editing==="true"){
+      dashboard.dataset.editing="false";
+      renderDashboard();
+    }else{
+      gmScrollToProfile();
+    }
   };
+  const editor=dashboard.querySelector("#gmAvatarEditor");
+  const choices=dashboard.querySelector("#gmAvatarChoices");
+  const close=dashboard.querySelector("#gmAvatarClose");
+  if(close)close.onclick=()=>{
+    dashboard.dataset.editing="false";
+    renderDashboard();
+    requestAnimationFrame(()=>dashboard.scrollIntoView({behavior:"instant",block:"start"}));
+  };
+  if(isEditing&&choices){
+    choices.scrollTop=choiceScroll;
+    if(focusChoice){
+      const target=[...choices.querySelectorAll("[data-type]")].find(b=>b.dataset.type===focusChoice.type&&b.dataset.value===focusChoice.value);
+      target?.focus({preventScroll:true});
+    }
+    // Scrolling while the mouse is over the character also scrolls only the
+    // clothing options. Outside the editor, normal page scrolling is intact.
+    editor?.querySelector(".gm-avatar-preview-pane")?.addEventListener("wheel",event=>{
+      if(event.ctrlKey||!event.deltaY||choices.scrollHeight<=choices.clientHeight)return;
+      event.preventDefault();
+      const unit=event.deltaMode===1?16:event.deltaMode===2?choices.clientHeight:1;
+      choices.scrollTop+=event.deltaY*unit;
+    },{passive:false});
+  }
 
   dashboard.querySelectorAll("[data-type]").forEach(button => {
     button.onclick = async () => {
