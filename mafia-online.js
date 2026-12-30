@@ -251,7 +251,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   // Only the host sees the authoritative state. Every other member gets a projection.
   const toArray = value => Array.isArray(value)?value:Object.keys(value||{}).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);
   const clone = value => JSON.parse(JSON.stringify(value));
-  const secs={night:30,day:60,vote:30,defense:20,verdict:15};
+  const secs={night:30,day:60,vote:30,defense:10,verdict:7};
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
   function normalizeState(s){
     s.players=toArray(s.players);s.publicLog=toArray(s.publicLog);s.deadLog=toArray(s.deadLog);s.debugLog=toArray(s.debugLog);s.ballots=toArray(s.ballots);
