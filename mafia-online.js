@@ -251,7 +251,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   // Only the host sees the authoritative state. Every other member gets a projection.
   const toArray = value => Array.isArray(value)?value:Object.keys(value||{}).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);
   const clone = value => JSON.parse(JSON.stringify(value));
-  const secs={night:30,day:60,vote:30,defense:10,verdict:7};
+  const secs={night:30,day:60,extend:7,vote:30,defense:10,verdict:7};
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
   const normalizeAvatar = value => ({...{hair:"short",hairColor:"#49305f",face:"smile",outfit:"hoodie",outfitColor:"#9b7cff",hat:"none",glasses:"none"}, ...(value || {})});
   function normalizeState(s){
@@ -275,18 +275,25 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   }
   function buildMatch(meta,s,revision,now){
     const players=Object.fromEntries(s.players.map(p=>[p.uid,{id:p.id,name:p.name,avatar:normalizeAvatar(p.avatar),alive:p.alive,...(s.phase==="ended"?{role:p.role}:{})}]));
-    const pub={createdAt:meta.createdAt,nomineeUid:player(s,s.nomineeId)?.uid||"",nomineeId:Number.isInteger(s.nomineeId)?s.nomineeId:-1,revision,revKey:"r"+revision,day:s.day,phase:s.phase,introUntil:revision===0?now+5000:0,deadline:s.phase==="ended"?0:now+secs[s.phase]*1000+(revision===0?5000:0),hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
+    const pub={createdAt:meta.createdAt,nomineeUid:player(s,s.nomineeId)?.uid||"",nomineeId:Number.isInteger(s.nomineeId)?s.nomineeId:-1,revision,revKey:"r"+revision,day:s.day,phase:s.phase,introUntil:revision===0?now+5000:0,deadline:s.phase==="ended"?0:now+(s.phase==="day"&&s.extendedDay===s.day?30:secs[s.phase])*1000+(revision===0?5000:0),hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
     for(const p of s.players.filter(p=>p.role==="mafia"))for(const ally of s.players.filter(q=>q.role==="mafia"&&q.id!==p.id))p.known[ally.id]="mafia";
-    const views=Object.fromEntries(s.players.map(p=>[p.uid,{revision,mafiaChat:p.alive&&(p.role==="mafia"||(p.role==="spy"&&s.spyContact)),role:p.role,privateLog:p.privateLog,known:p.known,eligible:canVerdict(s,p)?{yes:true,no:true}:Object.fromEntries(targets(s,p).map(t=>[String(t.id),true]))}]));
+    const views=Object.fromEntries(s.players.map(p=>[p.uid,{revision,mafiaChat:p.alive&&(p.role==="mafia"||(p.role==="spy"&&s.spyContact)),role:p.role,privateLog:p.privateLog,known:p.known,eligible:(canVerdict(s,p)||(s.phase==="extend"&&p.alive))?{yes:true,no:true}:Object.fromEntries(targets(s,p).map(t=>[String(t.id),true]))}]));
     return {meta,public:pub,views,engine:s,inputs:{}};
   }
   function advanceMatch(current,now){
     if(!current?.engine||current.public.phase==="ended")return;
     const s=normalizeState(clone(current.engine)), prev=s.publicLog.length;
     const incoming=current.inputs?.[current.public.revKey]||{};
-    const actions=Object.fromEntries(s.players.map(p=>{const t=incoming[p.uid]?.target;return [p.id,s.phase==="verdict"?(["yes","no"].includes(t)?t:null):typeof t==="string"&&/^[0-7]$/.test(t)?Number(t):null];}));
+    const actions=Object.fromEntries(s.players.map(p=>{const t=incoming[p.uid]?.target;return [p.id,["verdict","extend"].includes(s.phase)?(["yes","no"].includes(t)?t:null):typeof t==="string"&&/^[0-7]$/.test(t)?Number(t):null];}));
     if(s.phase==="night")resolveNight(s,null,actions);
-    else if(s.phase==="day")startVote(s);
+    else if(s.phase==="day"){
+      if(s.extensionAskedDay===s.day)startVote(s);
+      else {s.extensionAskedDay=s.day;s.phase="extend";say(s,"낮 시간 연장 투표를 시작합니다.","notice");}
+    }else if(s.phase==="extend"){
+      const voters=living(s),yes=voters.filter(p=>actions[p.id]==="yes").length;
+      if(yes>voters.length/2){s.extendedDay=s.day;s.phase="day";say(s,"연장 가결: 낮 시간이 30초 연장됩니다.","notice");}
+      else {say(s,"연장 부결: 지목 투표를 시작합니다.","notice");startVote(s);}
+    }
     else if(s.phase==="vote")resolveVote(s,null,actions);
     else if(s.phase==="defense")startVerdict(s);
     else if(s.phase==="verdict")resolveVerdict(s,null,actions);
@@ -678,7 +685,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     return {phase,tick,play,panel,chat:()=>{if(settings.chat)play('chat');}};
   })();
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const phaseNames={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",defense:"최후의 반론",verdict:"찬반 투표",ended:"게임 종료"};
+  const phaseNames={night:"밤 · 능력 사용",day:"낮 · 토론",extend:"낮 시간 연장 투표",vote:"낮 · 투표",defense:"최후의 반론",verdict:"찬반 투표",ended:"게임 종료"};
   const eventLabels={night:"밤",day:"낮",death:"탈락",report:"기자 보도",guard:"방어",vote:"투표",defense:"최후의 반론",verdict:"찬반 투표",result:"게임 결과",notice:"알림"};
   let db,uid,dialog,active=null,offset=0,connected=false,interval=null;
   let waitId=null,waitUnsub=null,waitRoom=null,starting=false,scheduled=false;
@@ -731,10 +738,23 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     el.innerHTML=logMarkup();if(force||bottom)el.scrollTop=el.scrollHeight;
   }
   const introRemaining = pub => pub?.revision===0?Math.max(0,Math.ceil(((pub.introUntil||0)-now())/1000)):0;
+  function renderReplay(a){
+    const room=a.replayRoom;if(active!==a||!room||!room.players?.[uid])return;
+    const people=Object.entries(room.players),ready=people.filter(([,p])=>p.ready).length;
+    audio.phase("lobby");dialog.setAttribute("data-mode","live");
+    dialog.innerHTML=`<div class="gmp-wrap gmp-live"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/8</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person"><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div></div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${ready===8&&people.length===8&&!starting?"":"disabled"}>게임 다시 시작</button>`:""}<button type="button" data-action="replay-leave">방 나가기</button></div></div>`;
+  }
+  function replayTick(a){
+    if(!a.endSeen)a.endSeen=now();
+    if(!a.replayWired){a.replayWired=true;a.offs.push(onValue(ref(db,"mafiaRooms/"+a.id),snap=>{if(active!==a)return;a.replayRoom=snap.val();if(a.replayRoom?.lastCompletedAt===a.pub.createdAt&&a.replayRoom.status!=="playing"){a.replay=true;renderReplay(a);}},console.error));}
+    if(a.replay){audio.phase("lobby");return;}
+    if(isHost()&&connected&&now()-a.endSeen>=5000&&!a.resetBusy&&a.replayRoom?.status==="playing"&&a.replayRoom.lastCompletedAt!==a.pub.createdAt){a.resetBusy=true;runTransaction(ref(db,"mafiaRooms/"+a.id),room=>{if(!room||room.hostUid!==uid||room.status!=="playing"||room.lastCompletedAt===a.pub.createdAt)return;room.status="waiting";room.lastCompletedAt=a.pub.createdAt;for(const p of Object.values(room.players||{}))p.ready=false;return room;},{applyLocally:false}).catch(console.error).finally(()=>a.resetBusy=false);}
+  }
   function clock(){
     if(!active?.pub)return;
     const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
     const a=active;
+    if(a.pub.phase==="ended"){replayTick(a);if(a.replay)return;}
     const intro=introRemaining(a.pub), overlay=dialog?.querySelector("#gm-role-intro");
     if(overlay&&!intro){render();return;}
     audio.phase(intro?"intro":a.pub.phase);if(!intro&&a.pub.phase!=="ended")audio.tick(a.pub.revKey,remaining);
@@ -746,6 +766,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   }
   function render(){
     const a=active;if(!a||!a.pub||!a.view||a.pub.revision!==a.view.revision||!me())return;
+    if(a.replay){renderReplay(a);return;}
     const pub=a.pub,v=a.view,own=me(),r=ROLES[v.role];if(!r)return;
     const focus=D.activeElement?.matches?.("textarea[data-chat-input]");
     const players=Object.entries(pub.players).sort((x,y)=>x[1].id-y[1].id);
@@ -758,7 +779,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):a.channel==="mafia"?"마피아 팀 비밀 채팅 · 밤에만 대화 가능":"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.9 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V4.1 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p></div>`:""}
       <div class="gmp-controls">
@@ -784,6 +805,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
          <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
       </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">나가기 / 나중에 재접속</button></div>
     </div>${verdict?`<section class="gmp-verdict-overlay" role="group" aria-label="최종 찬반 투표"><div class="gmp-verdict-card"><span class="gmp-label">FINAL VOTE</span><h2>최종 찬반 투표</h2><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div><div class="gmp-avatar">${safeAvatar(nominee?.avatar)}</div><h3>${esc(nominee?.name||"지목된 플레이어")}</h3><p>이 플레이어를 처형하시겠습니까?</p>${own.alive&&pub.nomineeUid!==uid&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" class="gmp-verdict-yes" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 처형</button><button type="button" class="gmp-verdict-no" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 생존</button></div><p>${submitted?"✓ "+(submitted==="yes"?"찬성":"반대")+" 제출 완료":"한 번만 투표할 수 있어."}</p>`:`<p>${dead?"관전 중":"반론 대상자는 투표할 수 없어."}</p>`}<small>시간이 끝나면 결과가 공개돼.</small></div></section>`:""}`;
+    if(pub.phase==="extend")dialog.insertAdjacentHTML("beforeend",`<section class="gmp-verdict-overlay" role="dialog" aria-label="낮 시간 연장 투표"><div class="gmp-verdict-card"><span class="gmp-label">DAY ${pub.day} · 토론 시간 종료</span><h2>낮 시간을 연장하시겠습니까?</h2><p>과반수가 찬성하면 30초 연장됩니다.</p><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div>${own.alive&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" style="background:#205747" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 30초 연장</button><button type="button" style="background:#a72b43" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 지목 투표</button></div><p>${submitted?"✓ 제출 완료":"한 번만 투표할 수 있어."}</p>`:"<p>관전 중</p>"}<small>오늘의 연장 기회 1/1</small></div></section>`);
     if(introRemaining(pub))dialog.insertAdjacentHTML("beforeend",`<section id="gm-role-intro" class="gmp-verdict-overlay" role="dialog" aria-modal="true" aria-label="내 직업 공개"><div class="gmp-verdict-card" style="--role-color:${r.team==="mafia"?"#ff526e":"#8cdcb6"};border-color:var(--role-color)"><span class="gmp-label">YOUR ROLE · 당신의 직업은</span><div style="font-size:72px;line-height:1.3">${r.icon}</div><h2 style="font-size:36px;color:var(--role-color)">${esc(r.name)}</h2><strong style="color:var(--role-color)">${r.team==="mafia"?"마피아 팀":"시민 팀"}</strong><p>${esc(r.help)}</p><small>잠시 후 밤이 시작됩니다.</small><div class="gmp-verdict-clock" id="gm-role-intro-clock">${introRemaining(pub)}초</div></div></section>`);
     const log=dialog.querySelector("#gm-online-messages");if(log)log.scrollTop=log.scrollHeight;
     if(focus&&writable){const input=dialog.querySelector("textarea[data-chat-input]");if(input?.offsetParent!==null){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}}
@@ -792,6 +814,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function onClick(e){
     const b=e.target.closest("[data-action]");if(!b||b.disabled||!active)return;
     const a=active;
+    if(a.replay){const r=ref(db,"mafiaRooms/"+a.id);switch(b.dataset.action){case "replay-ready":runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid]||!a.rewardDone)return;room.players[uid].ready=!room.players[uid].ready;return room;},{applyLocally:false}).catch(report);break;case "replay-start":startRoom(a.id);break;case "replay-reward":claimReward(a);break;case "replay-leave":if(a.replayRoom?.hostUid===uid){alert("방장은 현재 재시작 대기실에서 방장 권한을 이전할 수 없어. 창을 닫고 재접속할 수 있어.");return;}if(confirm("방에서 나갈까?"))runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid])return;delete room.players[uid];if(room.hostUid===uid){const next=Object.keys(room.players)[0];if(!next)return null;room.hostUid=next;}return room;},{applyLocally:false}).then(x=>{if(x.committed){localStorage.removeItem(savedKey());dialog.close();}}).catch(report);break;case "close":dialog.close();break;}return;}
     if(introRemaining(a.pub))return;
     switch(b.dataset.action){
       case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
@@ -801,7 +824,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       case "target":if(eligible(b.dataset.id)){a.selection=Number(b.dataset.id);render();}break;
       case "submit-target":if(eligible(a.selection))submitTarget(String(a.selection));break;
       case "skip":submitTarget("skip");break;
-      case "verdict":if(a.pub.phase==="verdict"&&eligible(b.dataset.choice))submitTarget(b.dataset.choice);break;
+      case "verdict":if(["verdict","extend"].includes(a.pub.phase)&&eligible(b.dataset.choice))submitTarget(b.dataset.choice);break;
       case "advance":if(isHost()&&(now()>=a.pub.deadline||confirm("아직 시간이 남았어. 다음 단계로 진행할까?")))advance(true);break;
     }
   }
@@ -815,9 +838,9 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     catch(err){report(err);}finally{a.sending=false;}
   }
   async function submitTarget(target){
-    const a=active;if(!a||introRemaining(a.pub)||!connected||a.submitting||!me()?.alive||!["night","vote","verdict"].includes(a.pub.phase))return;
+    const a=active;if(!a||introRemaining(a.pub)||!connected||a.submitting||!me()?.alive||!["night","vote","verdict","extend"].includes(a.pub.phase))return;
     if(target!=="skip"&&!eligible(target))return;
-    if(a.pub.phase==="verdict"&&(a.submission||now()>=a.pub.deadline||!["yes","no"].includes(target)))return;
+    if(["verdict","extend"].includes(a.pub.phase)&&(a.submission||now()>=a.pub.deadline||!["yes","no"].includes(target)))return;
     const rev=a.pub.revKey;
     a.submitting=true;
     try{
@@ -861,7 +884,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     a.pending=true;const expected=a.pub.revision;
     try{
       const result=await runTransaction(ref(db,path(a.id)),m=>{
-        if(!m||!m.public||!m.engine||m.public.revision!==expected||m.meta.hostUid!==uid||(!manual&&now()<m.public.deadline))return;
+        if(!m||!m.public||!m.engine||m.public.revision!==expected||m.meta.hostUid!==uid||((!manual||m.public.phase==="extend")&&now()<m.public.deadline))return;
         return advanceMatch(m,now());
       },{applyLocally:false});
       if(!result.committed){
@@ -934,7 +957,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       const a=active={id,pub:p.val(),view:v.val(),revision:null,inputRev:null,mobile:"board",channel:"public",info:false,chats:{public:{},dead:{},mafia:{}},drafts:{public:"",dead:"",mafia:""},offs:[],pending:false};
       if(!dialog.open)dialog.showModal();
       wireHost(a);
-      a.offs.push(onValue(ref(db,path(id)+"/public"),snap=>{if(active===a){a.pub=snap.val();maybeRender(a);}},err=>console.error(err)));
+      a.offs.push(onValue(ref(db,path(id)+"/public"),snap=>{if(active===a){const next=snap.val();if(next&&next.createdAt!==a.pub.createdAt){stop();openMatch(id).catch(report);return;}a.pub=next;maybeRender(a);}},err=>console.error(err)));
       a.offs.push(onValue(ref(db,path(id)+"/views/"+uid),snap=>{if(active===a){a.view=snap.val();maybeRender(a);}},err=>console.error(err)));
       a.offs.push(onValue(query(ref(db,chatPath(id,"public")),limitToLast(250)),snap=>{if(active===a){const next=snap.val()||{};if(a.chatLoaded&&Object.keys(next).some(k=>!a.chats.public[k]&&next[k].uid!==uid))audio.chat();a.chatLoaded=true;a.chats.public=next;if(a.channel==="public")refreshLog();}},err=>console.error(err)));
       maybeRender(a);interval=setInterval(clock,500);
@@ -954,15 +977,15 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(!lock.committed)throw Error("8명이 모두 준비했는지 확인해 줘.");
       locked=true;
       const old=await get(ref(db,path(id)+"/public")).catch(()=>null);
-      if(old?.exists()){await update(r,{status:"playing"});await openMatch(id);return;}
+      if(old?.exists()&&old.val().phase!=="ended"){await update(r,{status:"playing"});await openMatch(id);return;}
       const profiles=(await get(ref(db,"profiles"))).val()||{};
       const match=newMatch(lock.snapshot.val(),profiles,now());
-      await update(ref(db),{[path(id)]:match,["mafiaRooms/"+id+"/status"]:"playing"});
+      await update(ref(db),{[path(id)]:match,["mafiaRooms/"+id+"/status"]:"playing",...(old?.exists()?{["mafiaMatchChat/"+id]:null}:{})});
       locked=false;remember(id);await openMatch(id);
     }catch(err){
       if(locked){
         // Only unlock if no game exists; never erase a committed match.
-        try{const p=await get(ref(db,path(id)+"/public"));if(p.exists())await update(ref(db,"mafiaRooms/"+id),{status:"playing"});}
+        try{const p=await get(ref(db,path(id)+"/public"));if(p.exists())await update(ref(db,"mafiaRooms/"+id),{status:p.val().phase==="ended"?"waiting":"playing"});}
         catch{} // Rules deny reads before creation; host can retry the starting room.
       }
       report(err);
@@ -1005,7 +1028,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     onValue(ref(db,".info/connected"),snap=>{connected=Boolean(snap.val());if(active)render();});
     new MutationObserver(schedule).observe(D.body,{childList:true,subtree:true});
     schedule();
-    const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists()&&s.val().phase!=="ended")openMatch(id).catch(console.error);}).catch(()=>{});}
+    const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists())get(ref(db,"mafiaRooms/"+id)).then(r=>{if(r.val()?.players?.[uid])openMatch(id).catch(console.error);}).catch(console.error);}).catch(()=>{});}
   }
   D.addEventListener("visibilitychange",()=>{if(!D.hidden)clock();});
   root.addEventListener("guild-firebase-ready",boot);if(root.guildFirebase?.uid)boot();
