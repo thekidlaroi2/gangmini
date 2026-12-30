@@ -434,59 +434,11 @@ const gameCatalog = [
     ready: true
   },
   {
-    id: "dice",
-    icon: "🎲",
-    name: "주사위",
-    tag: "LUCKY GAME",
-    description: "운을 시험하고 친구들과 대결해 봐.",
-    status: "COMING SOON"
-  },
-  {
-    id: "random",
-    icon: "🎁",
-    name: "랜덤 뽑기",
-    tag: "RANDOM PICK",
-    description: "누가 뽑힐지 모르는 짜릿한 랜덤 게임.",
-    status: "COMING SOON"
-  },
-  {
-    id: "quiz",
-    icon: "💡",
-    name: "초성 퀴즈",
-    tag: "QUIZ",
-    description: "초성만 보고 정답을 맞혀 봐.",
-    status: "COMING SOON"
-  },
-  {
-    id: "word",
-    icon: "📝",
-    name: "끝말잇기",
-    tag: "WORD GAME",
-    description: "친구들과 이어 가는 단어 대결.",
-    status: "COMING SOON"
-  },
-  {
-    id: "number",
-    icon: "🔢",
-    name: "숫자 맞히기",
-    tag: "GUESS NUMBER",
-    description: "숨겨진 숫자를 추리해 봐.",
-    status: "COMING SOON"
-  },
-  {
-    id: "memory",
-    icon: "🃏",
-    name: "카드 뒤집기",
-    tag: "MEMORY GAME",
-    description: "기억력을 이용해 같은 카드를 찾아라.",
-    status: "COMING SOON"
-  },
-  {
-    id: "rps",
-    icon: "✊",
-    name: "가위바위보",
-    tag: "CLASSIC GAME",
-    description: "간단하지만 승부는 치열하게.",
+    id: "coming-soon",
+    icon: "🔒",
+    name: "준비중...",
+    tag: "NEXT GAME",
+    description: "새로운 게임을 준비하고 있습니다.",
     status: "COMING SOON"
   }
 ];
