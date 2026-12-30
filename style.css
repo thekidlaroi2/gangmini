@@ -2176,3 +2176,14 @@ body.gm-cozy {
 .forest-bubble:after{content:'';position:absolute;bottom:0;left:50%;width:6px;height:3px;background:#bda6ce;transform:translateX(-50%)}
 .gm-cozy #lounge>.guild-chat-members[hidden]{display:none!important}
 @media(max-width:600px){#forestChat{left:5px;bottom:5px;width:min(310px,85%)}.gm-cozy #lounge #forestChat #lobbyMessages{height:65px}.forest-bubble{font-size:10px;padding:4px 6px}}
+
+/* v7.2: forest is a full-width, single-column section, not a legacy lounge grid. */
+.gm-cozy main #lounge.guild-chat-section{display:flex!important;flex-direction:column!important;align-items:stretch!important;grid-template-columns:none!important;gap:12px!important;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;padding:20px!important;}
+.gm-cozy main #lounge > .section-heading{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0;min-width:0;}
+.gm-cozy main #lounge > #forestMap{display:block!important;flex:none;width:100%!important;max-width:100%!important;min-width:0!important;height:clamp(420px,52vw,600px);min-height:0;aspect-ratio:auto;box-sizing:border-box;}
+.gm-cozy #forestMap .forest-actor{width:clamp(72px,10%,124px);}
+.gm-cozy #forestMap .forest-sprite .pixel-character{width:100%!important;height:100%!important;}
+.gm-cozy #forestMap .forest-name{font-size:12px;max-width:100%;}
+.gm-cozy #lounge > .forest-tools{width:100%;min-width:0;padding:0;}
+.gm-cozy #forestGame{background:#7853ac;color:white;border:1px solid #684497;border-radius:10px;padding:9px 15px;font-weight:700;cursor:pointer;}
+@media(max-width:600px){.gm-cozy main #lounge.guild-chat-section{padding:10px!important;gap:8px!important}.gm-cozy main #lounge > #forestMap{height:clamp(300px,90vw,420px)}.gm-cozy #forestMap .forest-actor{width:clamp(48px,16%,76px)}.gm-cozy #forestMap .forest-name{font-size:10px}.gm-cozy #forestChat{width:min(310px,85%)}}
