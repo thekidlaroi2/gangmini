@@ -1,4 +1,4 @@
-/* GANGMINI | 8인 마피아 연습 모드 v5
+/* GANGMINI | 8인 마피아 연습 모드 v6
    독립형 로컬 테스트. Firebase, 코인, 랭킹, 실제 대기실에 쓰지 않습니다. */
 (function (root) {
   "use strict";
@@ -496,6 +496,63 @@
       #gm-practice-dialog .gmp-live .gmp-actionbar p{font-size:12px}
     }
 
+    /* V6: fit all eight seats into the visible board, independent of chat height. */
+    #gm-practice-dialog .gmp-live .gmp-workspace{min-width:0;min-height:0;overflow:hidden}
+    #gm-practice-dialog .gmp-live .gmp-board{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px;padding:7px;min-width:0;min-height:0;overflow:hidden;overscroll-behavior:none}
+    #gm-practice-dialog .gmp-live .gmp-boardhead{margin:0;min-height:0;padding:0 3px}
+    #gm-practice-dialog .gmp-live .gmp-boardhead h3{font-size:14px;line-height:1.25}
+    #gm-practice-dialog .gmp-live .gmp-boardhead small{font-size:12px;color:#e4d7f0}
+    #gm-practice-dialog .gmp-live .gmp-players{width:100%;height:100%;min-width:0;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch;align-content:stretch}
+    #gm-practice-dialog .gmp-live .gmp-person{display:flex;min-height:0!important;height:100%;max-height:100%;min-width:0;padding:4px 6px;align-items:center;justify-content:flex-start;flex-direction:row;gap:5px;text-align:left;overflow:hidden}
+    #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex:0 0 58%;width:58%;height:100%;max-width:none;max-height:100%;min-width:0;min-height:0;aspect-ratio:auto;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center}
+    #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar svg,#gm-practice-dialog .gmp-live .gmp-person .gmp-avatar>.pixel-character,#gm-practice-dialog .gmp-live .gmp-person .gmp-avatar>.gangmini-sprite{display:block;width:100%!important;height:100%!important;min-width:0;min-height:0;max-width:100%!important;max-height:100%!important;object-fit:contain;aspect-ratio:auto;image-rendering:pixelated}
+    #gm-practice-dialog .gmp-live .gmp-personinfo{align-items:flex-start;width:auto;min-width:0;min-height:0;gap:3px}
+    #gm-practice-dialog .gmp-live .gmp-person b{font-size:clamp(13px,1.13vw,18px);line-height:1.25;text-align:left}
+    #gm-practice-dialog .gmp-live .gmp-person small{font-size:12px;min-height:0;line-height:1.2}
+    #gm-practice-dialog .gmp-live .gmp-person .gmp-slotnum{position:static;font-size:10px;line-height:1.1}
+    /* Important notices remain visibly distinct from player speech (also style legacy notices). */
+    #gm-practice-dialog .gmp-live .gmp-chat-event p,#gm-practice-dialog .gmp-live .gmp-chat-log .gmp-chat-system{font-family:system-ui,"Noto Sans KR","Malgun Gothic",sans-serif!important;color:#fff!important;font-size:17px!important;font-weight:700!important;line-height:1.5!important;text-align:left!important}
+    #gm-practice-dialog .gmp-live .gmp-chat-log .gmp-chat-system{flex:none;display:block;padding:8px 12px;background:#423521;border-left:4px solid #ffce7b;border-radius:7px}
+    #gm-practice-dialog .gmp-live .gmp-event-meta b{color:#fff;font-size:14px;font-weight:800}
+    #gm-practice-dialog .gmp-live .gmp-event-meta span{font-size:13px;color:#f4eafa}
+    #gm-practice-dialog .gmp-live .gmp-chat-log{min-height:0;overflow-y:auto;overflow-x:hidden}
+    #gm-practice-dialog .gmp-live .gmp-discuss textarea{resize:none}
+    @media(min-width:801px){
+      #gm-practice-dialog .gmp-live .gmp-workspace{grid-template-rows:minmax(0,1fr) minmax(0,34%)}
+      #gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-rows:minmax(0,1fr) minmax(0,40%)}
+      #gm-practice-dialog .gmp-live .gmp-chat-panel{gap:5px;padding:7px 10px;overflow:hidden}
+      #gm-practice-dialog .gmp-live .gmp-chat-hint{flex:none;line-height:1.3}
+      #gm-practice-dialog .gmp-live .gmp-chat-keyhint{line-height:1.2}
+    }
+    @media(min-width:801px) and (max-width:1150px){
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:49%;width:49%}
+      #gm-practice-dialog .gmp-live .gmp-person b{font-size:13px}
+      #gm-practice-dialog .gmp-live .gmp-person small{font-size:11px}
+    }
+    @media(min-width:1001px) and (max-height:690px){
+      /* Low laptop screen: board and chat sit side by side instead of competing for height. */
+      #gm-practice-dialog .gmp-live .gmp-workspace,#gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-columns:minmax(0,1fr) minmax(290px,34%);grid-template-rows:minmax(0,1fr)}
+      #gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-columns:minmax(0,1fr) minmax(290px,39%)}
+      #gm-practice-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+      #gm-practice-dialog .gmp-live .gmp-bottom{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,27%) minmax(0,1fr)}
+      #gm-practice-dialog .gmp-live .gmp-info{display:flex;padding:6px;gap:4px}
+      #gm-practice-dialog .gmp-live .gmp-info-top .gmp-avatar{flex-basis:48px;width:48px;height:56px}
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:48%;width:48%}
+      #gm-practice-dialog .gmp-live .gmp-personinfo{gap:2px}
+      #gm-practice-dialog .gmp-live .gmp-person small{font-size:11px}
+    }
+    @media(max-width:800px){
+      #gm-practice-dialog .gmp-live .gmp-board{padding:5px;gap:4px}
+      #gm-practice-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:5px}
+      #gm-practice-dialog .gmp-live .gmp-person{padding:3px 4px;gap:3px}
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:50%;width:50%;height:100%}
+      #gm-practice-dialog .gmp-live .gmp-personinfo{gap:2px}
+      #gm-practice-dialog .gmp-live .gmp-person b{font-size:13px}
+      #gm-practice-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-practice-dialog .gmp-live .gmp-person-state{padding:2px 4px}
+      #gm-practice-dialog .gmp-live .gmp-chat-event p{font-size:16px!important}
+    }
+
   `;
   function syncViewport(){
     if(!dialog?.style)return;
@@ -511,7 +568,7 @@
     const home=D.querySelector(".mafia-home");
     if(home&&!home.querySelector("#gm-practice-launch")) {
       const box=D.createElement("section");box.id="gm-practice-launch";
-      box.innerHTML='<h3>🤖 1인 연습 모드</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
+      box.innerHTML='<h3>🤖 1인 연습 모드 · V6</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
       box.querySelector("button").onclick=open;
       const anchor=home.querySelector(".mafia-create-box");
       if(anchor)anchor.before(box);else home.append(box);
@@ -528,7 +585,7 @@
       root.visualViewport?.addEventListener("resize",syncViewport);root.addEventListener?.("resize",syncViewport);syncViewport();
     }
   }
-  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
+  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습 · V6</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
   function open() {
     install();stopTimer();game=null;selected=null;setupRole="random";debug=false;auto=false;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;chatExpanded=false;
     renderSetup();if(!dialog.open)dialog.showModal();
