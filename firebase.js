@@ -102,6 +102,58 @@ function createRoomCode() {
   return result;
 }
 
+/* ===== GANGMINI SHOP / TITLE CATALOG ===== */
+const TITLE_CATALOG = Object.freeze([
+  Object.freeze({ id: "ddong", name: "똥", rarity: "일반", price: 100, color: "#b9b9c2" }),
+  Object.freeze({ id: "eom", name: "엄", rarity: "고급", price: 200, color: "#76d49b" }),
+  Object.freeze({ id: "yareureong", name: "야르렁", rarity: "희귀", price: 400, color: "#6baaff" }),
+  Object.freeze({ id: "ppupputti", name: "뿌뿌띠", rarity: "희귀", price: 400, color: "#6baaff" }),
+  Object.freeze({ id: "minigame_master", name: "미니게임 강자", rarity: "영웅", price: 800, color: "#c891ff" }),
+  Object.freeze({ id: "legend_pending", name: "준비중...", rarity: "전설", price: null, color: "#ffcf63", locked: true })
+]);
+const SHOP_TITLE_IDS = TITLE_CATALOG.filter(item => !item.locked).map(item => item.id);
+const SHOP_START_COINS = 300;
+const SHOP_DAILY_COINS = 100;
+const SHOP_STREAK_BONUS = 500;
+const SHOP_DAY_MS = 86400000;
+const SHOP_KST_OFFSET_MS = 32400000;
+
+function shopDay(ms) {
+  return Math.floor((ms + SHOP_KST_OFFSET_MS) / SHOP_DAY_MS);
+}
+
+function newEconomy() {
+  return {
+    coins: SHOP_START_COINS,
+    ownedTitles: Object.fromEntries(SHOP_TITLE_IDS.map(id => [id, false])),
+    equippedTitle: "none",
+    lastClaimDay: -1,
+    streak: 0
+  };
+}
+
+// A return value of undefined aborts the transaction without a write.
+function economyBuy(state, id) {
+  const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked);
+  if (!state || !item || !Number.isSafeInteger(state.coins) ||
+      state.coins < item.price || state.ownedTitles?.[id] === true) return;
+  return { ...state, coins: state.coins - item.price,
+    ownedTitles: { ...state.ownedTitles, [id]: true } };
+}
+
+function economyEquip(state, id) {
+  if (!state || (id !== "none" && (!SHOP_TITLE_IDS.includes(id) ||
+      state.ownedTitles?.[id] !== true))) return;
+  return { ...state, equippedTitle: id };
+}
+
+function economyClaim(state, day) {
+  if (!state || !Number.isSafeInteger(day) || state.lastClaimDay >= day) return;
+  const streak = state.lastClaimDay === day - 1 ? state.streak + 1 : 1;
+  const reward = SHOP_DAILY_COINS + (streak % 7 === 0 ? SHOP_STREAK_BONUS : 0);
+  return { ...state, coins: state.coins + reward, lastClaimDay: day, streak };
+}
+
 /* ===== ANONYMOUS LOGIN ===== */
 
 signInAnonymously(auth).catch(error => {
@@ -367,10 +419,83 @@ onAuthStateChanged(auth, async user => {
       }
     }
 
+    /* ===== SHOP: separate atomic wallet per Firebase UID ===== */
+    const myEconomy = ref(db, `economy/${uid}`);
+
+    // Lazy initialization: economy access failures never interrupt chat/login.
+    async function ensureMyEconomy() {
+      const snapshot = await get(myEconomy);
+      if (snapshot.exists()) return snapshot.val();
+      const result = await runTransaction(myEconomy,
+        state => state === null ? newEconomy() : undefined,
+        { applyLocally: false });
+      const data = result.snapshot.val();
+      if (!data) throw new Error("코인 지갑을 초기화할 수 없습니다.");
+      return data;
+    }
+
+    async function buyTitle(id) {
+      const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked);
+      if (!item) throw new Error("현재 구매할 수 없는 칭호입니다.");
+      await ensureMyEconomy();
+      const result = await runTransaction(myEconomy,
+        state => economyBuy(state, id), { applyLocally: false });
+      if (!result.committed) {
+        const latest = result.snapshot.val();
+        if (latest?.ownedTitles?.[id] === true) throw new Error("이미 보유한 칭호입니다.");
+        throw new Error("코인이 부족하거나 구매할 수 없습니다.");
+      }
+      return result.snapshot.val();
+    }
+
+    async function equipTitle(id) {
+      id = String(id || "none");
+      await ensureMyEconomy();
+      const result = await runTransaction(myEconomy,
+        state => economyEquip(state, id), { applyLocally: false });
+      if (!result.committed) throw new Error("보유한 칭호만 장착할 수 있습니다.");
+      return result.snapshot.val();
+    }
+
+    async function claimDailyCoins() {
+      await ensureMyEconomy();
+      const offset = (await get(ref(db, ".info/serverTimeOffset"))).val() || 0;
+      const day = shopDay(Date.now() + offset);
+      const result = await runTransaction(myEconomy,
+        state => economyClaim(state, day), { applyLocally: false });
+      if (!result.committed) throw new Error("오늘의 출석 보상을 이미 받았습니다.");
+      return result.snapshot.val();
+    }
+
+    function listenMyEconomy(callback, onError = console.error) {
+      // The UI first calls getMyEconomy(), then subscribes here.
+      return onValue(myEconomy, snapshot => callback(snapshot.val()), onError);
+    }
+
+    function listenEquippedTitle(otherUid, callback, onError = console.error) {
+      if (typeof otherUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(otherUid)) {
+        throw new Error("사용자 ID가 올바르지 않습니다.");
+      }
+      return onValue(ref(db, `economy/${otherUid}/equippedTitle`), snapshot => {
+        const id = snapshot.val() || "none";
+        callback(TITLE_CATALOG.find(item => item.id === id && !item.locked) || null);
+      }, onError);
+    }
+
     /* ===== PUBLIC FIREBASE FUNCTIONS ===== */
 
     window.guildFirebase = {
       uid,
+      
+      /* 상점 / 지갑 / 칭호 API */
+      titleCatalog: TITLE_CATALOG,
+      getMyEconomy: ensureMyEconomy,
+      listenMyEconomy,
+      buyTitle,
+      equipTitle,
+      claimDailyCoins,
+      listenEquippedTitle,
+
 
       /* 프로필 저장 */
       async saveProfile(profile) {
