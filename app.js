@@ -10,6 +10,8 @@ let sound = true;
 let firebaseConnected = false;
 
 let currentRoomId = null;
+let gmLeavingRoom=false;
+let gmLastWaitingRoom=null,gmWaitingAvatarSignature="";
 let roomUnsubscribe = null;
 let roomsUnsubscribe = null;
 let lobbyUnsubscribe = null;
@@ -301,6 +303,32 @@ window.GangminiAvatarShop = {
    아바타 설정
 ================================= */
 
+const gmV52Style=document.createElement("style");
+gmV52Style.textContent=`
+.avatar-options.gm-color-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:7px}
+.avatar-options.gm-color-grid .gm-color-swatch{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:4px;padding:7px 3px;border:1px solid #54405d;border-radius:9px;background:#211923;color:#efe7f4;min-width:0;min-height:58px;font-weight:600}
+.gm-color-swatch span{display:block;height:24px;width:34px;border-radius:5px;background:var(--swatch);border:1px solid #ffffff45}
+.gm-color-swatch small{font-size:10px;line-height:1.15;text-align:center;white-space:normal}
+.avatar-options.gm-color-grid .gm-color-swatch[aria-pressed="true"]{border-color:#d1aaff;background:#4e3564;box-shadow:0 0 0 1px #b486ed}
+.mafia-room-item .gm-room-list-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.mafia-list-heading .gm-room-tools{display:flex;gap:5px;flex-wrap:wrap}
+#modal .gm-room-danger,#gm-online-dialog .gm-room-danger{background:#472434!important;color:#ffbccb!important;-webkit-text-fill-color:#ffbccb!important;border:1px solid #a55a71!important;border-radius:7px;cursor:pointer;font-size:11px;padding:5px 7px}
+#modal .mafia-player-slot .gm-room-danger{min-height:26px;width:auto;margin:2px 0 0}
+`;
+document.head.append(gmV52Style);
+function gmColorOptions(slot) {
+  const colors=window.GangminiCharacter?.palettes?.[slot] || [[avatarDefaults[slot],"기본색"]];
+  return colors.map(([hex,name]) => {
+    const selected=avatar[slot]===hex;
+    let swatch=hex,label=name;
+    if(slot==="hairColor"&&avatar.hair==="silver"&&hex===avatarDefaults.hairColor){swatch="#cbcbd7";label="실버 기본색";}
+    if(slot==="outfitColor"&&hex===avatarDefaults.outfitColor&&!["hoodie","shirt","sweater"].includes(avatar.outfit)){
+      swatch=({school:"#4c445a",suit:"#3b373f",armor:"#707683",dress:"#b495bf",leather:"#433f47",track:"#664677",robe:"#694976",tee:"#f2e9e1",zip:"#b497bf",work:"#856454",trench:"#b9976b",sailor:"#35516c",overalls:"#507b8a",astronaut:"#d9e1de"})[avatar.outfit]||hex;
+      label="원래 색상";
+    }
+    return `<button type="button" class="gm-color-swatch" data-type="${slot}" data-value="${escapeHTML(hex)}" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}" aria-pressed="${selected}" style="--swatch:${swatch}"><span></span><small>${escapeHTML(label)}</small></button>`;
+  }).join("");
+}
 function renderDashboard() {
   let dashboard = document.querySelector(".guild-dashboard");
 
@@ -358,12 +386,8 @@ function renderDashboard() {
       </div>
 
       <h4>헤어 컬러</h4>
-      <div class="avatar-options">
-        <button data-type="hairColor" data-value="#49305f">🟣</button>
-        <button data-type="hairColor" data-value="#302c35">⚫</button>
-        <button data-type="hairColor" data-value="#d9a45b">🟡</button>
-        <button data-type="hairColor" data-value="#e8d5b4">⚪</button>
-        <button data-type="hairColor" data-value="#b56a82">🩷</button>
+      <div class="avatar-options gm-color-grid">
+        ${gmColorOptions("hairColor")}
       </div>
 
       <h4>표정</h4>
@@ -381,12 +405,8 @@ function renderDashboard() {
       </div>
 
       <h4>의상 컬러</h4>
-      <div class="avatar-options">
-        <button data-type="outfitColor" data-value="#9b7cff">🟣</button>
-        <button data-type="outfitColor" data-value="#4c9ed0">🔵</button>
-        <button data-type="outfitColor" data-value="#e16c83">🩷</button>
-        <button data-type="outfitColor" data-value="#62bd91">🟢</button>
-        <button data-type="outfitColor" data-value="#30394f">⚫</button>
+      <div class="avatar-options gm-color-grid">
+        ${gmColorOptions("outfitColor")}
       </div>
 
       <h4>모자</h4>
@@ -665,7 +685,7 @@ function mafiaHome() {
       <div class="mafia-room-list">
         <div class="mafia-list-heading">
           <h3>대기 중인 방</h3>
-          <button class="secondary" id="refreshMafiaRooms">새로고침</button>
+          <div class="gm-room-tools"><button class="secondary" id="refreshMafiaRooms">새로고침</button><button type="button" class="secondary" id="cleanMafiaRooms">빈 방 정리</button></div>
         </div>
         <div id="mafiaRooms">
           <p class="hint">방 목록 불러오는 중...</p>
@@ -689,6 +709,12 @@ function mafiaHome() {
   };
 
   $("#refreshMafiaRooms").onclick = loadRooms;
+  $("#cleanMafiaRooms").onclick=async()=>{
+    const b=$("#cleanMafiaRooms");if(!window.guildFirebase?.cleanEmptyMafiaRooms||!b)return;
+    b.disabled=true;
+    try{const n=await window.guildFirebase.cleanEmptyMafiaRooms();alert(n?n+"개의 빈 방을 정리했어.":"정리할 빈 방이 없어.");}
+    catch(e){alert(e.message||"방 정리 실패");}finally{b.disabled=false;}
+  };
 
   if (window.guildFirebase) {
     loadRooms();
@@ -775,6 +801,7 @@ function renderRoomList(rooms) {
   container.innerHTML = rooms.map(room => {
     const players = Object.values(room.players || {});
     const full = players.length >= 8;
+    const self=window.guildFirebase?.uid,own=room.hostUid===self,blocked=Boolean(room.kicked?.[self]);
 
     return `
       <div class="mafia-room-item">
@@ -783,17 +810,26 @@ function renderRoomList(rooms) {
           <small>방 코드 ${escapeHTML(room.roomId)}</small>
           <small>${players.length}/8명 참가</small>
         </div>
-        <button
+        <div class="gm-room-list-actions"><button
           class="room-join-button"
           data-room="${escapeHTML(room.roomId)}"
-          ${full ? "disabled" : ""}
+          ${full&&!room.players?.[self]||blocked ? "disabled" : ""}
         >
-          ${full ? "가득 참" : "참가"}
+          ${blocked ? "퇴장된 방" : room.players?.[self]?"돌아가기":full?"가득 참":"참가"}
         </button>
+        ${own?`<button type="button" class="gm-room-danger" data-delete-room="${escapeHTML(room.roomId)}">방 삭제</button>`:""}</div>
       </div>
     `;
   }).join("");
 
+  container.querySelectorAll("[data-delete-room]").forEach(button=>{
+    button.onclick=async()=>{
+      if(!confirm("이 대기방을 삭제할까? 참가자도 모두 퇴장하게 돼."))return;
+      button.disabled=true;
+      try{await window.guildFirebase.deleteMafiaRoom(button.dataset.deleteRoom);gmForgetRoom(button.dataset.deleteRoom);}
+      catch(e){alert(e.message||"방 삭제 실패");}finally{button.disabled=false;}
+    };
+  });
   container.querySelectorAll("[data-room]").forEach(button => {
     button.onclick = async () => {
       try {
@@ -856,7 +892,8 @@ function enterRoom(roomId) {
     room => {
       if (!room || !room.players?.[window.guildFirebase.uid]) {
         gmForgetRoom(roomId);
-        alert("방이 삭제되었거나 더 이상 참가 중이 아니야.");
+        if(gmLeavingRoom)return;
+        alert(room?.kicked?.[window.guildFirebase.uid] ? "방장에 의해 강제 퇴장됐어." : "방이 삭제되었거나 더 이상 참가 중이 아니야.");
         mafiaHome();
         return;
       }
@@ -877,6 +914,8 @@ function getRoomPlayerAvatar(member) {
 
 function renderWaitingRoom(room) {
   if (!currentRoomId) return;
+  gmLastWaitingRoom=room;
+  gmWaitingAvatarSignature=room?JSON.stringify(Object.values(room.players||{}).map(m=>[m.uid,getRoomPlayerAvatar(m)])):"";
 
   if (!room) {
     gameBody.innerHTML = `
@@ -940,6 +979,7 @@ function renderWaitingRoom(room) {
               <small class="${member.ready ? "ready-label" : "not-ready-label"}">
                 ${member.ready ? "✓ 준비 완료" : "준비 중"}
               </small>
+              ${isHost&&member.uid!==window.guildFirebase.uid&&room.status==="waiting"?`<button type="button" class="gm-room-danger" data-kick-player="${escapeHTML(member.uid)}">강퇴</button>`:""}
             </div>
           `;
         }).join("")}
@@ -950,6 +990,7 @@ function renderWaitingRoom(room) {
           ${myPlayer?.ready ? "준비 취소" : "준비 완료"}
         </button>
         <button id="leaveMafiaRoom" class="secondary">방 나가기</button>
+        ${isHost&&room.status==="waiting"?'<button type="button" id="deleteCurrentMafiaRoom" class="gm-room-danger">방 삭제</button>':""}
       </div>
 
       <div class="mafia-waiting-message">
@@ -965,6 +1006,14 @@ function renderWaitingRoom(room) {
     </div>
   `;
 
+  gameBody.querySelectorAll("[data-kick-player]").forEach(b=>{
+    b.onclick=async()=>{
+      const target=b.dataset.kickPlayer,who=room.players?.[target]?.nickname||"플레이어";
+      if(!confirm(who+"님을 이 방에서 강제 퇴장시킬까?"))return;
+      b.disabled=true;try{await window.guildFirebase.kickMafiaPlayer(room.roomId,target);}
+      catch(e){alert(e.message||"강제 퇴장 실패");}finally{b.disabled=false;}
+    };
+  });
   $("#copyMafiaCode").onclick = async () => {
     try {
       await navigator.clipboard.writeText(room.roomId);
@@ -985,11 +1034,23 @@ function renderWaitingRoom(room) {
     }
   };
 
+  const deleteButton=$("#deleteCurrentMafiaRoom");
+  if(deleteButton)deleteButton.onclick=async()=>{
+    if(!confirm("방을 삭제하면 참가자 전원이 퇴장해. 삭제할까?"))return;
+    gmLeavingRoom=true;deleteButton.disabled=true;
+    try{
+      await window.guildFirebase.deleteMafiaRoom(room.roomId);gmForgetRoom(room.roomId);
+      if(roomUnsubscribe){roomUnsubscribe();roomUnsubscribe=null;}
+      currentRoomId=null;mafiaHome();
+    }catch(e){alert(e.message||"방 삭제 실패");}
+    finally{gmLeavingRoom=false;deleteButton.disabled=false;}
+  };
   $("#leaveMafiaRoom").onclick = async () => {
     if (!confirm("정말 방에서 나갈까?")) return;
 
     try {
       const leavingId = currentRoomId;
+      gmLeavingRoom=true;
       await window.guildFirebase.leaveMafiaRoom(leavingId);
       gmForgetRoom(leavingId);
 
@@ -1002,7 +1063,7 @@ function renderWaitingRoom(room) {
       mafiaHome();
     } catch (error) {
       alert(error.message || "방 나가기 실패");
-    }
+    } finally { gmLeavingRoom=false; }
   };
 }
 
@@ -1032,9 +1093,9 @@ function connectGuildFirebase() {
     currentProfiles = data || {};
     renderMembers(currentPresence, currentProfiles);
 
-    if (currentRoomId) {
-      // 프로필 변경 사항을 대기실에도 즉시 반영
-      // 현재 방 데이터는 실시간 구독에서 다시 렌더링돼.
+    if(currentRoomId&&gmLastWaitingRoom?.roomId===currentRoomId&&modal.classList.contains("open")){
+      const signature=JSON.stringify(Object.values(gmLastWaitingRoom.players||{}).map(m=>[m.uid,getRoomPlayerAvatar(m)]));
+      if(signature!==gmWaitingAvatarSignature)renderWaitingRoom(gmLastWaitingRoom);
     }
   });
 
