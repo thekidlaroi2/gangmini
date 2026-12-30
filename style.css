@@ -2482,3 +2482,23 @@ body.gm-cozy {
 @media(prefers-reduced-motion:reduce){#forestMap .forest-bubble.forest-emote{animation:none}}
 
 #forestMap.photo-mode .forest-actor{pointer-events:none;cursor:crosshair}
+
+/* v8.5: compact navigation, preserve the accessible full-width mobile row. */
+.gm-cozy .topbar{row-gap:9px;padding-bottom:11px}
+.gm-cozy .topbar .gm-main-nav{width:80%;justify-self:center;gap:8px}
+.gm-cozy .topbar .gm-main-nav a{
+  min-height:45px;padding:6px 8px;gap:8px;
+  font-size:clamp(15px,1.68vw,20px);border-radius:12px;box-shadow:0 2px 0 var(--nav-shadow);
+}
+.gm-cozy .topbar .gm-nav-icon{font-size:20px}
+.gm-cozy .topbar .gm-main-nav a:hover{box-shadow:0 4px 0 var(--nav-shadow)}
+.gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge){
+  scroll-margin-top:calc(var(--gm-topbar-height,132px) + 12px)
+}
+@media(max-width:700px){
+  .gm-cozy .topbar{row-gap:7px;padding-bottom:10px}
+  .gm-cozy .topbar .gm-main-nav{width:100%;gap:5px}
+  .gm-cozy .topbar .gm-main-nav a{min-height:44px;padding:4px 2px;gap:2px;font-size:clamp(12px,2.4vw,16px);border-radius:10px}
+  .gm-cozy .topbar .gm-nav-icon{font-size:16px}
+  .gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge){scroll-margin-top:calc(var(--gm-topbar-height,160px) + 8px)}
+}

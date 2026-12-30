@@ -630,12 +630,27 @@ function renderMessages(container, messages) {
   container.scrollTop = container.scrollHeight;
 }
 
+// v8.5: emotes still travel through the existing realtime channel, but only
+// ordinary messages and group-photo invitations appear in the public chat log.
+let forestLobbyVisibleSignature=null;
+function forestVisibleLobbyMessages(messages){
+  return Object.fromEntries(Object.entries(messages||{}).filter(([,message])=>{
+    const emote=forestEmoteFromText(message?.text);
+    return !emote||emote.tone==="photo";
+  }));
+}
 function startLobbyChat() {
   if (!window.guildFirebase || lobbyUnsubscribe) return;
 
   lobbyUnsubscribe = window.guildFirebase.listenLobbyChat(messages => {
-    renderMessages($("#lobbyMessages"), messages);
+    // Feed every event to the forest first, including hidden chat emotes.
     forestReceiveChat(messages);
+    const visible=forestVisibleLobbyMessages(messages);
+    const signature=JSON.stringify(visible);
+    if(signature!==forestLobbyVisibleSignature){
+      renderMessages($("#lobbyMessages"),visible);
+      forestLobbyVisibleSignature=signature;
+    }
   });
 }
 
