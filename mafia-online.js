@@ -1089,10 +1089,33 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(b.textContent!==label)b.textContent=label;
     b.disabled=starting||!ready;
   }
+  function installCoupon(){
+    if(D.getElementById("gm-coupon"))return;
+    const panel=D.createElement("details");panel.id="gm-coupon";
+    panel.style.cssText="margin:12px auto;max-width:440px;padding:10px 14px;border:1px solid #49364b;border-radius:12px;background:#201824;color:#f6edf2;font-size:13px";
+    panel.innerHTML='<summary style="cursor:pointer">🎁 보상 코드 입력</summary><form style="display:flex;gap:6px;margin-top:10px"><input aria-label="보상 코드" placeholder="코드 입력" maxlength="40" style="min-width:0;flex:1;padding:8px;border-radius:6px;background:#17111c;color:white;border:1px solid #49364b"><button type="submit" style="padding:8px 12px;border-radius:6px">등록</button></form><div role="status" style="margin-top:6px"></div>';
+    const form=panel.querySelector("form"),input=panel.querySelector("input"),button=panel.querySelector("button"),status=panel.querySelector('[role="status"]');
+    form.addEventListener("submit",async ev=>{
+      ev.preventDefault();if(button.disabled)return;
+      if(input.value.trim().toUpperCase()!=="OPENDAY"){status.textContent="유효하지 않은 코드입니다.";return;}
+      button.disabled=true;status.textContent="확인 중…";
+      try{
+        const loc=ref(db,"economy/"+uid);await get(loc);
+        const result=await runTransaction(loc,e=>{
+          if(!e||!Number.isSafeInteger(e.coins)||e.couponOPENDAY===true)return;
+          return {...e,coins:e.coins+1231,couponOPENDAY:true};
+        },{applyLocally:false});
+        status.textContent=result.committed?"+1,231 COIN 지급 완료!":result.snapshot.val()?.couponOPENDAY===true?"이미 사용한 코드입니다.":"코인 계정이 준비되지 않았습니다. 다시 시도해 주세요.";
+        if(result.committed)input.value="";
+      }catch(err){status.textContent="등록 실패: "+(err.code||err.message);}
+      finally{button.disabled=false;}
+    });
+    const header=D.querySelector(".topbar");if(header)header.after(panel);else D.body.prepend(panel);
+  }
   function boot(){
     if(db||!root.guildFirebase?.uid)return;
     audio.panel();audio.phase("lobby");
-    db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();
+    db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();installCoupon();
     onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
     onValue(ref(db,".info/connected"),snap=>{connected=Boolean(snap.val());if(active)render();});
     new MutationObserver(schedule).observe(D.body,{childList:true,subtree:true});
