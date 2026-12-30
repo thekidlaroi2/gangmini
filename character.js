@@ -17,7 +17,6 @@ window.GangminiCharacter = (() => {
     glasses: "none"
   };
 
-  // 사용할 수 있는 디자인 종류
   const options = {
     hair: ["short", "long", "curly"],
     face: ["smile", "cute", "calm"],
@@ -26,17 +25,19 @@ window.GangminiCharacter = (() => {
     glasses: ["none", "round", "black"]
   };
 
-  // 색상 이름 변환
+  // 아바타 색상과 이미지 파일 이름 연결
   const colors = {
     "#49305f": "purple",
+    "#302c35": "dark",
+    "#d9a45b": "gold",
+    "#e8d5b4": "cream",
+    "#b56a82": "rose",
+
     "#9b7cff": "lavender",
-    "#222222": "black",
-    "#ffffff": "white",
-    "#8b5e3c": "brown",
-    "#d9a066": "tan",
-    "#e85d75": "pink",
-    "#4b9b75": "green",
-    "#5277c9": "blue"
+    "#4c9ed0": "blue",
+    "#e16c83": "pink",
+    "#62bd91": "green",
+    "#30394f": "navy"
   };
 
   function safeOption(type, value) {
@@ -46,7 +47,7 @@ window.GangminiCharacter = (() => {
   }
 
   function safeColor(value, fallback) {
-    return /^#[0-9a-fA-F]{6}$/.test(value)
+    return /^#[0-9a-fA-F]{6}$/.test(value || "")
       ? value.toLowerCase()
       : fallback;
   }
@@ -120,8 +121,22 @@ window.GangminiCharacter = (() => {
       ...customAvatar
     };
 
+    // 여러 CSS 클래스를 안전하게 유지
     const safeClass = String(className)
-      .replace(/[^a-zA-Z0-9_-]/g, "");
+      .split(/\s+/)
+      .map(name => name.replace(/[^a-zA-Z0-9_-]/g, ""))
+      .filter(Boolean)
+      .join(" ");
+
+    const hairColor = safeColor(
+      avatar.hairColor,
+      defaults.hairColor
+    );
+
+    const outfitColor = safeColor(
+      avatar.outfitColor,
+      defaults.outfitColor
+    );
 
     const layers = getLayers(avatar);
 
@@ -129,8 +144,8 @@ window.GangminiCharacter = (() => {
       <div
         class="gangmini-sprite ${safeClass}"
         style="
-          --character-hair-color: ${safeColor(avatar.hairColor, defaults.hairColor)};
-          --character-outfit-color: ${safeColor(avatar.outfitColor, defaults.outfitColor)};
+          --character-hair-color: ${hairColor};
+          --character-outfit-color: ${outfitColor};
         "
         data-hair="${safeOption("hair", avatar.hair)}"
         data-outfit="${safeOption("outfit", avatar.outfit)}"
