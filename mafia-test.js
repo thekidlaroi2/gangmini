@@ -1,4 +1,4 @@
-/* GANGMINI | 8인 마피아 연습 모드 v6
+/* GANGMINI | 8인 마피아 연습 모드 v7
    독립형 로컬 테스트. Firebase, 코인, 랭킹, 실제 대기실에 쓰지 않습니다. */
 (function (root) {
   "use strict";
@@ -229,7 +229,7 @@
   const PHASE={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",ended:"게임 종료"};
   const TIME={night:15,day:25,vote:15};
   let dialog=null,game=null,selected=null,debug=false,auto=false,timer=null,endAt=0;
-  let setupRole="random",chatChannel="public",mobileView="board",drafts={public:"",dead:""},wasAlive=true,chatExpanded=false;
+  let setupRole="random",chatChannel="public",mobileView="board",drafts={public:"",dead:""},wasAlive=true,infoOpen=false;
   const style=`
     #gm-practice-launch{border:1px solid #66527b;border-radius:15px;padding:15px;margin:14px 0;background:#21192c;text-align:left;color:#f6edf6}
     #gm-practice-launch h3{margin:0 0 6px;color:#dec3ff;font-size:17px}
@@ -517,30 +517,6 @@
     #gm-practice-dialog .gmp-live .gmp-event-meta span{font-size:13px;color:#f4eafa}
     #gm-practice-dialog .gmp-live .gmp-chat-log{min-height:0;overflow-y:auto;overflow-x:hidden}
     #gm-practice-dialog .gmp-live .gmp-discuss textarea{resize:none}
-    @media(min-width:801px){
-      #gm-practice-dialog .gmp-live .gmp-workspace{grid-template-rows:minmax(0,1fr) minmax(0,34%)}
-      #gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-rows:minmax(0,1fr) minmax(0,40%)}
-      #gm-practice-dialog .gmp-live .gmp-chat-panel{gap:5px;padding:7px 10px;overflow:hidden}
-      #gm-practice-dialog .gmp-live .gmp-chat-hint{flex:none;line-height:1.3}
-      #gm-practice-dialog .gmp-live .gmp-chat-keyhint{line-height:1.2}
-    }
-    @media(min-width:801px) and (max-width:1150px){
-      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:49%;width:49%}
-      #gm-practice-dialog .gmp-live .gmp-person b{font-size:13px}
-      #gm-practice-dialog .gmp-live .gmp-person small{font-size:11px}
-    }
-    @media(min-width:1001px) and (max-height:690px){
-      /* Low laptop screen: board and chat sit side by side instead of competing for height. */
-      #gm-practice-dialog .gmp-live .gmp-workspace,#gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-columns:minmax(0,1fr) minmax(290px,34%);grid-template-rows:minmax(0,1fr)}
-      #gm-practice-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-columns:minmax(0,1fr) minmax(290px,39%)}
-      #gm-practice-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
-      #gm-practice-dialog .gmp-live .gmp-bottom{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,27%) minmax(0,1fr)}
-      #gm-practice-dialog .gmp-live .gmp-info{display:flex;padding:6px;gap:4px}
-      #gm-practice-dialog .gmp-live .gmp-info-top .gmp-avatar{flex-basis:48px;width:48px;height:56px}
-      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:48%;width:48%}
-      #gm-practice-dialog .gmp-live .gmp-personinfo{gap:2px}
-      #gm-practice-dialog .gmp-live .gmp-person small{font-size:11px}
-    }
     @media(max-width:800px){
       #gm-practice-dialog .gmp-live .gmp-board{padding:5px;gap:4px}
       #gm-practice-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:5px}
@@ -552,6 +528,52 @@
       #gm-practice-dialog .gmp-live .gmp-person-state{padding:2px 4px}
       #gm-practice-dialog .gmp-live .gmp-chat-event p{font-size:16px!important}
     }
+
+    /* V7: two equal-height panels; two columns x four rows on the left. */
+    #gm-practice-dialog .gmp-live .gmp-private-preview{display:flex;align-items:baseline;gap:8px;flex:none;padding:6px 10px;border:1px solid #66517c;border-radius:8px;background:#292136;color:#fff;font:500 14px/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif}
+    #gm-practice-dialog .gmp-live .gmp-private-preview strong{flex:none;color:#e4cbff;font-size:13px}
+    #gm-practice-dialog .gmp-live .gmp-private-preview span{min-width:0;overflow-wrap:anywhere}
+    @media(min-width:801px){
+      #gm-practice-dialog .gmp-live .gmp-workspace,
+      #gm-practice-dialog .gmp-live .gmp-workspace[data-info-open="true"]{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);grid-template-rows:minmax(0,1fr);gap:12px;align-items:stretch;min-height:0;min-width:0}
+      #gm-practice-dialog .gmp-live .gmp-board{height:100%;min-height:0;gap:8px;padding:10px;border-radius:12px}
+      #gm-practice-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;min-height:0;height:100%}
+      #gm-practice-dialog .gmp-live .gmp-person{padding:5px 8px;gap:8px;min-height:0}
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex:0 0 55%;width:55%;height:100%;min-height:0}
+      #gm-practice-dialog .gmp-live .gmp-person b{font-size:clamp(13px,1.08vw,17px)}
+      #gm-practice-dialog .gmp-live .gmp-bottom{height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px}
+      #gm-practice-dialog .gmp-live .gmp-info{display:none}
+      #gm-practice-dialog .gmp-live .gmp-workspace[data-info-open="true"] .gmp-bottom{grid-template-rows:minmax(0,30%) minmax(0,1fr)}
+      #gm-practice-dialog .gmp-live .gmp-workspace[data-info-open="true"] .gmp-info{display:flex}
+      #gm-practice-dialog .gmp-live .gmp-chat-panel{height:100%;min-height:0;min-width:0;padding:12px;gap:9px;overflow:hidden}
+      #gm-practice-dialog .gmp-live .gmp-chat-log{flex:1;min-height:0;overflow:auto}
+      #gm-practice-dialog .gmp-live .gmp-discuss textarea{min-height:48px;height:48px}
+      #gm-practice-dialog .gmp-live .gmp-chat-keyhint{flex:none}
+    }
+    @media(min-width:801px) and (max-width:1150px){
+      #gm-practice-dialog .gmp-live .gmp-board{padding:6px;gap:5px}
+      #gm-practice-dialog .gmp-live .gmp-players{gap:6px}
+      #gm-practice-dialog .gmp-live .gmp-person{padding:3px 4px;gap:3px}
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:48%;width:48%}
+      #gm-practice-dialog .gmp-live .gmp-person b{font-size:13px}
+      #gm-practice-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-practice-dialog .gmp-live .gmp-personinfo{gap:2px}
+    }
+    @media(min-width:801px) and (max-height:700px){
+      #gm-practice-dialog .gmp-live{padding:7px;gap:5px}
+      #gm-practice-dialog .gmp-live .gmp-board{padding:6px;gap:5px}
+      #gm-practice-dialog .gmp-live .gmp-players{gap:5px}
+      #gm-practice-dialog .gmp-live .gmp-person{padding:3px 5px;gap:4px}
+      #gm-practice-dialog .gmp-live .gmp-personinfo{gap:2px}
+      #gm-practice-dialog .gmp-live .gmp-person .gmp-slotnum{font-size:9px}
+      #gm-practice-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-practice-dialog .gmp-live .gmp-chat-panel{padding:8px;gap:6px}
+    }
+    @media(max-width:800px){
+      #gm-practice-dialog .gmp-live .gmp-private-preview{font-size:13px;display:block}
+      #gm-practice-dialog .gmp-live .gmp-private-preview strong{margin-right:6px}
+    }
+    #gm-practice-dialog[data-compact="true"] .gmp-live .gmp-private-preview{display:none}
 
   `;
   function syncViewport(){
@@ -568,7 +590,7 @@
     const home=D.querySelector(".mafia-home");
     if(home&&!home.querySelector("#gm-practice-launch")) {
       const box=D.createElement("section");box.id="gm-practice-launch";
-      box.innerHTML='<h3>🤖 1인 연습 모드 · V6</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
+      box.innerHTML='<h3>🤖 1인 연습 모드 · V7</h3><p>NPC 7명과 혼자 플레이하고 직업과 투표를 테스트해. 코인이나 랭킹에는 반영되지 않아.</p><button type="button">연습 게임 시작</button>';
       box.querySelector("button").onclick=open;
       const anchor=home.querySelector(".mafia-create-box");
       if(anchor)anchor.before(box);else home.append(box);
@@ -585,9 +607,9 @@
       root.visualViewport?.addEventListener("resize",syncViewport);root.addEventListener?.("resize",syncViewport);syncViewport();
     }
   }
-  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습 · V6</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
+  const header=()=>'<header class="gmp-head"><div><span class="gmp-label">GANGMINI · 로컬 연습 · V7</span><h2>마피아 1인 연습</h2></div><button type="button" class="gmp-close" data-action="close" aria-label="닫기">×</button></header>';
   function open() {
-    install();stopTimer();game=null;selected=null;setupRole="random";debug=false;auto=false;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;chatExpanded=false;
+    install();stopTimer();game=null;selected=null;setupRole="random";debug=false;auto=false;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;infoOpen=false;
     renderSetup();if(!dialog.open)dialog.showModal();
   }
   function renderSetup() {
@@ -639,8 +661,9 @@
     const hint=dead?"사망자 "+deadCount(s)+"명 · 생존자에게 표시되지 않아."+(deadCount(s)===1?" 다른 탈락자가 생기면 함께 대화할 수 있어.":""):!me.alive?"생존자 채팅은 관전만 가능해. 사망자 탭에서 대화해.":s.phase==="night"?"밤에는 생존자 채팅을 읽기만 할 수 있어.":s.phase==="ended"?"게임이 끝났어. 생존자끼리 대화할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어.";
     return `<aside class="gmp-chat-panel" data-channel="${dead?"dead":"public"}" aria-label="게임 채팅">
       <div class="gmp-chat-head"><h3>${dead?"👻 사망자 채팅":"💬 생존자 채팅"}</h3>
-      <div class="gmp-chat-tools"><button type="button" class="gmp-expand" data-action="expand-chat" aria-pressed="${chatExpanded}">${chatExpanded?"채팅 축소":"채팅 확대"}</button><div class="gmp-chat-tabs"><button type="button" data-action="channel" data-channel="public" aria-pressed="${!dead}">생존자</button>${!me.alive?'<button type="button" data-action="channel" data-channel="dead" aria-pressed="'+dead+'">사망자</button>':""}</div></div></div>
+      <div class="gmp-chat-tools"><button type="button" class="gmp-expand" data-action="toggle-info" aria-expanded="${infoOpen}">${infoOpen?"내 정보 닫기":"내 정보"}</button><div class="gmp-chat-tabs"><button type="button" data-action="channel" data-channel="public" aria-pressed="${!dead}">생존자</button>${!me.alive?'<button type="button" data-action="channel" data-channel="dead" aria-pressed="'+dead+'">사망자</button>':""}</div></div></div>
       <p class="gmp-chat-hint">${esc(hint)}</p>
+      <div class="gmp-private-preview"><strong>🔒 내 능력 결과</strong><span>${esc(s.privateLog[s.privateLog.length-1]?.text||"아직 확인된 결과가 없어.")}</span></div>
       <div class="gmp-chat-log" id="gmp-chat-messages" data-log role="log" aria-live="polite">${chatLogHTML(list)}</div>
       <form class="gmp-discuss" data-form="chat">
         <textarea name="message" data-chat-input rows="2" maxlength="300" enterkeyhint="send" autocomplete="off" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(drafts[chatChannel]||"")}</textarea>
@@ -657,6 +680,7 @@
   }
   function renderGame() {
     if(!game)return;const s=game,me=own(s),r=ROLES[me.role],end=s.phase==="ended";
+
     const chatFocused=D.activeElement?.matches?.("textarea[data-chat-input]");
     if(!me.alive&&wasAlive){chatChannel="dead";mobileView="chat";}else if(me.alive)chatChannel="public";
     wasAlive=me.alive;
@@ -683,7 +707,7 @@
       ${end?"":`<div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions"><strong>${chosen&&validIds.has(chosen.id)?esc(actionLabel+": "+chosen.name):"선택 없음"}</strong>${selected!==null?'<button type="button" data-action="clear">취소</button>':""}<button type="button" data-action="advance" class="gmp-primary">${advanceLabel}</button></div></div>`}
       <nav class="gmp-mobile-tabs" aria-label="연습 화면"><button type="button" data-action="view" data-view="board" aria-pressed="${mobileView==="board"}">게임판</button><button type="button" data-action="view" data-view="chat" aria-pressed="${mobileView==="chat"}">${me.alive?"채팅":"사망자 채팅"}</button><button type="button" data-action="view" data-view="info" aria-pressed="${mobileView==="info"}">내 정보</button></nav>
       </div>
-      <div class="gmp-workspace" data-view="${mobileView}" data-expanded="${chatExpanded}">
+      <div class="gmp-workspace" data-view="${mobileView}" data-info-open="${infoOpen}">
         <section class="gmp-board" aria-label="플레이어">
           <div class="gmp-boardhead"><h3>참가자 8명</h3><small>생존 ${living(s).length} · 탈락 ${deadCount(s)}</small></div>
           <div class="gmp-players">${s.players.map(p=>{
@@ -740,13 +764,13 @@
       case "close":dialog.close();break;
       case "role":setupRole=b.dataset.role;renderSetup();break;
       case "auto":auto=!auto;if(game){renderGame();startTimer();}else renderSetup();break;
-      case "debug":debug=!debug;game?renderGame():renderSetup();break;
+      case "debug":debug=!debug;if(debug)infoOpen=true;game?renderGame():renderSetup();break;
       case "start": {
         let nickname="플레이어";try{nickname=root.localStorage.getItem("guildPlayer")||nickname;}catch{}
-        game=createGame(setupRole,nickname,actualAvatar());selected=null;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;renderGame();startTimer();break;
+        game=createGame(setupRole,nickname,actualAvatar());selected=null;chatChannel="public";mobileView="board";drafts={public:"",dead:""};wasAlive=true;infoOpen=false;renderGame();startTimer();break;
       }
       case "view":if(game){mobileView=["chat","info"].includes(b.dataset.view)?b.dataset.view:"board";renderGame();dialog.scrollTop=0;}break;
-      case "expand-chat":if(game){chatExpanded=!chatExpanded;renderGame();}break;
+      case "toggle-info":if(game){infoOpen=!infoOpen;renderGame();}break;
       case "channel":if(game&&(b.dataset.channel==="public"||(!own(game).alive&&b.dataset.channel==="dead"))){chatChannel=b.dataset.channel;renderGame();}break;
       case "target": {
         const id=Number(b.dataset.id);if(legal(game,own(game),id)){selected=selected===id?null:id;renderGame();}break;
