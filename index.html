@@ -8,14 +8,14 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=7.0">
+  <link rel="stylesheet" href="style.css?v=7.1">
 </head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v7.0</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v7.1</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games">게임</a>
@@ -42,11 +42,9 @@
         </span>
       </div>
 
-      <div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲</div><div id="forestActors"></div></div>
-      <div class="forest-tools"><span id="forestStatus" role="status">연결 중…</span><span>방향키 / WASD / 클릭 / 터치</span><button id="forestGame" type="button">마피아 입장</button></div>
-      <div class="guild-chat-layout">
+      <div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲</div><div id="forestActors"></div>      <div class="forest-chat-overlay" id="forestChat">
         <div class="guild-chat-main">
-          <h3>💬 전체 채팅</h3>
+          <h3>💬 전체 채팅 <button type="button" id="forestChatToggle" aria-expanded="true" aria-controls="lobbyMessages">접기</button></h3>
 
           <div class="chat-messages" id="lobbyMessages">
             <div class="chat-welcome">
@@ -67,6 +65,9 @@
           </form>
         </div>
 
+      </div>
+</div>
+      <div class="forest-tools"><span id="forestStatus" role="status">연결 중…</span><span>방향키 / WASD / 클릭 / 터치</span><button id="forestGame" type="button">마피아 입장</button></div>
         <div class="guild-chat-members" hidden>
           <h3>🟢 접속 중인 길드원</h3>
 
@@ -76,8 +77,6 @@
             </div>
           </div>
         </div>
-      </div>
-
       <section class="whisper-section" id="whisperSection" hidden>
         <div class="whisper-heading">
           <h3>
@@ -150,10 +149,10 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=7.0"></script>
-<script type="module" src="app.js?v=7.0"></script>
+<script type="module" src="firebase.js?v=7.1"></script>
+<script type="module" src="app.js?v=7.1"></script>
 <script src="shop.js?v=7" defer></script>
-<script type="module" src="mafia-online.js?v=7.0"></script>
+<script type="module" src="mafia-online.js?v=7.1"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */

@@ -911,9 +911,9 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
           rankMode=mode;rankPage=0;renderRanking(true);rankPanel.querySelector(`[data-rank-mode="${mode}"]`)?.focus({preventScroll:true});
         }else if(step==="1"||step==="-1"){rankPage+=Number(step);renderRanking(true);rankPanel.querySelector(`[data-rank-page="${step}"]:not(:disabled)`)?.focus({preventScroll:true});}
       });
-      if(anchor)anchor.before(rankPanel);else main.append(rankPanel);
+      if(anchor)anchor.after(rankPanel);else main.append(rankPanel);
     }
-    if(!rankPanel.isConnected){const anchor=D.querySelector(".guild-chat-section");if(anchor)anchor.before(rankPanel);else D.querySelector("main")?.append(rankPanel);}
+    if(!rankPanel.isConnected){const anchor=D.querySelector(".guild-chat-section");if(anchor)anchor.after(rankPanel);else D.querySelector("main")?.append(rankPanel);}
     renderRanking();
   }
   function connectProgress(){

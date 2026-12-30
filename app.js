@@ -524,6 +524,7 @@ function startLobbyChat() {
 
   lobbyUnsubscribe = window.guildFirebase.listenLobbyChat(messages => {
     renderMessages($("#lobbyMessages"), messages);
+    forestReceiveChat(messages);
   });
 }
 
@@ -1136,6 +1137,30 @@ setInterval(()=>renderMembers(currentPresence,currentProfiles),30000);
 
 /* v7.0 Secret Forest */
 const forestNodes=new Map();
+const forestSeenChat=new Set(), forestBubbles=new Map();
+let forestChatReady=false;
+function forestReceiveChat(messages){
+  const entries=Object.entries(messages||{}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
+  for(const [id,m] of entries){
+    if(forestSeenChat.has(id))continue;
+    forestSeenChat.add(id);
+    if(!forestChatReady||!m?.uid||!m.text)continue;
+    const bubble={text:String(m.text),until:Date.now()+5000};
+    forestBubbles.set(m.uid,bubble);
+    forestShowBubble(m.uid);
+    setTimeout(()=>{if(forestBubbles.get(m.uid)===bubble){forestBubbles.delete(m.uid);forestNodes.get(m.uid)?.querySelector('.forest-bubble')?.remove();}},5000);
+  }
+  forestChatReady=true;
+  while(forestSeenChat.size>200)forestSeenChat.delete(forestSeenChat.values().next().value);
+}
+function forestShowBubble(uid){
+  const n=forestNodes.get(uid), b=forestBubbles.get(uid);
+  if(!n||!b||b.until<=Date.now())return;
+  let el=n.querySelector('.forest-bubble');
+  if(!el){el=document.createElement('span');el.className='forest-bubble';n.append(el);}
+  el.textContent=b.text;
+}
+
 let forestPos=null, forestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
 const forestMap=$("#forestMap"), forestActors=$("#forestActors");
 function forestRender(presence,profiles){
@@ -1153,8 +1178,9 @@ function forestRender(presence,profiles){
     if(!n){n=document.createElement('div');n.className='forest-actor';n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';forestActors.append(n);forestNodes.set(uid,n);}
     const av={...avatarDefaults,...profiles[uid]?.avatar};const sig=JSON.stringify(av);
     if(n.dataset.avatar!==sig){n.dataset.avatar=sig;n.firstElementChild.innerHTML=pixelCharacter(av);}
-    n.lastElementChild.textContent=(data.nickname||'플레이어')+(mine?' · 나':'');
+    n.querySelector(".forest-name").textContent=(data.nickname||'플레이어')+(mine?' · 나':'');
     forestPaint(n,mine&&forestPos?forestPos:pos);
+    forestShowBubble(uid);
   }
   for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);}
   $('#forestStatus').textContent=window.guildFirebase?'숲에 연결됨':'연결 중…';
@@ -1165,7 +1191,9 @@ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!forestKeyM
 window.addEventListener('keyup',e=>forestKeys.delete(e.key.toLowerCase()));
 window.addEventListener('blur',()=>{forestKeys.clear();forestTarget=null;});
 forestMap.addEventListener('blur',()=>forestKeys.clear());
-forestMap.addEventListener('pointerdown',e=>{if(e.button!==0)return;forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();forestTarget={x:Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100)),y:Math.max(32,Math.min(94,(e.clientY-r.top)/r.height*100))};});
+$('#lobbyChatInput').addEventListener('focus',()=>{forestKeys.clear();forestTarget=null;});
+$('#forestChatToggle').onclick=()=>{const panel=$('#forestChat'),collapsed=panel.classList.toggle('collapsed');$('#forestChatToggle').textContent=collapsed?'펼치기':'접기';$('#forestChatToggle').setAttribute('aria-expanded',String(!collapsed));};
+forestMap.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('#forestChat'))return;forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();forestTarget={x:Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100)),y:Math.max(32,Math.min(94,(e.clientY-r.top)/r.height*100))};});
 $('#forestGame').onclick=()=>$('.game-grid [data-game="mafia"]')?.click();
 let forestTick=performance.now();
 function forestFrame(t){
