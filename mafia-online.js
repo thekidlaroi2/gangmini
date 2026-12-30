@@ -1,0 +1,853 @@
+/* GANGMINI · 실시간 마피아 V1 — 길드용 방장 진행 베타 */
+import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+(function(){
+"use strict";
+  const ROLES = {
+    mafia: {name:"마피아", icon:"🔪", team:"mafia", action:"공격", help:"매일 밤 한 명을 공격해. 접선한 스파이는 공격할 수 없어."},
+    police: {name:"경찰", icon:"🔎", team:"citizen", action:"조사", help:"밤에 한 명을 조사해 마피아 팀인지 알아내."},
+    doctor: {name:"의사", icon:"🩺", team:"citizen", action:"치료", help:"밤에 한 명을 보호해. 자신도 치료할 수 있어."},
+    spy: {name:"스파이", icon:"🕶️", team:"mafia", action:"탐색", help:"밤에 한 명의 직업을 확인해. 마피아를 발견하면 서로의 정체를 알게 돼."},
+    soldier: {name:"군인", icon:"🛡️", team:"citizen", action:null, help:"첫 마피아 공격을 자동으로 버텨. 한 판에 한 번만 발동해."},
+    politician: {name:"정치인", icon:"⚖️", team:"citizen", action:null, help:"낮 투표에서 한 표가 두 표로 계산돼."},
+    reporter: {name:"기자", icon:"📰", team:"citizen", action:"취재", help:"한 판에 한 번, 밤에 취재한 플레이어의 직업을 다음 날 모두에게 공개해."},
+    medium: {name:"영매", icon:"🔮", team:"citizen", action:"교신", help:"밤에 탈락한 플레이어 한 명의 직업을 확인해."}
+  };
+  const roleIds = Object.keys(ROLES);
+  const names = ["루나","하루","노아","유나","시온","모카","레오"];
+  const skins = [
+    {hair:"crop",hairColor:"#302c35",face:"smile",outfit:"tee"},
+    {hair:"bob",hairColor:"#b56a82",face:"cute",outfit:"school"},
+    {hair:"wolf",hairColor:"#d9a45b",face:"calm",outfit:"leather"},
+    {hair:"buns",hairColor:"#49305f",face:"smile",outfit:"dress"},
+    {hair:"pomade",hairColor:"#302c35",face:"calm",outfit:"suit"},
+    {hair:"twin",hairColor:"#e8d5b4",face:"cute",outfit:"zip"},
+    {hair:"short",hairColor:"#49305f",face:"smile",outfit:"track"}
+  ];
+  const pick = (arr,rng) => arr.length ? arr[Math.min(arr.length-1,Math.floor(rng()*arr.length))] : null;
+  function shuffle(arr,rng) {
+    const copy = [...arr];
+    for (let i=copy.length-1;i>0;i--) { const j=Math.floor(rng()*(i+1)); [copy[i],copy[j]]=[copy[j],copy[i]]; }
+    return copy;
+  }
+  const player = (s,id) => s.players.find(p=>p.id===id);
+  const living = s => s.players.filter(p=>p.alive);
+  const own = s => player(s,0);
+  const say = (s,text,event="notice") => s.publicLog.push({day:s.day,text,event});
+  const deadCount = s => s.players.filter(p=>!p.alive).length;
+  const deadSay = (s,text) => s.deadLog.push({day:s.day,text,event:"ghost"});
+  function chatSay(s,p,text,channel) {
+    const row={day:s.day,from:p.id,name:p.name,text};
+    (channel==="dead"?s.deadLog:s.publicLog).push(row);
+  }
+  function canChat(s,p,channel) {
+    if(!s||!p)return false;
+    if(channel==="dead")return !p.alive;
+    return channel==="public"&&p.alive&&["day","vote","ended"].includes(s.phase);
+  }
+  function deadNPCReply(s) {
+    const ghost=pick(s.players.filter(p=>!p.alive&&p.id!==0),s.rng);
+    if(!ghost)return;
+    const text=pick(["여기는 탈락자만 볼 수 있는 채팅이야.","나도 같이 관전하고 있어. 마지막까지 지켜보자.","이번 투표 결과가 궁금하네.","아쉽다! 다음 판에는 살아남자."],s.rng);
+    chatSay(s,ghost,text,"dead");
+  }
+  function sendChat(s,id,channel,message) {
+    const p=player(s,id),text=String(message??"").trim().slice(0,300);
+    if(!text||!canChat(s,p,channel))return false;
+    chatSay(s,p,text,channel);
+    if(id===0&&channel==="dead")deadNPCReply(s);
+    else if(id===0&&channel==="public"&&s.phase!=="ended") {
+      const npc=pick(living(s).filter(x=>x.id!==0),s.rng);
+      if(npc)chatSay(s,npc,pick(["그 의견도 참고할게.","조금 더 추리해 보자.","아직 확신은 없어."],s.rng),"public");
+    }
+    return true;
+  }
+  const dbg = (s,text) => s.debugLog.push({day:s.day,text});
+  const secret = (s,p,text) => { (p.privateLog ||= []).push({day:s.day,text}); };
+  function createGame(selected="random",nickname="플레이어",avatar={},rng=Math.random) {
+    const first = roleIds.includes(selected)?selected:pick(roleIds,rng);
+    const deck = [first,...shuffle(roleIds.filter(id=>id!==first),rng)];
+    const s = {day:1,phase:"night",winner:null,spyContact:false,publicLog:[],deadLog:[],privateLog:[],debugLog:[],ballots:[],lastVote:null,players:deck.map((role,i)=>({
+      id:i,name:i===0?String(nickname).slice(0,12)||"플레이어":names[i-1],
+      role,alive:true,shieldUsed:false,reportUsed:false,known:{},avatar:i===0?{...avatar}:{...skins[i-1]}
+    })),rng};
+    say(s,"첫 번째 밤이 시작됐어. 각 직업이 능력을 사용할 차례야.","night");
+    secret(s,own(s),"내 직업: "+ROLES[first].name+" · "+ROLES[first].help);
+    return s;
+  }
+  function targets(s,p) {
+    if (!p || !p.alive || s.phase==="ended") return [];
+    if (s.phase==="vote") return living(s).filter(t=>t.id!==p.id);
+    if (s.phase!=="night") return [];
+    if (p.role==="medium") return s.players.filter(t=>!t.alive);
+    if (!ROLES[p.role].action || (p.role==="reporter" && p.reportUsed)) return [];
+    return living(s).filter(t=>(p.role==="doctor" || t.id!==p.id) &&
+      !(p.role==="mafia" && s.spyContact && t.role==="spy"));
+  }
+  function checkWin(s) {
+    const alive=living(s), evil=alive.filter(p=>ROLES[p.role].team==="mafia").length, good=alive.length-evil;
+    if (!evil) s.winner="citizen";
+    else if (evil>=good) s.winner="mafia";
+    if (s.winner) {
+      s.phase="ended";
+      say(s,s.winner==="mafia"?"마피아 팀 승리!":"시민 팀 승리!","result");
+      return true;
+    }
+    return false;
+  }
+  function chooseNPC(s,p) {
+    const options=targets(s,p);
+    if (!options.length) return null;
+    if (s.phase==="vote") {
+      const bad=p.role==="mafia"||p.role==="spy";
+      const known=options.filter(t=> {
+        const k=p.known[t.id];
+        if(bad)return k==="citizen"||(k && ROLES[k]?.team==="citizen");
+        return k==="mafia-team"||(k && ROLES[k]?.team==="mafia");
+      });
+      if (known.length) return pick(known,s.rng).id;
+      if (bad && s.spyContact) {
+        const others=options.filter(t=>!(p.role==="mafia"&&t.role==="spy")&&!(p.role==="spy"&&t.role==="mafia"));
+        if (others.length) return pick(others,s.rng).id;
+      }
+    }
+    if (s.phase==="night" && ["police","spy","medium"].includes(p.role)) {
+      const fresh=options.filter(t=>!p.known[t.id]);
+      if (fresh.length) return pick(fresh,s.rng).id;
+    }
+    if (p.role==="reporter" && s.day===1 && s.rng()<.45) return null;
+    return pick(options,s.rng).id;
+  }
+  function legal(s,p,id) {
+    return Number.isInteger(id) && targets(s,p).some(t=>t.id===id);
+  }
+  function eliminate(s,p,reason) {
+    if(!p||!p.alive)return;
+    p.alive=false;
+    say(s,p.name+" · "+reason+" 탈락했어.","death");
+    dbg(s,p.name+" ("+ROLES[p.role].name+") 탈락");
+    deadSay(s,p.name+"이(가) 사망자 채팅에 입장했어.");
+
+  }
+  function resolveNight(s,humanTarget=null,overrides={}) {
+    if(s.phase!=="night")return false;
+    const actions=new Map();
+    for(const p of living(s)) {
+      const target=Object.prototype.hasOwnProperty.call(overrides,p.id)?overrides[p.id]:p.id===0?humanTarget:chooseNPC(s,p);
+      if(legal(s,p,target)) {
+        actions.set(p.role,{actor:p,target:player(s,target)});
+        dbg(s,p.name+" · "+ROLES[p.role].name+": "+ROLES[p.role].action+" → "+player(s,target).name);
+      }
+    }
+    const find=id=>actions.get(id);
+    const police=find("police"),spy=find("spy"),medium=find("medium"),reporter=find("reporter"),doctor=find("doctor"),mafia=find("mafia");
+    if(police) {
+      const evil=ROLES[police.target.role].team==="mafia";
+      police.actor.known[police.target.id]=evil?"mafia-team":"citizen";
+      secret(s,police.actor,"조사 결과: "+police.target.name+"은(는) "+(evil?"마피아 팀":"시민 팀")+"이야.");
+    }
+    if(spy) {
+      spy.actor.known[spy.target.id]=spy.target.role;
+      secret(s,spy.actor,"탐색 결과: "+spy.target.name+"의 직업은 "+ROLES[spy.target.role].name+".");
+      if(spy.target.role==="mafia") {
+        s.spyContact=true; spy.target.known[spy.actor.id]="spy";
+        secret(s,spy.actor,"마피아와 접선했어! "+spy.target.name+"이(가) 아군이야.");
+        secret(s,spy.target,"스파이 "+spy.actor.name+"과(와) 접선했어!");
+      }
+    }
+    if(medium) {
+      medium.actor.known[medium.target.id]=medium.target.role;
+      secret(s,medium.actor,"교신 결과: 탈락한 "+medium.target.name+"의 직업은 "+ROLES[medium.target.role].name+".");
+    }
+    if(doctor) secret(s,doctor.actor,doctor.target.name+"을(를) 치료 대상으로 정했어.");
+    if(mafia) {
+      const t=mafia.target;
+      if(doctor?.target.id===t.id) {
+        say(s,"의사의 보호로 밤 공격이 실패했어.","guard");
+        secret(s,doctor.actor,t.name+"을(를) 구했어!");
+      } else if(t.role==="soldier" && !t.shieldUsed) {
+        t.shieldUsed=true;
+        say(s,"누군가 밤 공격을 버텼어.","guard");
+        secret(s,t,"군인의 방어 능력이 발동했어. 다음 공격에는 버틸 수 없어.");
+      } else eliminate(s,t,"밤 공격으로");
+    } else say(s,"이번 밤에는 공격이 없었어.","night");
+    if(reporter) {
+      reporter.actor.reportUsed=true;
+      for(const p of s.players)p.known[reporter.target.id]=reporter.target.role;
+      say(s,"기자의 보도: "+reporter.target.name+"의 직업은 "+ROLES[reporter.target.role].name+"!","report");
+    }
+    if(!checkWin(s)) {
+      s.phase="day"; say(s,"낮이 밝았어. 토론할 시간이야.","day");
+
+    }
+    return true;
+  }
+  function npcTalk(s) {
+    for(const p of shuffle(living(s).filter(x=>x.id!==0),s.rng).slice(0,3)) {
+      const suspects=living(s).filter(t=>t.id!==p.id);
+      if(!suspects.length)continue;
+      const clue=suspects.find(t=>p.known[t.id]==="mafia-team"||ROLES[p.known[t.id]]?.team==="mafia");
+      const target=clue&&ROLES[p.role].team==="citizen"?clue:pick(suspects,s.rng);
+      const lines=["아직 확실하지 않지만 "+target.name+"이(가) 수상해.","오늘은 "+target.name+"의 의견도 들어보고 싶어.","투표 전에 조금 더 생각해 보자."];
+      chatSay(s,p,pick(lines,s.rng),"public");
+    }
+  }
+  function startVote(s) {
+    if(s.phase!=="day")return false;
+    s.phase="vote"; say(s,"투표를 시작해. 최다 득표자는 탈락하고 동점이면 아무도 탈락하지 않아.","vote"); return true;
+  }
+  function resolveVote(s,humanTarget=null,overrides={}) {
+    if(s.phase!=="vote")return false;
+    const counts={},ballots=[];
+    for(const p of living(s)) {
+      const target=Object.prototype.hasOwnProperty.call(overrides,p.id)?overrides[p.id]:p.id===0?humanTarget:chooseNPC(s,p);
+      if(!legal(s,p,target)) {ballots.push({from:p.id,to:null,weight:0});continue;}
+      const weight=p.role==="politician"?2:1;
+      counts[target]=(counts[target]||0)+weight;
+      ballots.push({from:p.id,to:target,weight});
+      dbg(s,p.name+" → "+player(s,target).name+" ("+weight+"표)");
+    }
+    const max=Math.max(0,...Object.values(counts));
+    const top=Object.keys(counts).map(Number).filter(id=>counts[id]===max);
+    s.ballots=ballots; s.lastVote={day:s.day,counts,eliminated:top.length===1?top[0]:null};
+    const tally=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([id,n])=>player(s,Number(id)).name+" "+n+"표").join(" · ");
+    say(s,"투표 결과: "+(tally||"모두 기권"),"vote");
+    if(top.length===1)eliminate(s,player(s,top[0]),"투표로");
+    else say(s,"동점 또는 기권으로 탈락자가 없어.","vote");
+    if(checkWin(s))return true;
+    if(s.day>=12){s.winner="draw";s.phase="ended";say(s,"12일 차 종료: 무승부.","result");return true;}
+    s.day++;s.phase="night";say(s,"밤이 시작됐어.","night");return true;
+  }
+  // Only the host sees the authoritative state. Every other member gets a projection.
+  const toArray = value => Array.isArray(value)?value:Object.keys(value||{}).sort((a,b)=>Number(a)-Number(b)).map(k=>value[k]);
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const secs={night:30,day:60,vote:30};
+  const random = () => crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+  function normalizeState(s){
+    s.players=toArray(s.players);s.publicLog=toArray(s.publicLog);s.deadLog=toArray(s.deadLog);s.debugLog=toArray(s.debugLog);s.ballots=toArray(s.ballots);
+    for(const p of s.players){p.known=p.known||{};p.privateLog=toArray(p.privateLog);}
+    return s;
+  }
+  function newMatch(room,profiles,now,rng=random){
+    const members=Object.values(room.players||{}).sort((a,b)=>a.uid===room.hostUid?-1:b.uid===room.hostUid?1:(a.joinedAt||0)-(b.joinedAt||0)||a.uid.localeCompare(b.uid));
+    if(members.length!==8||members.some(p=>!p.ready)||!members.some(p=>p.uid===room.hostUid))throw Error("8명 모두 준비해야 해.");
+    const s=createGame("random","",{},rng);
+    delete s.rng;delete s.privateLog;
+    s.players.forEach((p,i)=>{
+      const m=members[i];p.uid=m.uid;p.name=String(m.nickname||"플레이어").slice(0,12);
+      p.avatar=profiles[m.uid]?.avatar||{};p.privateLog=[];
+      secret(s,p,"내 직업: "+ROLES[p.role].name+" · "+ROLES[p.role].help);
+    });
+    s.publicLog.forEach((e,i)=>{e.at=now;e.idx=i;});
+    const meta={hostUid:room.hostUid,members:Object.fromEntries(members.map(m=>[m.uid,true])),createdAt:now};
+    return buildMatch(meta,s,0,now);
+  }
+  function buildMatch(meta,s,revision,now){
+    const players=Object.fromEntries(s.players.map(p=>[p.uid,{id:p.id,name:p.name,avatar:p.avatar,alive:p.alive,...(s.phase==="ended"?{role:p.role}:{})}]));
+    const pub={revision,revKey:"r"+revision,day:s.day,phase:s.phase,deadline:s.phase==="ended"?0:now+secs[s.phase]*1000,hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
+    const views=Object.fromEntries(s.players.map(p=>[p.uid,{revision,role:p.role,privateLog:p.privateLog,known:p.known,eligible:Object.fromEntries(targets(s,p).map(t=>[String(t.id),true]))}]));
+    return {meta,public:pub,views,engine:s,inputs:{}};
+  }
+  function advanceMatch(current,now){
+    if(!current?.engine||current.public.phase==="ended")return;
+    const s=normalizeState(clone(current.engine)), prev=s.publicLog.length;
+    const incoming=current.inputs?.[current.public.revKey]||{};
+    const actions=Object.fromEntries(s.players.map(p=>{const t=incoming[p.uid]?.target;return [p.id,typeof t==="string"&&/^[0-7]$/.test(t)?Number(t):null];}));
+    if(s.phase==="night")resolveNight(s,null,actions);
+    else if(s.phase==="day")startVote(s);
+    else if(s.phase==="vote")resolveVote(s,null,actions);
+    for(let i=prev;i<s.publicLog.length;i++){s.publicLog[i].at=now;s.publicLog[i].idx=i;}
+    return buildMatch(current.meta,s,current.public.revision+1,now);
+  }
+  const style=`
+    #gm-online-launch{border:1px solid #66527b;border-radius:15px;padding:15px;margin:14px 0;background:#21192c;text-align:left;color:#f6edf6}
+    #gm-online-launch h3{margin:0 0 6px;color:#dec3ff;font-size:17px}
+    #gm-online-launch p{margin:0 0 12px;color:#beafce;font-size:13px;line-height:1.6}
+    #gm-online-launch button{width:100%;background:#7950ac;border:1px solid #a27bce;color:white;border-radius:10px;padding:10px;cursor:pointer;font:inherit;font-weight:800}
+    #gm-online-dialog{font-family:inherit;box-sizing:border-box;width:min(1180px,calc(100% - 20px));max-height:calc(100dvh - 20px);border:1px solid #5c476e;border-radius:20px;background:#18121f;color:#f5edf8;padding:0;overflow:auto;box-shadow:0 20px 80px #000b}
+    #gm-online-dialog::backdrop{background:#07050bd9}
+    #gm-online-dialog *{box-sizing:border-box}
+    #gm-online-dialog .gmp-wrap{padding:20px;display:grid;gap:15px}
+    #gm-online-dialog header.gmp-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    #gm-online-dialog h2,#gm-online-dialog h3,#gm-online-dialog p{margin:0}
+    #gm-online-dialog h2{font-size:23px;line-height:1.3}
+    #gm-online-dialog h3{font-size:15px}
+    #gm-online-dialog p,#gm-online-dialog small{color:#b6a6c2;line-height:1.5}
+    #gm-online-dialog .gmp-label{color:#c7a1ed;font-size:11px;font-weight:850;letter-spacing:.06em}
+    #gm-online-dialog button,#gm-online-dialog select,#gm-online-dialog input{font:inherit;border:1px solid #59446a;color:#f5edf8;background:#2b2337;border-radius:10px;padding:9px 12px;min-height:41px}
+    #gm-online-dialog button{cursor:pointer;font-weight:750}
+    #gm-online-dialog button:hover:not(:disabled){border-color:#c2a0ed;background:#423252}
+    #gm-online-dialog button:focus-visible,#gm-online-dialog select:focus-visible,#gm-online-dialog input:focus-visible{outline:2px solid #d4afff;outline-offset:2px}
+    #gm-online-dialog button:disabled{opacity:.5;cursor:default}
+    #gm-online-dialog button.gmp-primary{background:#8053bc;border-color:#b78de9;color:white}
+    #gm-online-dialog .gmp-close{font-size:22px;padding:5px 12px;flex:none}
+    #gm-online-dialog .gmp-box{background:#21192a;border:1px solid #493650;border-radius:13px;padding:14px;display:grid;gap:10px}
+    #gm-online-dialog .gmp-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    #gm-online-dialog .gmp-role-option{text-align:left;display:grid;gap:4px;align-content:start}
+    #gm-online-dialog button[aria-pressed="true"]{border-color:#d9b8ff;background:#4d3468;box-shadow:inset 0 0 0 1px #a884df}
+    #gm-online-dialog .gmp-role-option small{font-size:11px;font-weight:400}
+    #gm-online-dialog .gmp-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px;border-radius:12px;background:#332544;border:1px solid #735991}
+    #gm-online-dialog .gmp-status.day,#gm-online-dialog .gmp-status.vote{background:#382c24;border-color:#937646}
+    #gm-online-dialog .gmp-clock{font-weight:900;color:#f5d6a5;white-space:nowrap}
+    #gm-online-dialog .gmp-players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    #gm-online-dialog .gmp-person{width:100%;min-width:0;padding:8px 4px;display:grid;justify-items:center;align-content:start;gap:3px;background:#272034;position:relative;text-align:center}
+    #gm-online-dialog .gmp-person.dead{background:#1b1820;color:#b8aabc;opacity:.85}
+    #gm-online-dialog .gmp-person:disabled{opacity:1}
+    #gm-online-dialog .gmp-person.dead:disabled{opacity:.88}
+    #gm-online-dialog .gmp-person.dead .gmp-avatar{filter:saturate(.66);opacity:.82}
+    #gm-online-dialog .gmp-avatar{width:min(100%,164px);aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+    #gm-online-dialog .gmp-avatar svg{width:100%;height:100%;max-width:none;max-height:none;display:block}
+    #gm-online-dialog .gmp-person{padding:8px 5px 10px;min-height:0}
+    #gm-online-dialog .gmp-person b{font-size:14px}
+    #gm-online-dialog .gmp-person small{font-size:12px}
+    #gm-online-dialog .gmp-person .gmp-person-state{color:#a8d6bd}
+    #gm-online-dialog .gmp-person.dead .gmp-person-state{color:#ffa8ad}
+    #gm-online-dialog .gmp-workspace{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:14px;align-items:start}
+    #gm-online-dialog .gmp-board{min-width:0;display:grid;gap:10px}
+    #gm-online-dialog .gmp-chat-panel{position:sticky;top:10px;min-width:0;display:grid;gap:10px;background:#201929;border:1px solid #544263;border-radius:14px;padding:12px}
+    #gm-online-dialog .gmp-chat-panel h3{font-size:17px}
+    #gm-online-dialog .gmp-chat-tabs,#gm-online-dialog .gmp-mobile-tabs{display:flex;gap:6px}
+    #gm-online-dialog .gmp-chat-tabs button,#gm-online-dialog .gmp-mobile-tabs button{flex:1;min-width:0;padding:8px 5px}
+    #gm-online-dialog .gmp-mobile-tabs{display:none}
+    #gm-online-dialog .gmp-chat-log{height:clamp(250px,49dvh,490px);overflow-y:auto;overscroll-behavior:contain;background:#15101d;border:1px solid #3c3046;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-chat-log .gmp-chat-system{font-size:12px;text-align:center;color:#b7a7c3;margin:2px 0;padding:4px}
+    #gm-online-dialog .gmp-bubble{display:grid;gap:3px;align-self:flex-start;max-width:94%}
+    #gm-online-dialog .gmp-bubble.self{align-self:flex-end;text-align:right}
+    #gm-online-dialog .gmp-bubble b{font-size:11px;color:#c8b7dc}
+    #gm-online-dialog .gmp-bubble p{white-space:pre-wrap;text-align:left;background:#342740;color:#f8effc;border-radius:4px 12px 12px 12px;padding:8px 10px}
+    #gm-online-dialog .gmp-bubble.self p{background:#6c4898;border-radius:12px 4px 12px 12px}
+    #gm-online-dialog .gmp-chat-panel[data-channel="dead"]{border-color:#88617e}
+    #gm-online-dialog .gmp-chat-panel[data-channel="dead"] .gmp-bubble p{background:#433247}
+    #gm-online-dialog .gmp-chat-panel[data-channel="dead"] .gmp-bubble.self p{background:#79466c}
+    #gm-online-dialog .gmp-chat-hint{font-size:12px;min-height:18px}
+    #gm-online-dialog .gmp-discuss textarea{flex:1;min-width:0;width:100%;resize:vertical;font:inherit;font-size:16px;line-height:1.4;padding:10px;border:1px solid #695477;border-radius:10px;color:#f6edf8;background:#15101d;min-height:48px;max-height:120px}
+    #gm-online-dialog .gmp-discuss textarea:focus{outline:2px solid #c29bea;outline-offset:1px}
+    #gm-online-dialog .gmp-discuss button{flex:none;min-width:60px;align-self:stretch;background:#8053bc;border-color:#b78de9}
+    #gm-online-dialog .gmp-controls{display:grid;gap:6px}
+    #gm-online-dialog .gmp-actionbar{display:grid;gap:7px;padding:10px 12px;background:#21192a;border:1px solid #493650;border-radius:12px}
+    #gm-online-dialog .gmp-actionbar .gmp-actions{align-items:center}
+    #gm-online-dialog .gmp-actionbar p{font-size:13px}
+    #gm-online-dialog .gmp-person b{font-size:14px;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-person small{font-size:12px;min-height:15px}
+    #gm-online-dialog .gmp-role-evil{color:#ff98a6}
+    #gm-online-dialog .gmp-role-good{color:#8cdcb6}
+    #gm-online-dialog .gmp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    #gm-online-dialog .gmp-actions{display:flex;flex-wrap:wrap;gap:8px}
+    #gm-online-dialog .gmp-actions .gmp-primary{flex:1;min-width:150px}
+    #gm-online-dialog .gmp-log{max-height:165px;overflow-y:auto;display:grid;gap:6px;align-content:start;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-log p{color:#e1d5e8}
+    #gm-online-dialog .gmp-private{border-color:#6e557f}
+    #gm-online-dialog .gmp-discuss{display:flex;gap:8px}
+    #gm-online-dialog .gmp-discuss input{flex:1;min-width:0}
+    #gm-online-dialog .gmp-dead{color:#ffafaa;font-size:13px}
+    #gm-online-dialog .gmp-end{padding:18px;border-radius:12px;background:#39264b;text-align:center;border:1px solid #986ecd}
+    #gm-online-dialog .gmp-end h3{font-size:23px;color:#f9e4b8}
+    #gm-online-dialog .gmp-votes{font-size:12px;color:#d5c4de;line-height:1.7;overflow-wrap:anywhere}
+    @media(max-width:800px){
+      #gm-online-dialog{width:calc(100% - 12px);max-height:calc(100dvh - 12px);border-radius:13px}
+      #gm-online-dialog .gmp-wrap{padding:12px;gap:9px}
+      #gm-online-dialog .gmp-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
+      #gm-online-dialog .gmp-controls{position:sticky;top:0;z-index:3;background:#18121f;padding:4px 0}
+      #gm-online-dialog .gmp-mobile-tabs{display:flex;background:#18121f;padding:2px 0}
+      #gm-online-dialog .gmp-workspace[data-view="board"] .gmp-chat-panel{display:none}
+      #gm-online-dialog .gmp-workspace[data-view="chat"] .gmp-board{display:none}
+      #gm-online-dialog .gmp-chat-panel{position:static}
+      #gm-online-dialog .gmp-chat-log{height:clamp(165px,42dvh,440px)}
+      #gm-online-dialog .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      #gm-online-dialog .gmp-avatar{width:min(100%,150px)}
+      #gm-online-dialog .gmp-person b{font-size:13px}
+      #gm-online-dialog .gmp-person small{font-size:11px}
+      #gm-online-dialog .gmp-box{padding:10px}
+      #gm-online-dialog h2{font-size:19px}
+      #gm-online-dialog .gmp-actionbar .gmp-actions button{min-height:44px}
+    }
+    @media(min-width:801px) and (max-width:1000px){#gm-online-dialog .gmp-players{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:340px){#gm-online-dialog .gmp-roles{grid-template-columns:1fr}}
+    /* Full-window GANGMINI arena: large player cards above a permanently docked chat. */
+    #gm-online-dialog[data-mode="live"]{margin:auto;width:calc(100% - 16px);max-width:none;height:calc(var(--gmp-viewport,100dvh) - 16px);max-height:none;overflow:hidden;border-radius:14px;background:#120f19}
+    #gm-online-dialog .gmp-live{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px}
+    #gm-online-dialog .gmp-live .gmp-head{flex:none;padding:2px 4px}
+    #gm-online-dialog .gmp-live .gmp-label{letter-spacing:.05em}
+    #gm-online-dialog .gmp-live h2{font-size:20px}
+    #gm-online-dialog .gmp-live .gmp-status{flex:none;padding:8px 12px;gap:8px;flex-wrap:nowrap;background:#261e36}
+    #gm-online-dialog .gmp-live .gmp-status.day,#gm-online-dialog .gmp-live .gmp-status.vote{background:#392e27}
+    #gm-online-dialog .gmp-live .gmp-status h3{font-size:15px}
+    #gm-online-dialog .gmp-status-left{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+    #gm-online-dialog .gmp-role-note{border-left:1px solid #755e86;padding-left:10px;font-size:12px;color:#d7cbdc}
+    #gm-online-dialog .gmp-live .gmp-controls{flex:none;position:static;background:transparent;padding:0;gap:5px}
+    #gm-online-dialog .gmp-live .gmp-actionbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px}
+    #gm-online-dialog .gmp-live .gmp-actionbar p{flex:1;min-width:0}
+    #gm-online-dialog .gmp-live .gmp-actions{flex:none}
+    #gm-online-dialog .gmp-live .gmp-actions strong{font-size:12px}
+    #gm-online-dialog .gmp-live .gmp-actions button{min-height:38px;padding:7px 12px}
+    #gm-online-dialog .gmp-live .gmp-workspace{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(240px,32dvh,350px);gap:8px;min-height:0;flex:1;align-items:stretch}
+    #gm-online-dialog .gmp-live .gmp-workspace[data-expanded="true"]{grid-template-rows:minmax(0,1fr) clamp(285px,45dvh,490px)}
+    #gm-online-dialog .gmp-live .gmp-board{overflow:auto;overscroll-behavior:contain;background:#1c1724;border:1px solid #463650;border-radius:12px;padding:10px;min-height:0;display:block}
+    #gm-online-dialog .gmp-boardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;padding:0 2px}
+    #gm-online-dialog .gmp-boardhead h3{font-size:15px}
+    #gm-online-dialog .gmp-live .gmp-players{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+    #gm-online-dialog .gmp-live .gmp-person{position:relative;min-height:clamp(196px,24dvh,260px);padding:7px 8px;display:flex;align-items:center;justify-content:flex-start;gap:5px;text-align:left;background:linear-gradient(145deg,#30263c,#261f30);border:1px solid #665073;border-radius:12px;overflow:hidden}
+    #gm-online-dialog .gmp-live .gmp-person[aria-pressed="true"]{background:#493363;border:2px solid #d6a6ff}
+    #gm-online-dialog .gmp-live .gmp-person.dead{background:#231e29;border-color:#554149}
+    #gm-online-dialog .gmp-live .gmp-avatar{flex:0 0 66%;width:66%;height:clamp(186px,23dvh,245px);aspect-ratio:auto;min-width:0;overflow:visible}
+    #gm-online-dialog .gmp-live .gmp-avatar svg{width:100%;height:100%;max-width:none;max-height:none}
+    #gm-online-dialog .gmp-live .gmp-personinfo{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-live .gmp-person b{font-size:clamp(13px,1.12vw,17px);line-height:1.35;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-live .gmp-person small{font-size:12px;min-height:0;line-height:1.4;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-live .gmp-person .gmp-slotnum{font-size:10px;font-weight:850;color:#c9a9e1}
+    #gm-online-dialog .gmp-live .gmp-person-state{font-size:11px;border-radius:6px;background:#1a2325;padding:3px 6px;white-space:nowrap}
+    #gm-online-dialog .gmp-live .gmp-person.dead .gmp-person-state{background:#38212c}
+    #gm-online-dialog .gmp-live .gmp-bottom{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(210px,25%) minmax(0,1fr);gap:8px;align-items:stretch}
+    #gm-online-dialog .gmp-live .gmp-info{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:#211a2a;border:1px solid #544263;border-radius:12px;padding:11px}
+    #gm-online-dialog .gmp-live .gmp-info h3{font-size:14px;color:#dec6ef}
+    #gm-online-dialog .gmp-live .gmp-info p{font-size:12px}
+    #gm-online-dialog .gmp-info-top{display:flex;gap:8px;align-items:center;border-bottom:1px solid #42334c;padding-bottom:8px}
+    #gm-online-dialog .gmp-info-top .gmp-avatar{flex:0 0 76px;width:76px;height:90px}
+    #gm-online-dialog .gmp-info-copy{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-info-copy strong{font-size:15px;color:#f6eaf9}
+    #gm-online-dialog .gmp-live .gmp-info .gmp-box{padding:8px;border-radius:8px;gap:4px}
+    #gm-online-dialog .gmp-live .gmp-info details summary{cursor:pointer;color:#dec6ef;font-size:12px;font-weight:750;padding:5px}
+    #gm-online-dialog .gmp-live .gmp-info .gmp-log{max-height:140px}
+    #gm-online-dialog .gmp-live .gmp-chat-panel{position:static;display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:12px;min-height:0;height:100%}
+    #gm-online-dialog .gmp-chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
+    #gm-online-dialog .gmp-chat-head h3{font-size:15px;white-space:nowrap}
+    #gm-online-dialog .gmp-chat-head .gmp-chat-tools{display:flex;gap:6px;align-items:center}
+    #gm-online-dialog .gmp-chat-head .gmp-expand{font-size:12px;min-height:32px;padding:4px 8px}
+    #gm-online-dialog .gmp-live .gmp-chat-tabs{flex:0 0 auto}
+    #gm-online-dialog .gmp-live .gmp-chat-tabs button{min-height:32px;padding:4px 12px;font-size:12px}
+    #gm-online-dialog .gmp-live .gmp-chat-hint{font-size:11px;min-height:0}
+    #gm-online-dialog .gmp-live .gmp-chat-log{flex:1;height:auto;min-height:0;gap:5px;padding:7px 10px}
+    #gm-online-dialog .gmp-live .gmp-bubble{gap:2px;max-width:92%}
+    #gm-online-dialog .gmp-live .gmp-bubble p{padding:5px 9px}
+    #gm-online-dialog .gmp-live .gmp-chat-system{margin:0;padding:2px;font-size:12px;text-align:left}
+    #gm-online-dialog .gmp-live .gmp-discuss{flex:none}
+    #gm-online-dialog .gmp-live .gmp-discuss textarea{min-height:42px;height:44px;max-height:80px;resize:vertical;padding:8px}
+    #gm-online-dialog .gmp-live .gmp-discuss button{min-width:72px}
+    #gm-online-dialog .gmp-live .gmp-chat-keyhint{font-size:10px;line-height:1}
+    #gm-online-dialog .gmp-live .gmp-toolrow{flex:none;display:flex;gap:6px;align-items:center;justify-content:flex-end}
+    #gm-online-dialog .gmp-live .gmp-toolrow button{min-height:32px;font-size:12px;padding:5px 10px}
+    #gm-online-dialog .gmp-live .gmp-end{flex:none;padding:8px;display:flex;align-items:center;justify-content:center;gap:12px}
+    #gm-online-dialog .gmp-live .gmp-end h3{font-size:18px}
+    @media(min-width:801px) and (max-width:1150px){
+      #gm-online-dialog .gmp-live .gmp-players{grid-template-columns:repeat(3,minmax(0,1fr))}
+    }
+    @media(max-width:800px){
+      #gm-online-dialog[data-mode="live"]{width:100%;height:var(--gmp-viewport,100dvh);max-height:none;margin:0;border:0;border-radius:0}
+      #gm-online-dialog .gmp-live{padding:8px;gap:6px}
+      #gm-online-dialog .gmp-live h2{font-size:17px}
+      #gm-online-dialog .gmp-live .gmp-status{padding:6px 8px}
+      #gm-online-dialog .gmp-live .gmp-status h3{font-size:13px}
+      #gm-online-dialog .gmp-live .gmp-role-note{font-size:11px}
+      #gm-online-dialog .gmp-live .gmp-actionbar{padding:6px;align-items:stretch;flex-direction:column;gap:4px}
+      #gm-online-dialog .gmp-live .gmp-actionbar p{font-size:11px}
+      #gm-online-dialog .gmp-live .gmp-actions button{min-height:38px;min-width:0}
+      #gm-online-dialog .gmp-live .gmp-mobile-tabs{display:flex;padding:0}
+      #gm-online-dialog .gmp-live .gmp-mobile-tabs button{min-height:38px;font-size:13px}
+      #gm-online-dialog .gmp-live .gmp-workspace{display:flex;flex-direction:column;gap:0}
+      #gm-online-dialog .gmp-live .gmp-board{flex:1;min-height:0;padding:8px}
+      #gm-online-dialog .gmp-live .gmp-bottom{flex:1;min-height:0;display:flex;flex-direction:column}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="board"] .gmp-bottom{display:none}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="chat"] .gmp-board,
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="info"] .gmp-board{display:none}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="chat"] .gmp-info,
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="info"] .gmp-chat-panel{display:none}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-view="info"] .gmp-info{flex:1}
+      #gm-online-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      #gm-online-dialog .gmp-live .gmp-person{flex-direction:column;justify-content:center;min-height:0;padding:6px;gap:3px;text-align:center}
+      #gm-online-dialog .gmp-live .gmp-avatar{flex:none;width:100%;height:auto;aspect-ratio:1;max-width:210px}
+      #gm-online-dialog .gmp-live .gmp-personinfo{align-items:center;gap:3px;width:100%}
+      #gm-online-dialog .gmp-live .gmp-person b{font-size:13px;text-align:center}
+      #gm-online-dialog .gmp-live .gmp-person small{font-size:11px}
+      #gm-online-dialog .gmp-live .gmp-person .gmp-slotnum{position:absolute;left:8px;top:6px}
+      #gm-online-dialog .gmp-live .gmp-info-top .gmp-avatar{flex:0 0 92px;width:92px;height:100px}
+      #gm-online-dialog .gmp-live .gmp-chat-panel{flex:1;min-height:0;padding:8px}
+      #gm-online-dialog .gmp-chat-head .gmp-expand{display:none}
+      #gm-online-dialog .gmp-live .gmp-chat-log{font-size:14px}
+      #gm-online-dialog .gmp-live .gmp-discuss textarea{font-size:16px;min-height:46px}
+      #gm-online-dialog .gmp-live .gmp-toolrow{justify-content:space-between}
+      #gm-online-dialog .gmp-live .gmp-toolrow button{font-size:11px;padding:5px 7px;min-height:34px}
+    }
+    #gm-online-dialog[data-compact="true"] .gmp-live .gmp-role-note,
+    #gm-online-dialog[data-compact="true"] .gmp-live .gmp-actionbar p,
+    #gm-online-dialog[data-compact="true"] .gmp-live .gmp-chat-keyhint,
+    #gm-online-dialog[data-compact="true"] .gmp-live .gmp-toolrow{display:none}
+    #gm-online-dialog[data-compact="true"] .gmp-live{gap:4px;padding:5px}
+    /* Expand the existing multiplayer waiting room as well; no game/chat logic changes. */
+    #modal:has(.mafia-waiting-room) .modal{width:min(1480px,calc(100vw - 20px))!important;max-width:none!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important}
+    #modal .mafia-waiting-room .mafia-player-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}
+    #modal .mafia-waiting-room .mafia-player-slot{min-height:230px!important;padding:14px!important;min-width:0;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+    #modal .mafia-waiting-room .mafia-player-avatar{width:min(100%,190px)!important;height:190px!important;max-width:none!important;overflow:visible!important}
+    #modal .mafia-waiting-room .mafia-player-avatar .pixel-character{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
+    @media(max-width:800px){#modal .mafia-waiting-room .mafia-player-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#modal .mafia-waiting-room .mafia-player-slot{min-height:178px!important;padding:8px!important}#modal .mafia-waiting-room .mafia-player-avatar{width:min(100%,150px)!important;height:150px!important}}
+    /* v5: chat and game notice readability, independent of the site's pixel font */
+    #gm-online-dialog .gmp-chat-panel,#gm-online-dialog .gmp-info,#gm-online-dialog .gmp-actionbar{font-family:system-ui,"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+    #gm-online-dialog .gmp-live .gmp-chat-panel{gap:8px;padding:10px 12px;background:#211a2a}
+    #gm-online-dialog .gmp-live .gmp-chat-head h3{font:750 17px/1.4 system-ui,"Noto Sans KR",sans-serif;color:#ffffff}
+    #gm-online-dialog .gmp-live .gmp-chat-hint{color:#e6d8ef;font-size:13px;line-height:1.45}
+    #gm-online-dialog .gmp-live .gmp-chat-log{background:#15101c;color:#fff;gap:10px;padding:10px;font-family:system-ui,"Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.55;scrollbar-color:#79678b #211a2a}
+    #gm-online-dialog .gmp-live .gmp-chat-event{flex:none;display:grid;gap:5px;align-self:stretch;min-width:0;padding:9px 12px;border:1px solid #4d405e;border-left:4px solid #bca5e2;background:#2b2337;border-radius:8px;text-align:left;color:#fff}
+    #gm-online-dialog .gmp-live .gmp-event-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.3}
+    #gm-online-dialog .gmp-live .gmp-event-meta b{font-size:13px;font-weight:850;color:#ede0ff}
+    #gm-online-dialog .gmp-live .gmp-event-meta span{color:#ded2e8;font-size:12px;font-weight:650}
+    #gm-online-dialog .gmp-live .gmp-chat-event p{margin:0;color:#fff;font-size:16px;font-weight:750;line-height:1.5;overflow-wrap:anywhere}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-night{background:#28304b;border-color:#617ab8;border-left-color:#8aafff}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-night .gmp-event-meta b{color:#c6d8ff}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-day{background:#423521;border-color:#9c7b42;border-left-color:#ffce7b}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-day .gmp-event-meta b{color:#ffe3ac}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-death{background:#44232f;border-color:#a45b70;border-left-color:#ff8ca3}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-death .gmp-event-meta b{color:#ffc0ca}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-report{background:#443526;border-color:#a18247;border-left-color:#ffd47e}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-report .gmp-event-meta b{color:#ffe2a2}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-guard{background:#203c35;border-color:#568f7e;border-left-color:#8fe4b9}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-guard .gmp-event-meta b{color:#b8f5ce}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-vote,#gm-online-dialog .gmp-live .gmp-chat-event.event-result{background:#38284e;border-color:#9472c8;border-left-color:#d0a7ff}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-vote .gmp-event-meta b,#gm-online-dialog .gmp-live .gmp-chat-event.event-result .gmp-event-meta b{color:#e8ceff}
+    #gm-online-dialog .gmp-live .gmp-chat-event.event-ghost{background:#3a283c;border-color:#93668d;border-left-color:#e2a1d5}
+    #gm-online-dialog .gmp-live .gmp-bubble{flex:none;gap:4px;max-width:94%}
+    #gm-online-dialog .gmp-live .gmp-bubble b{font-size:14px;font-weight:750;color:#f4eafd;line-height:1.35}
+    #gm-online-dialog .gmp-live .gmp-bubble p{font-size:16px;font-weight:500;color:#fff;line-height:1.55;padding:8px 12px;background:#3b2e49}
+    #gm-online-dialog .gmp-live .gmp-bubble.self p{background:#674092;color:#fff}
+    #gm-online-dialog .gmp-live .gmp-chat-panel[data-channel="dead"] .gmp-bubble p{background:#47354a;color:#fff}
+    #gm-online-dialog .gmp-live .gmp-chat-panel[data-channel="dead"] .gmp-bubble.self p{background:#724369;color:#fff}
+    #gm-online-dialog .gmp-live .gmp-chat-empty{color:#eee3f5;font-size:15px;padding:12px;text-align:center}
+    #gm-online-dialog .gmp-live .gmp-chat-tabs button,#gm-online-dialog .gmp-live .gmp-chat-head .gmp-expand{color:#fff;font-size:13px;font-weight:750}
+    #gm-online-dialog .gmp-live .gmp-discuss textarea{font-family:inherit;font-size:16px;line-height:1.5;color:#fff;background:#15101c}
+    #gm-online-dialog .gmp-live .gmp-discuss textarea::placeholder{color:#bdaec9;opacity:1}
+    #gm-online-dialog .gmp-live .gmp-discuss button{font-family:inherit;font-size:15px;font-weight:800;color:#fff;background:#7549a5}
+    #gm-online-dialog .gmp-live .gmp-chat-keyhint{font-size:12px;color:#d7c8e7}
+    #gm-online-dialog .gmp-live .gmp-info .gmp-log p,#gm-online-dialog .gmp-live .gmp-info .gmp-votes,#gm-online-dialog .gmp-live .gmp-info p{color:#f1e6fa;font-size:14px;line-height:1.55}
+    #gm-online-dialog .gmp-live .gmp-info .gmp-log small{color:#e1cfed;font-size:12px}
+    #gm-online-dialog .gmp-live .gmp-actionbar p{color:#f2e7fb;font-size:14px;line-height:1.5}
+    @media(max-width:800px){
+      #gm-online-dialog .gmp-live .gmp-chat-panel{padding:8px;gap:7px}
+      #gm-online-dialog .gmp-live .gmp-chat-log{gap:9px;padding:8px}
+      #gm-online-dialog .gmp-live .gmp-chat-event{padding:8px 10px}
+      #gm-online-dialog .gmp-live .gmp-actionbar p{font-size:12px}
+    }
+
+    /* V6: fit all eight seats into the visible board, independent of chat height. */
+    #gm-online-dialog .gmp-live .gmp-workspace{min-width:0;min-height:0;overflow:hidden}
+    #gm-online-dialog .gmp-live .gmp-board{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px;padding:7px;min-width:0;min-height:0;overflow:hidden;overscroll-behavior:none}
+    #gm-online-dialog .gmp-live .gmp-boardhead{margin:0;min-height:0;padding:0 3px}
+    #gm-online-dialog .gmp-live .gmp-boardhead h3{font-size:14px;line-height:1.25}
+    #gm-online-dialog .gmp-live .gmp-boardhead small{font-size:12px;color:#e4d7f0}
+    #gm-online-dialog .gmp-live .gmp-players{width:100%;height:100%;min-width:0;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch;align-content:stretch}
+    #gm-online-dialog .gmp-live .gmp-person{display:flex;min-height:0!important;height:100%;max-height:100%;min-width:0;padding:4px 6px;align-items:center;justify-content:flex-start;flex-direction:row;gap:5px;text-align:left;overflow:hidden}
+    #gm-online-dialog .gmp-live .gmp-person .gmp-avatar{flex:0 0 58%;width:58%;height:100%;max-width:none;max-height:100%;min-width:0;min-height:0;aspect-ratio:auto;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center}
+    #gm-online-dialog .gmp-live .gmp-person .gmp-avatar svg,#gm-online-dialog .gmp-live .gmp-person .gmp-avatar>.pixel-character,#gm-online-dialog .gmp-live .gmp-person .gmp-avatar>.gangmini-sprite{display:block;width:100%!important;height:100%!important;min-width:0;min-height:0;max-width:100%!important;max-height:100%!important;object-fit:contain;aspect-ratio:auto;image-rendering:pixelated}
+    #gm-online-dialog .gmp-live .gmp-personinfo{align-items:flex-start;width:auto;min-width:0;min-height:0;gap:3px}
+    #gm-online-dialog .gmp-live .gmp-person b{font-size:clamp(13px,1.13vw,18px);line-height:1.25;text-align:left}
+    #gm-online-dialog .gmp-live .gmp-person small{font-size:12px;min-height:0;line-height:1.2}
+    #gm-online-dialog .gmp-live .gmp-person .gmp-slotnum{position:static;font-size:10px;line-height:1.1}
+    /* Important notices remain visibly distinct from player speech (also style legacy notices). */
+    #gm-online-dialog .gmp-live .gmp-chat-event p,#gm-online-dialog .gmp-live .gmp-chat-log .gmp-chat-system{font-family:system-ui,"Noto Sans KR","Malgun Gothic",sans-serif!important;color:#fff!important;font-size:17px!important;font-weight:700!important;line-height:1.5!important;text-align:left!important}
+    #gm-online-dialog .gmp-live .gmp-chat-log .gmp-chat-system{flex:none;display:block;padding:8px 12px;background:#423521;border-left:4px solid #ffce7b;border-radius:7px}
+    #gm-online-dialog .gmp-live .gmp-event-meta b{color:#fff;font-size:14px;font-weight:800}
+    #gm-online-dialog .gmp-live .gmp-event-meta span{font-size:13px;color:#f4eafa}
+    #gm-online-dialog .gmp-live .gmp-chat-log{min-height:0;overflow-y:auto;overflow-x:hidden}
+    #gm-online-dialog .gmp-live .gmp-discuss textarea{resize:none}
+    @media(max-width:800px){
+      #gm-online-dialog .gmp-live .gmp-board{padding:5px;gap:4px}
+      #gm-online-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:5px}
+      #gm-online-dialog .gmp-live .gmp-person{padding:3px 4px;gap:3px}
+      #gm-online-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:50%;width:50%;height:100%}
+      #gm-online-dialog .gmp-live .gmp-personinfo{gap:2px}
+      #gm-online-dialog .gmp-live .gmp-person b{font-size:13px}
+      #gm-online-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-online-dialog .gmp-live .gmp-person-state{padding:2px 4px}
+      #gm-online-dialog .gmp-live .gmp-chat-event p{font-size:16px!important}
+    }
+
+    /* V7: two equal-height panels; two columns x four rows on the left. */
+    #gm-online-dialog .gmp-live .gmp-private-preview{display:flex;align-items:baseline;gap:8px;flex:none;padding:6px 10px;border:1px solid #66517c;border-radius:8px;background:#292136;color:#fff;font:500 14px/1.45 system-ui,"Noto Sans KR","Malgun Gothic",sans-serif}
+    #gm-online-dialog .gmp-live .gmp-private-preview strong{flex:none;color:#e4cbff;font-size:13px}
+    #gm-online-dialog .gmp-live .gmp-private-preview span{min-width:0;overflow-wrap:anywhere}
+    @media(min-width:801px){
+      #gm-online-dialog .gmp-live .gmp-workspace,
+      #gm-online-dialog .gmp-live .gmp-workspace[data-info-open="true"]{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);grid-template-rows:minmax(0,1fr);gap:12px;align-items:stretch;min-height:0;min-width:0}
+      #gm-online-dialog .gmp-live .gmp-board{height:100%;min-height:0;gap:8px;padding:10px;border-radius:12px}
+      #gm-online-dialog .gmp-live .gmp-players{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;min-height:0;height:100%}
+      #gm-online-dialog .gmp-live .gmp-person{padding:5px 8px;gap:8px;min-height:0}
+      #gm-online-dialog .gmp-live .gmp-person .gmp-avatar{flex:0 0 55%;width:55%;height:100%;min-height:0}
+      #gm-online-dialog .gmp-live .gmp-person b{font-size:clamp(13px,1.08vw,17px)}
+      #gm-online-dialog .gmp-live .gmp-bottom{height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px}
+      #gm-online-dialog .gmp-live .gmp-info{display:none}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-info-open="true"] .gmp-bottom{grid-template-rows:minmax(0,30%) minmax(0,1fr)}
+      #gm-online-dialog .gmp-live .gmp-workspace[data-info-open="true"] .gmp-info{display:flex}
+      #gm-online-dialog .gmp-live .gmp-chat-panel{height:100%;min-height:0;min-width:0;padding:12px;gap:9px;overflow:hidden}
+      #gm-online-dialog .gmp-live .gmp-chat-log{flex:1;min-height:0;overflow:auto}
+      #gm-online-dialog .gmp-live .gmp-discuss textarea{min-height:48px;height:48px}
+      #gm-online-dialog .gmp-live .gmp-chat-keyhint{flex:none}
+    }
+    @media(min-width:801px) and (max-width:1150px){
+      #gm-online-dialog .gmp-live .gmp-board{padding:6px;gap:5px}
+      #gm-online-dialog .gmp-live .gmp-players{gap:6px}
+      #gm-online-dialog .gmp-live .gmp-person{padding:3px 4px;gap:3px}
+      #gm-online-dialog .gmp-live .gmp-person .gmp-avatar{flex-basis:48%;width:48%}
+      #gm-online-dialog .gmp-live .gmp-person b{font-size:13px}
+      #gm-online-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-online-dialog .gmp-live .gmp-personinfo{gap:2px}
+    }
+    @media(min-width:801px) and (max-height:700px){
+      #gm-online-dialog .gmp-live{padding:7px;gap:5px}
+      #gm-online-dialog .gmp-live .gmp-board{padding:6px;gap:5px}
+      #gm-online-dialog .gmp-live .gmp-players{gap:5px}
+      #gm-online-dialog .gmp-live .gmp-person{padding:3px 5px;gap:4px}
+      #gm-online-dialog .gmp-live .gmp-personinfo{gap:2px}
+      #gm-online-dialog .gmp-live .gmp-person .gmp-slotnum{font-size:9px}
+      #gm-online-dialog .gmp-live .gmp-person small{font-size:10px}
+      #gm-online-dialog .gmp-live .gmp-chat-panel{padding:8px;gap:6px}
+    }
+    @media(max-width:800px){
+      #gm-online-dialog .gmp-live .gmp-private-preview{font-size:13px;display:block}
+      #gm-online-dialog .gmp-live .gmp-private-preview strong{margin-right:6px}
+    }
+    #gm-online-dialog[data-compact="true"] .gmp-live .gmp-private-preview{display:none}
+
+  `;  const D=document,root=window;
+  const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const phaseNames={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",ended:"게임 종료"};
+  const eventLabels={night:"밤",day:"낮",death:"탈락",report:"기자 보도",guard:"방어",vote:"투표",result:"게임 결과",notice:"알림"};
+  let db,uid,dialog,active=null,offset=0,connected=false,interval=null;
+  let waitId=null,waitUnsub=null,waitRoom=null,starting=false,scheduled=false;
+  const now=()=>Date.now()+offset;
+  const code=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  const path=id=>"mafiaMatches/"+id;
+  const chatPath=(id,ch)=>"mafiaMatchChat/"+id+"/"+ch;
+  const savedKey=()=> "guildMafiaOnlineRoom:"+uid;
+  const saved=()=>{try{return code(localStorage.getItem(savedKey()));}catch{return "";}};
+  const remember=id=>{try{localStorage.setItem(savedKey(),id);}catch{}};
+  const safeAvatar=a=>{try{return root.GangminiCharacter?.render(a||{})||"👤";}catch{return "👤";}};
+  const me=()=>active?.pub?.players?.[uid];
+  const eligible=t=>Boolean(active?.view?.eligible?.[String(t)]);
+  const isHost=()=>active?.pub?.hostUid===uid;
+  function report(err){console.error("GANGMINI online",err);alert(err?.message||"연결 오류가 발생했어.");}
+  function installStyle(){
+    if(!D.getElementById("gm-online-style")){const e=D.createElement("style");e.id="gm-online-style";e.textContent=style;D.head.append(e);}
+    if(dialog)return;
+    dialog=D.createElement("dialog");dialog.id="gm-online-dialog";dialog.setAttribute("aria-label","마피아 실시간 게임");
+    D.body.append(dialog);dialog.addEventListener("close",stop);dialog.addEventListener("click",onClick);dialog.addEventListener("submit",onSubmit);
+    dialog.addEventListener("input",e=>{if(active&&e.target.matches("textarea[data-chat-input]"))active.drafts[active.channel]=e.target.value;});
+    dialog.addEventListener("keydown",e=>{
+      if(e.target.matches("textarea[data-chat-input]")&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();e.target.form.requestSubmit();}
+    });
+    root.visualViewport?.addEventListener("resize",viewport);root.addEventListener("resize",viewport);
+  }
+  function viewport(){if(!dialog)return;const h=root.visualViewport?.height||root.innerHeight;dialog.style.setProperty("--gmp-viewport",Math.floor(h)+"px");dialog.setAttribute("data-compact",h<500?"true":"false");}
+  function stop(){
+    if(active){for(const off of active.offs)off();if(active.ghostOff)active.ghostOff();if(active.inputOff)active.inputOff();active=null;}
+    if(interval){clearInterval(interval);interval=null;}
+  }
+  function canSend(){return !!active&&!!me()&& (active.channel==="dead"?!me().alive:me().alive&&["day","vote","ended"].includes(active.pub.phase));}
+  function messages(){
+    if(!active?.pub)return [];
+    const own=me();
+    const system=active.channel==="public"?toArray(active.pub.publicLog):[];
+    const chat=Object.values(active.chats[active.channel]||{}).map(m=>({...m,name:active.pub.players?.[m.uid]?.name||"플레이어"}));
+    return [...system,...chat].map((m,i)=>({...m,n:i})).sort((a,b)=>(a.at||0)-(b.at||0)||a.n-b.n);
+  }
+  function logMarkup(){
+    const msgs=messages();
+    if(!msgs.length)return '<p class="gmp-chat-empty">아직 메시지가 없어.</p>';
+    return msgs.map(x=>x.uid?'<div class="gmp-bubble '+(x.uid===uid?"self":"")+'"><b>'+esc(x.name)+(x.uid===uid?" · 나":"")+'</b><p>'+esc(x.text)+'</p></div>':
+      '<article class="gmp-chat-event event-'+(eventLabels[x.event]?x.event:"notice")+'"><div class="gmp-event-meta"><b>'+esc(eventLabels[x.event]||"알림")+'</b><span>'+esc(x.day)+'일 차</span></div><p>'+esc(x.event==="report"?String(x.text).replace(/^기자의 보도:\s*/,""):x.text)+'</p></article>').join("");
+  }
+  function refreshLog(force=false){
+    const el=dialog?.querySelector("#gm-online-messages");if(!el)return;
+    const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;
+    el.innerHTML=logMarkup();if(force||bottom)el.scrollTop=el.scrollHeight;
+  }
+  function clock(){
+    if(!active?.pub)return;
+    const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
+    const e=dialog.querySelector("#gm-online-clock");if(e)e.textContent=!connected?"재연결 중":active.pub.phase==="ended"?"완료":remaining?remaining+"초":"방장 진행 대기";
+    if(connected&&isHost()&&!active.pending&&active.pub.phase!=="ended"&&remaining===0&&Date.now()>=(active.nextRetry||0))advance(false);
+  }
+  function render(){
+    const a=active;if(!a||!a.pub||!a.view||a.pub.revision!==a.view.revision||!me())return;
+    const pub=a.pub,v=a.view,own=me(),r=ROLES[v.role];if(!r)return;
+    const focus=D.activeElement?.matches?.("textarea[data-chat-input]");
+    const players=Object.entries(pub.players).sort((x,y)=>x[1].id-y[1].id);
+    const ended=pub.phase==="ended",dead=!own.alive,night=pub.phase==="night",vote=pub.phase==="vote",hasTarget=Object.values(v.eligible||{}).some(Boolean);
+    const publicChat=a.channel==="public",writable=canSend(),latest=toArray(v.privateLog).slice(-1)[0];
+    const targetName=players.find(([k,p])=>p.id===a.selection)?.[1].name;
+    const submitted=a.submission?.target;
+    const instructions=ended?"게임이 종료됐어.":dead?"탈락했어. 사망자 채팅에서 대화하고 관전할 수 있어.":pub.phase==="day"?"생존자와 추리하고 토론해.":hasTarget?(night?r.action:"투표")+"할 대상을 선택하고 확정해.":"이번 단계에서 선택할 대상이 없어.";
+    const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):"사망자끼리만 대화할 수 있어.";
+    dialog.setAttribute("data-mode","live");viewport();
+    dialog.innerHTML=`<div class="gmp-wrap gmp-live">
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V1 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
+      ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>보상 없음 · 테스트 모드</p></div>`:""}
+      <div class="gmp-controls">
+       <div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions">
+        ${!ended&&own.alive&&(night||vote)&&hasTarget?`<strong>${submitted!==undefined?"✓ 제출 완료 · ":""}${esc(targetName||"선택 없음")}</strong><button data-action="submit-target" type="button" class="gmp-primary" ${targetName&&connected?"":"disabled"}>선택 확정</button><button type="button" data-action="skip" ${connected?"":"disabled"}>기권</button>`:""}
+        ${isHost()&&!ended?`<button type="button" data-action="advance" ${connected?"":"disabled"}>${night?"밤 결과 확인":vote?"투표 결과 확인":"투표 시작"}</button>`:""}
+       </div></div>
+       <nav class="gmp-mobile-tabs" aria-label="게임 화면">${["board","chat","info"].map((key,i)=>`<button type="button" data-action="view" data-view="${key}" aria-pressed="${a.mobile===key}">${["게임판",dead?"사망자 채팅":"채팅","내 정보"][i]}</button>`).join("")}</nav>
+      </div>
+      <div class="gmp-workspace" data-view="${a.mobile}" data-info-open="${a.info}">
+       <section class="gmp-board" aria-label="플레이어"><div class="gmp-boardhead"><h3>참가자 8명</h3><small>생존 ${players.filter(([,p])=>p.alive).length} · 탈락 ${players.filter(([,p])=>!p.alive).length}</small></div>
+        <div class="gmp-players">${players.map(([k,p])=>{
+          const role=k===uid?r:ended?ROLES[p.role]:null;
+          const known=v.known?.[p.id],clue=!role&&known?(known==="mafia-team"?"마피아 팀":known==="citizen"?"시민 팀":ROLES[known]?.name):"";
+          return `<button class="gmp-person ${p.alive?"":"dead"}" type="button" data-action="target" data-id="${p.id}" aria-pressed="${a.selection===p.id}" ${eligible(p.id)&&!ended?"":"disabled"}><div class="gmp-avatar">${safeAvatar(p.avatar)}</div><div class="gmp-personinfo"><span class="gmp-slotnum">${String(p.id+1).padStart(2,"0")}${k===uid?" · ME":k===pub.hostUid?" · 방장":""}</span><b>${esc(p.name)}${k===uid?" (나)":""}</b>${role?`<small class="gmp-role-${role.team==="mafia"?"evil":"good"}">${esc(role.name)}</small>`:""}<small class="gmp-person-state">${p.alive?"생존":"탈락"}</small>${clue?`<small>확인: ${esc(clue)}</small>`:""}</div></button>`;
+        }).join("")}</div></section>
+        <div class="gmp-bottom">
+         <aside class="gmp-info"><div class="gmp-info-top"><div class="gmp-avatar">${safeAvatar(own.avatar)}</div><div class="gmp-info-copy"><h3>내 정보</h3><strong>${esc(own.name)}</strong><small class="gmp-role-${r.team==="mafia"?"evil":"good"}">${r.icon} ${r.name} · ${r.team==="mafia"?"마피아 팀":"시민 팀"}</small></div></div><p>${esc(r.help)}</p><section class="gmp-box gmp-private"><h3>내 능력 결과 · 비공개</h3><div class="gmp-log">${toArray(v.privateLog).map(x=>`<p><small>${x.day}일</small> · ${esc(x.text)}</p>`).join("")}</div></section></aside>
+         <aside class="gmp-chat-panel" aria-label="게임 채팅" data-channel="${a.channel}"><div class="gmp-chat-head"><h3>${publicChat?"💬 생존자 채팅":"👻 사망자 채팅"}</h3><div class="gmp-chat-tools"><button class="gmp-expand" type="button" data-action="info" aria-expanded="${a.info}">${a.info?"내 정보 닫기":"내 정보"}</button><div class="gmp-chat-tabs"><button type="button" data-action="channel" data-channel="public" aria-pressed="${publicChat}">생존자</button>${dead?`<button type="button" data-action="channel" data-channel="dead" aria-pressed="${!publicChat}">사망자</button>`:""}</div></div></div>
+         <p class="gmp-chat-hint">${esc(hint)}</p><div class="gmp-private-preview"><strong>🔒 내 능력 결과</strong><span>${esc(latest?.text||"아직 결과가 없어.")}</span></div>
+         <div class="gmp-chat-log" id="gm-online-messages" role="log" aria-live="polite">${logMarkup()}</div>
+         <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
+      </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">나가기 / 나중에 재접속</button></div>
+    </div>`;
+    const log=dialog.querySelector("#gm-online-messages");if(log)log.scrollTop=log.scrollHeight;
+    if(focus&&writable){const input=dialog.querySelector("textarea[data-chat-input]");if(input?.offsetParent!==null){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}}
+    clock();
+  }
+  function onClick(e){
+    const b=e.target.closest("[data-action]");if(!b||b.disabled||!active)return;
+    const a=active;
+    switch(b.dataset.action){
+      case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
+      case "view":a.mobile=b.dataset.view;render();break;
+      case "info":a.info=!a.info;render();break;
+      case "channel":if(b.dataset.channel==="dead"&&me().alive)return;a.channel=b.dataset.channel;render();break;
+      case "target":if(eligible(b.dataset.id)){a.selection=Number(b.dataset.id);render();}break;
+      case "submit-target":if(eligible(a.selection))submitTarget(String(a.selection));break;
+      case "skip":submitTarget("skip");break;
+      case "advance":if(isHost()&&(now()>=a.pub.deadline||confirm("아직 시간이 남았어. 다음 단계로 진행할까?")))advance(true);break;
+    }
+  }
+  async function onSubmit(e){
+    if(!e.target.matches('form[data-form="chat"]'))return;e.preventDefault();
+    if(!connected||!canSend())return;
+    const a=active,input=e.target.elements.message,text=input.value.trim().slice(0,300),ch=a.channel;
+    if(!text||a.sending)return;
+    a.sending=true;
+    try{await push(ref(db,chatPath(a.id,ch)),{uid,text,at:serverTimestamp()});if(active===a){a.drafts[ch]="";const el=dialog.querySelector("textarea[data-chat-input]");if(el&&a.channel===ch){el.value="";el.focus({preventScroll:true});}}}
+    catch(err){report(err);}finally{a.sending=false;}
+  }
+  async function submitTarget(target){
+    const a=active;if(!a||!connected||!me()?.alive||!["night","vote"].includes(a.pub.phase))return;
+    if(target!=="skip"&&!eligible(target))return;
+    try{await set(ref(db,path(a.id)+"/inputs/"+a.pub.revKey+"/"+uid),{target});}
+    catch(err){report(err);}
+  }
+  async function advance(manual){
+    const a=active;if(!a||!isHost()||a.pending||!connected)return;
+    a.pending=true;const expected=a.pub.revision;
+    try{
+      await runTransaction(ref(db,path(a.id)),m=>{
+        if(!m||m.public.revision!==expected||m.meta.hostUid!==uid||(!manual&&now()<m.public.deadline))return;
+        return advanceMatch(m,now());
+      },{applyLocally:false});
+    }catch(err){console.error(err);a.nextRetry=Date.now()+3000;if(manual)report(err);}
+    finally{a.pending=false;}
+  }
+  function wirePhase(a){
+    if(a.inputRev===a.pub.revKey)return;
+    a.inputRev=a.pub.revKey;const inputRev=a.inputRev;a.selection=null;a.submission=null;
+    if(a.inputOff)a.inputOff();
+    a.inputOff=onValue(ref(db,path(a.id)+"/inputs/"+a.pub.revKey+"/"+uid),snap=>{
+      if(active!==a||a.inputRev!==inputRev)return;a.submission=snap.val();render();
+    },err=>console.error(err));
+  }
+  function maybeRender(a){
+    if(active!==a||!a.pub||!a.view||a.pub.revision!==a.view.revision||!me())return;
+    if(a.revision!==a.pub.revision){
+      a.revision=a.pub.revision;wirePhase(a);
+      a.mobile=me().alive?(a.pub.phase==="day"?"chat":"board"):"chat";
+    }
+    if(!me().alive&&!a.ghostOff){
+      a.channel="dead";a.mobile="chat";
+      a.ghostOff=onValue(query(ref(db,chatPath(a.id,"dead")),limitToLast(250)),snap=>{if(active===a){a.chats.dead=snap.val()||{};if(a.channel==="dead")refreshLog();}},err=>console.error(err));
+    }
+    render();
+  }
+  let opening=false;
+  async function openMatch(raw){
+    const id=code(raw);if(id.length!==6||opening||active?.id===id)return;
+    opening=true;
+    try{
+      const [p,v]=await Promise.all([get(ref(db,path(id)+"/public")),get(ref(db,path(id)+"/views/"+uid))]);
+      if(!p.exists()||!v.exists())throw Error("참가한 게임이 없거나 아직 시작 전이야.");
+      stop();installStyle();remember(id);
+      if(D.querySelector("#modal.open"))D.querySelector("#closeModal")?.click();
+      const a=active={id,pub:p.val(),view:v.val(),revision:null,inputRev:null,mobile:"board",channel:"public",info:false,chats:{public:{},dead:{}},drafts:{public:"",dead:""},offs:[],pending:false};
+      if(!dialog.open)dialog.showModal();
+      a.offs.push(onValue(ref(db,path(id)+"/public"),snap=>{if(active===a){a.pub=snap.val();maybeRender(a);}},err=>console.error(err)));
+      a.offs.push(onValue(ref(db,path(id)+"/views/"+uid),snap=>{if(active===a){a.view=snap.val();maybeRender(a);}},err=>console.error(err)));
+      a.offs.push(onValue(query(ref(db,chatPath(id,"public")),limitToLast(250)),snap=>{if(active===a){a.chats.public=snap.val()||{};if(a.channel==="public")refreshLog();}},err=>console.error(err)));
+      maybeRender(a);interval=setInterval(clock,500);
+    }finally{opening=false;}
+  }
+  async function startRoom(id){
+    if(starting)return;starting=true;schedule();
+    let locked=false;
+    try{
+      const r=ref(db,"mafiaRooms/"+id);
+      const lock=await runTransaction(r,room=>{
+        if(!room||room.hostUid!==uid||!["waiting","starting"].includes(room.status))return;
+        const people=Object.values(room.players||{});
+        if(people.length!==8||people.some(p=>!p.ready))return;
+        room.status="starting";return room;
+      },{applyLocally:false});
+      if(!lock.committed)throw Error("8명이 모두 준비했는지 확인해 줘.");
+      locked=true;
+      const old=await get(ref(db,path(id)+"/public")).catch(()=>null);
+      if(old?.exists()){await update(r,{status:"playing"});await openMatch(id);return;}
+      const profiles=(await get(ref(db,"profiles"))).val()||{};
+      const match=newMatch(lock.snapshot.val(),profiles,now());
+      await update(ref(db),{[path(id)]:match,["mafiaRooms/"+id+"/status"]:"playing"});
+      locked=false;remember(id);await openMatch(id);
+    }catch(err){
+      if(locked){
+        // Only unlock if no game exists; never erase a committed match.
+        try{const p=await get(ref(db,path(id)+"/public"));if(p.exists())await update(ref(db,"mafiaRooms/"+id),{status:"playing"});}
+        catch{} // Rules deny reads before creation; host can retry the starting room.
+      }
+      report(err);
+    }finally{starting=false;schedule();}
+  }
+  function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan();});}
+  function scan(){
+    if(!db||!uid)return;
+    const home=D.querySelector(".mafia-home");
+    if(home&&!home.querySelector("#gm-online-resume")){
+      const b=D.createElement("button");b.type="button";b.id="gm-online-resume";b.className="secondary";b.textContent="진행 중인 실시간 게임 재접속";
+      b.onclick=()=>{const id=code(prompt("방 코드 (같은 Firebase 계정만 재접속 가능)",saved()||""));if(id.length===6)openMatch(id).catch(report);};
+      home.prepend(b);
+    }
+    const roomEl=D.querySelector("#modal.open .mafia-waiting-room");
+    const id=code(roomEl?.querySelector(".mafia-room-code strong")?.textContent);
+    if(id!==waitId){
+      if(waitUnsub)waitUnsub();waitUnsub=null;waitRoom=null;waitId=id;
+      if(id.length===6)waitUnsub=onValue(ref(db,"mafiaRooms/"+id),snap=>{if(waitId===id){waitRoom=snap.val();schedule();}},err=>console.error(err));
+    }
+    if(!roomEl||!waitRoom||waitRoom.roomId!==id||!waitRoom.players?.[uid])return;
+    if(waitRoom.status==="playing"){
+      if(active?.id!==id&&!opening&&roomEl.dataset.onlineOpened!==id){roomEl.dataset.onlineOpened=id;openMatch(id).catch(err=>{console.error(err);});}
+      return;
+    }
+    if(waitRoom.hostUid!==uid)return;
+    const area=roomEl.querySelector(".mafia-waiting-actions");if(!area)return;
+    let b=area.querySelector("#gm-online-start");
+    if(!b){b=D.createElement("button");b.type="button";b.id="gm-online-start";b.onclick=()=>startRoom(id);area.prepend(b);}
+    const people=Object.values(waitRoom.players||{}),ready=people.length===8&&people.every(p=>p.ready);
+    const label=starting?"게임 시작 중…":waitRoom.status==="starting"?"시작 복구 / 다시 시도":ready?"8인 실시간 게임 시작":"전원 준비 후 시작 ("+people.filter(p=>p.ready).length+"/8)";
+    if(b.textContent!==label)b.textContent=label;
+    b.disabled=starting||!ready;
+  }
+  function boot(){
+    if(db||!root.guildFirebase?.uid)return;
+    db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();
+    onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
+    onValue(ref(db,".info/connected"),snap=>{connected=Boolean(snap.val());if(active)render();});
+    new MutationObserver(schedule).observe(D.body,{childList:true,subtree:true});
+    schedule();
+    const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists()&&s.val().phase!=="ended")openMatch(id).catch(console.error);}).catch(()=>{});}
+  }
+  root.addEventListener("guild-firebase-ready",boot);if(root.guildFirebase?.uid)boot();
+})();
