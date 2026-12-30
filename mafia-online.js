@@ -1,4 +1,4 @@
-/* GANGMINI · 실시간 마피아 V5.0 — 레벨 / 길드 랭킹 */
+/* GANGMINI · 실시간 마피아 V5.1 — 대기방 / 길드 라운지 채팅 */
 import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
@@ -886,6 +886,232 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   const eligible=t=>Boolean(active?.view?.eligible?.[String(t)]);
   const isHost=()=>active?.pub?.hostUid===uid;
   function report(err){console.error("GANGMINI online",err);alert(err?.message||"연결 오류가 발생했어.");}
+  // Waiting-room chat is separate from all in-game channels.
+  // The creation timestamp isolates rooms even if a six-character code is reused.
+  let waitingChat=null;
+  const waitingChannels={room:"방 채팅",lobby:"길드 라운지"};
+  const waitingRoomEpoch=room=>{
+    const n=room?.createdAt;
+    return Number.isSafeInteger(n)&&n>0?String(n):"";
+  };
+  function waitingRoomPath(room){
+    const id=code(room?.roomId),epoch=waitingRoomEpoch(room);
+    return id.length===6&&epoch?"mafiaRoomChat/"+id+"/"+epoch:"";
+  }
+  function canUseWaitingChat(room){
+    return Boolean(room&&room.status==="waiting"&&room.players?.[uid]&&waitingRoomPath(room));
+  }
+  function installWaitingChatStyle(){
+    if(D.getElementById("gm-wait-chat-style"))return;
+    const s=D.createElement("style");s.id="gm-wait-chat-style";s.textContent=`
+      #modal.open .modal:has(.gm-waiting-chat-enabled){width:min(1120px,100%);max-height:94dvh}
+      #modal .mafia-waiting-room.gm-waiting-chat-enabled{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);column-gap:16px;align-items:start}
+      #modal .gm-waiting-chat-enabled>:not(.gm-wait-chat){grid-column:1;min-width:0}
+      #modal .gm-waiting-chat-enabled>.gm-wait-chat{grid-column:2;grid-row:1 / span 7;align-self:stretch;min-height:340px;max-height:620px;height:100%}
+      #modal .gm-waiting-chat-enabled .mafia-player-grid{gap:6px}
+      #modal .gm-waiting-chat-enabled .mafia-player-slot{min-height:128px;padding:6px 3px}
+      #modal .gm-waiting-chat-enabled .mafia-player-avatar{width:58px;height:65px;min-height:0}
+      #modal .gm-waiting-chat-enabled .mafia-player-avatar svg{width:100%!important;height:100%!important}
+      #modal .gm-waiting-chat-enabled .mafia-room-code{gap:8px}
+      #modal .gm-waiting-chat-enabled .mafia-room-code strong{font-size:20px;letter-spacing:2px}
+      #modal .gm-waiting-chat-enabled .mafia-waiting-actions{flex-wrap:wrap;gap:6px}
+      #modal .gm-waiting-chat-enabled .mafia-waiting-actions button{min-width:92px;font-size:12px;padding:9px 7px}
+      #gm-online-dialog[data-mode="waiting"]{width:min(1120px,calc(100% - 20px));max-height:calc(100dvh - 20px);height:auto;overflow:auto;margin:auto;padding:0;border-radius:18px}
+      #gm-online-dialog .gm-replay-waiting{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);grid-template-rows:auto auto auto auto;gap:10px;align-items:start;height:auto;min-height:0;padding:16px}
+      #gm-online-dialog .gm-replay-waiting>.gmp-head,#gm-online-dialog .gm-replay-waiting>.gmp-status{grid-column:1 / -1}
+      #gm-online-dialog .gm-replay-waiting>.gmp-players{grid-column:1;grid-row:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+      #gm-online-dialog .gm-replay-waiting>.gmp-actions{grid-column:1;grid-row:4;flex-wrap:wrap}
+      #gm-online-dialog .gm-replay-waiting>.gm-wait-chat{grid-column:2;grid-row:3 / span 2;align-self:stretch;min-height:300px;max-height:480px;height:100%}
+      #gm-online-dialog .gm-replay-waiting .gmp-person{min-height:123px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+      #gm-online-dialog .gm-replay-waiting .gmp-avatar{flex:none;aspect-ratio:auto;width:72px;height:78px;max-width:100%;overflow:hidden}
+      #gm-online-dialog .gm-replay-waiting .gmp-avatar svg{height:100%!important;width:100%!important}
+      #gm-online-dialog .gm-replay-waiting .gmp-personinfo{width:100%;min-width:0;align-items:center;text-align:center;gap:2px}
+      #gm-online-dialog .gm-replay-waiting .gmp-person b{font-size:12px;overflow-wrap:anywhere;text-align:center;line-height:1.25}
+      #gm-online-dialog .gm-replay-waiting .gmp-person small{font-size:10px;text-align:center}
+      .gm-wait-chat{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:9px;padding:12px;background:#201722;border:1px solid #624459;border-radius:15px;color:#f7edf5;text-align:left}
+      .gm-wait-chat *{box-sizing:border-box}
+      .gm-wait-chat .gm-wc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      #modal .gm-wait-chat button,#gm-online-dialog .gm-wait-chat button{font:inherit;font-size:12px;padding:8px 9px;min-height:36px;border:1px solid #66495f;border-radius:8px;background:#342539;color:#f5eaf4!important;-webkit-text-fill-color:#f5eaf4!important;cursor:pointer;font-weight:750;line-height:1.4;white-space:nowrap}
+      #modal .gm-wait-chat button[aria-pressed="true"],#gm-online-dialog .gm-wait-chat button[aria-pressed="true"]{background:#794b9e;border-color:#b58cce;box-shadow:none}
+      #modal .gm-wait-chat button:disabled,#gm-online-dialog .gm-wait-chat button:disabled{opacity:.5;cursor:default}
+      .gm-wait-chat .gm-wc-unread{display:inline-block;min-width:17px;border-radius:9px;margin-left:4px;padding:1px 4px;background:#ba4f7b;font-size:10px;text-align:center}
+      .gm-wait-chat .gm-wc-unread[hidden]{display:none}
+      #modal .gm-wait-chat .gm-wc-description,#gm-online-dialog .gm-wait-chat .gm-wc-description{margin:0;color:#bba7ba;font-size:11px;line-height:1.4;text-align:left}
+      .gm-wait-chat .gm-wc-log{flex:1;min-height:145px;height:260px;max-height:470px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:#130e18;border:1px solid #463047;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:8px}
+      .gm-wait-chat .gm-wc-message{flex:none;max-width:95%;align-self:flex-start;min-width:0;background:#2b1e2f;border:1px solid #49354d;border-radius:10px;padding:7px 9px;text-align:left;overflow-wrap:anywhere}
+      .gm-wait-chat .gm-wc-message.self{align-self:flex-end;background:#49305c;border-color:#694b88}
+      .gm-wait-chat .gm-wc-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;min-width:0}
+      .gm-wait-chat .gm-wc-meta b{font-size:11px;color:#edd5f6;overflow-wrap:anywhere}
+      .gm-wait-chat .gm-wc-time{font-size:10px;color:#bbaabc;white-space:nowrap}
+      #modal .gm-wait-chat .gm-wc-message p,#gm-online-dialog .gm-wait-chat .gm-wc-message p{font-size:13px;line-height:1.5;white-space:pre-wrap;color:#f8eef7;margin:0;text-align:left;overflow-wrap:anywhere}
+      .gm-wait-chat .gm-wc-empty{display:grid;place-items:center;min-height:100%;color:#b3a1b8;font-size:12px;text-align:center;padding:12px}
+      .gm-wait-chat .gm-wc-form{display:flex;gap:6px;min-width:0;margin:0;align-items:stretch}
+      #modal .gm-wait-chat input,#gm-online-dialog .gm-wait-chat input{flex:1;min-width:0;max-width:100%;font:inherit;font-size:13px;color:#fff;background:#110e17;border:1px solid #60465e;border-radius:8px;padding:8px 9px;min-height:36px;margin:0}
+      #modal .gm-wait-chat .gm-wc-send,#gm-online-dialog .gm-wait-chat .gm-wc-send{flex:none;min-width:57px;background:#8155b0;border-color:#ab84c8}
+      #modal .gm-wait-chat .gm-wc-status,#gm-online-dialog .gm-wait-chat .gm-wc-status{font-size:11px;color:#ffb3cb;margin:0;text-align:left;min-height:0;overflow-wrap:anywhere}
+      .gm-wait-chat .gm-wc-status:empty{display:none}
+      @media(max-width:849px){
+        #modal .mafia-waiting-room.gm-waiting-chat-enabled,#gm-online-dialog .gm-replay-waiting{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:8px}
+        #modal .gm-waiting-chat-enabled>.gm-wait-chat,#gm-online-dialog .gm-replay-waiting>.gm-wait-chat,#gm-online-dialog .gm-replay-waiting>.gmp-players,#gm-online-dialog .gm-replay-waiting>.gmp-actions{grid-column:1;grid-row:auto}
+        #modal .gm-waiting-chat-enabled>.gm-wait-chat,#gm-online-dialog .gm-replay-waiting>.gm-wait-chat{min-height:250px;height:auto;max-height:none}
+        #modal .gm-waiting-chat-enabled .mafia-player-slot{min-height:96px}
+        #modal .gm-waiting-chat-enabled .mafia-player-avatar{width:42px;height:48px}
+        #gm-online-dialog .gm-replay-waiting .gmp-person{min-height:94px}
+        #gm-online-dialog .gm-replay-waiting .gmp-avatar{width:47px;height:52px}
+        .gm-wait-chat .gm-wc-log{height:clamp(150px,25dvh,225px);flex:none}
+      }
+      @media(max-width:480px){
+        #modal.open:has(.gm-waiting-chat-enabled){padding:6px}
+        #modal .modal:has(.gm-waiting-chat-enabled){padding:12px;max-height:calc(100dvh - 12px);border-radius:13px}
+        #modal .gm-waiting-chat-enabled .mafia-room-code{padding:7px;margin:7px 0}
+        #modal .gm-waiting-chat-enabled .mafia-player-count{margin:5px 0}
+        #modal .gm-waiting-chat-enabled .mafia-waiting-actions{margin-top:6px}
+        #modal .gm-waiting-chat-enabled .mafia-waiting-message{margin-top:4px;padding:7px}
+        #gm-online-dialog[data-mode="waiting"]{width:calc(100% - 10px);max-height:calc(100dvh - 10px)}
+        #gm-online-dialog .gm-replay-waiting{padding:10px}
+        .gm-wait-chat{padding:9px}
+      }
+    `;D.head.append(s);
+  }
+  function waitingMessageTime(value){
+    const t=Number(value);
+    return Number.isFinite(t)&&t>0?new Date(t).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false}):"";
+  }
+  function paintWaitingLog(s,force=false){
+    if(waitingChat!==s)return;
+    const channel=s.channel,log=s.el.querySelector(".gm-wc-log");
+    if(!log)return;
+    const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
+    const messages=Object.entries(s.messages[channel]||{}).filter(([,m])=>m&&typeof m.text==="string")
+      .sort(([a,x],[b,y])=>(Number(x.createdAt)||0)-(Number(y.createdAt)||0)||a.localeCompare(b));
+    let markup;
+    if(s.errors[channel])markup='<div class="gm-wc-empty">'+esc(s.errors[channel])+'</div>';
+    else if(!s.loaded[channel])markup='<div class="gm-wc-empty">채팅 연결 중…</div>';
+    else if(!messages.length)markup='<div class="gm-wc-empty">아직 메시지가 없어.</div>';
+    else markup=messages.map(([,m])=>{
+      const who=m.nickname||rankProfiles?.[m.uid]?.nickname||s.room.players?.[m.uid]?.nickname||"플레이어";
+      const ts=waitingMessageTime(m.createdAt);
+      return `<article class="gm-wc-message ${m.uid===uid?"self":""}"><div class="gm-wc-meta"><b>${esc(who)}${m.uid===uid?" · 나":""}</b><span class="gm-wc-time">${esc(ts)}</span></div><p>${esc(m.text)}</p></article>`;
+    }).join("");
+    if(s.lastLogMarkup!==markup){s.lastLogMarkup=markup;log.innerHTML=markup;}
+    if(force||atBottom)log.scrollTop=log.scrollHeight;
+  }
+  function paintWaitingControls(s){
+    if(waitingChat!==s)return;
+    const channel=s.channel;
+    for(const b of s.el.querySelectorAll("button[data-wait-channel]")){
+      const k=b.dataset.waitChannel,pressed=k===channel;
+      b.setAttribute("aria-pressed",String(pressed));
+      const badge=b.querySelector(".gm-wc-unread");
+      const n=s.unread[k],label=n>99?"99+":String(n);if(badge.hidden!==!n)badge.hidden=!n;if(badge.textContent!==label)badge.textContent=label;
+    }
+    const description=channel==="room"?"이 방 참가자만 볼 수 있는 채팅":"홈페이지 길드 라운지 전체 채팅과 실시간 연동";
+    const p=s.el.querySelector(".gm-wc-description");if(p.textContent!==description)p.textContent=description;
+    const input=s.el.querySelector(".gm-wc-input");
+    input.placeholder=channel==="room"?"방 참가자에게 메시지 보내기…":"길드원에게 메시지 보내기…";
+    const disabled=!connected||!canUseWaitingChat(s.room)||s.sending[channel]||!s.loaded[channel]||!!s.errors[channel];
+    input.disabled=!connected||!canUseWaitingChat(s.room);
+    s.el.querySelector(".gm-wc-send").disabled=disabled;
+    const status=s.el.querySelector(".gm-wc-status");
+    const msg=!connected?"연결이 끊겼어. 재연결을 기다려 줘.":s.status[channel]||"";
+    if(status.textContent!==msg)status.textContent=msg;
+  }
+  function receiveWaitingMessages(s,channel,next){
+    if(waitingChat!==s)return;
+    const previous=s.messages[channel]||{};
+    const fresh=s.loaded[channel]?Object.entries(next).filter(([k,m])=>!previous[k]&&m?.uid!==uid).length:0;
+    s.messages[channel]=next;s.loaded[channel]=true;s.errors[channel]="";
+    if(channel===s.channel){paintWaitingLog(s);if(fresh)audio.chat();}
+    else if(fresh)s.unread[channel]+=fresh;
+    paintWaitingControls(s);
+  }
+  function selectWaitingChannel(s,channel){
+    if(waitingChat!==s||!Object.prototype.hasOwnProperty.call(waitingChannels,channel)||channel===s.channel)return;
+    const input=s.el.querySelector(".gm-wc-input");
+    s.drafts[s.channel]=input.value;s.channel=channel;s.unread[channel]=0;
+    s.followBottom=true;s.scrollTop=0;
+    input.value=s.drafts[channel]||"";
+    paintWaitingControls(s);paintWaitingLog(s,true);
+  }
+  async function sendWaitingMessage(s){
+    if(waitingChat!==s||!s.el.isConnected||!canUseWaitingChat(s.room)||!connected)return;
+    const channel=s.channel,input=s.el.querySelector(".gm-wc-input"),raw=input.value,text=raw.trim().slice(0,300);
+    if(!text||s.sending[channel]||!s.loaded[channel]||s.errors[channel])return;
+    s.drafts[channel]=raw;s.sending[channel]=true;s.status[channel]="";paintWaitingControls(s);
+    try{
+      if(channel==="room"){
+        // Re-verify membership via the current, room-scoped rules, not just UI state.
+        const nickname=String(s.room.players[uid]?.nickname||"플레이어");
+        await set(push(ref(db,s.roomPath)),{uid,nickname,text,createdAt:serverTimestamp()});
+      }else{
+        // Exactly the same Firebase path and sender used by the homepage lounge.
+        await root.guildFirebase.sendLobbyMessage(text);
+      }
+      if(waitingChat!==s)return;
+      if(s.drafts[channel]===raw)s.drafts[channel]="";
+      if(s.channel===channel&&input.value===raw)input.value="";
+      paintWaitingLog(s,true);
+    }catch(err){if(waitingChat===s){s.status[channel]="메시지를 보내지 못했어. 방 상태와 연결을 확인해 줘.";console.error("대기방 채팅",err);}}
+    finally{if(waitingChat===s){s.sending[channel]=false;paintWaitingControls(s);}}
+  }
+  function disposeWaitingChat(){
+    const s=waitingChat;if(!s)return;
+    waitingChat=null;
+    for(const off of s.offs)if(typeof off==="function")off();
+    s.mount?.classList.remove("gm-waiting-chat-enabled");
+    s.el.remove();
+  }
+  function createWaitingChat(room){
+    const el=D.createElement("section");el.className="gm-wait-chat";el.setAttribute("aria-label","대기방 채팅");
+    el.innerHTML=`
+      <div class="gm-wc-tabs" role="group" aria-label="채팅 채널">
+        <button type="button" data-wait-channel="room" aria-pressed="true">방 채팅<span class="gm-wc-unread" hidden></span></button>
+        <button type="button" data-wait-channel="lobby" aria-pressed="false">길드 라운지<span class="gm-wc-unread" hidden></span></button>
+      </div>
+      <p class="gm-wc-description"></p>
+      <div class="gm-wc-log" role="log" aria-label="채팅 메시지" aria-live="polite" aria-relevant="additions"></div>
+      <form class="gm-wc-form"><input class="gm-wc-input" aria-label="채팅 메시지 입력" maxlength="300" autocomplete="off"><button class="gm-wc-send" type="submit">전송</button></form>
+      <p class="gm-wc-status" role="status" aria-live="polite"></p>`;
+    const s=waitingChat={el,room,roomPath:waitingRoomPath(room),mount:null,channel:"room",messages:{room:{},lobby:{}},loaded:{room:false,lobby:false},errors:{room:"",lobby:""},drafts:{room:"",lobby:""},unread:{room:0,lobby:0},sending:{room:false,lobby:false},status:{room:"",lobby:""},offs:[],wantFocus:false,selection:[0,0],scrollTop:0,followBottom:true,lastLogMarkup:null};
+    el.addEventListener("click",e=>{const b=e.target.closest("[data-wait-channel]");if(b)selectWaitingChannel(s,b.dataset.waitChannel);});
+    const input=el.querySelector(".gm-wc-input"),log=el.querySelector(".gm-wc-log");
+    const rememberSelection=()=>{s.selection=[input.selectionStart||0,input.selectionEnd||0];};
+    input.addEventListener("input",e=>{s.drafts[s.channel]=e.target.value;rememberSelection();});
+    for(const event of ["select","keyup","click"])input.addEventListener(event,rememberSelection);
+    input.addEventListener("focus",()=>{s.wantFocus=true;rememberSelection();});
+    input.addEventListener("blur",e=>{if(e.relatedTarget&&e.relatedTarget!==D.body)s.wantFocus=false;rememberSelection();});
+    log.addEventListener("scroll",()=>{if(log.isConnected){s.scrollTop=log.scrollTop;s.followBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;}});
+    el.querySelector(".gm-wc-form").addEventListener("submit",e=>{e.preventDefault();sendWaitingMessage(s);});
+    for(const [channel,loc,limit] of [["room",s.roomPath,80],["lobby","chats/lobby",50]]){
+      s.offs.push(onValue(query(ref(db,loc),limitToLast(limit)),snap=>receiveWaitingMessages(s,channel,snap.val()||{}),err=>{
+        if(waitingChat!==s)return;
+        s.loaded[channel]=false;s.errors[channel]=channel==="room"?"방 채팅 연결 오류 · Firebase 규칙 또는 방 상태를 확인해 줘.":"길드 라운지 연결 오류";
+        if(channel===s.channel)paintWaitingLog(s,true);paintWaitingControls(s);
+        console.error("대기실 채팅",err);
+      }));
+    }
+    return s;
+  }
+  function syncWaitingChat(container,room){
+    if(!container||!canUseWaitingChat(room)){disposeWaitingChat();return;}
+    installWaitingChatStyle();
+    const roomPath=waitingRoomPath(room);
+    if(waitingChat&&waitingChat.roomPath!==roomPath)disposeWaitingChat();
+    const s=waitingChat||createWaitingChat(room);s.room=room;
+    if(s.mount!==container||!s.el.isConnected){
+      s.mount?.classList.remove("gm-waiting-chat-enabled");
+      s.mount=container;container.classList.add("gm-waiting-chat-enabled");container.append(s.el);
+      const top=s.scrollTop,bottom=s.followBottom;
+      paintWaitingLog(s,bottom);
+      if(!bottom)s.el.querySelector(".gm-wc-log").scrollTop=top;
+      paintWaitingControls(s);
+      const input=s.el.querySelector(".gm-wc-input");
+      if(s.wantFocus&&!input.disabled&&(!D.activeElement||D.activeElement===D.body)){
+        const selection=s.selection.slice();input.focus({preventScroll:true});
+        try{input.setSelectionRange(...selection);}catch{}
+      }
+    }else paintWaitingControls(s);
+  }
   function installStyle(){
     if(!D.getElementById("gm-online-style")){const e=D.createElement("style");e.id="gm-online-style";e.textContent=style+`
 #gm-online-dialog .gmp-board .gmp-person{position:relative}
@@ -916,6 +1142,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   }
   function viewport(){if(!dialog)return;const h=root.visualViewport?.height||root.innerHeight;dialog.style.setProperty("--gmp-viewport",Math.floor(h)+"px");dialog.setAttribute("data-compact",h<500?"true":"false");}
   function stop(){
+    disposeWaitingChat();
     audio.phase("lobby");
     if(active){for(const off of active.offs)off();if(active.ghostOff)active.ghostOff();if(active.mafiaOff)active.mafiaOff();if(active.inputOff)active.inputOff();if(active.teamOffs)for(const off of active.teamOffs)off();active=null;}
     if(interval){clearInterval(interval);interval=null;}
@@ -943,12 +1170,13 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function renderReplay(a){
     const room=a.replayRoom;if(active!==a||!room||!room.players?.[uid])return;
     const people=Object.entries(room.players),ready=people.filter(([,p])=>p.ready).length;
-    audio.phase("lobby");dialog.setAttribute("data-mode","live");
-    dialog.innerHTML=`<div class="gmp-wrap gmp-live"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/8</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(p.avatar)}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${levelText(k)?levelText(k)+" · ":""}${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div></div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${ready===8&&people.length===8&&!starting&&a.rewardDone?"":"disabled"}>게임 다시 시작</button>`:""}<button type="button" data-action="replay-leave">방 나가기</button></div></div>`;
+    audio.phase("lobby");dialog.setAttribute("data-mode","waiting");
+    dialog.innerHTML=`<div class="gmp-wrap gmp-live gm-replay-waiting"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/8</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(p.avatar)}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${levelText(k)?levelText(k)+" · ":""}${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div></div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${ready===8&&people.length===8&&!starting&&a.rewardDone?"":"disabled"}>게임 다시 시작</button>`:""}<button type="button" data-action="replay-leave">방 나가기</button></div></div>`;
+    syncWaitingChat(dialog.querySelector(".gm-replay-waiting"),room);
   }
   function replayTick(a){
     if(!a.endSeen)a.endSeen=now();
-    if(!a.replayWired){a.replayWired=true;a.offs.push(onValue(ref(db,"mafiaRooms/"+a.id),snap=>{if(active!==a)return;a.replayRoom=snap.val();if(a.replayRoom?.lastCompletedAt===a.pub.createdAt&&a.replayRoom.status!=="playing"){a.replay=true;renderReplay(a);}},console.error));}
+    if(!a.replayWired){a.replayWired=true;a.offs.push(onValue(ref(db,"mafiaRooms/"+a.id),snap=>{if(active!==a)return;a.replayRoom=snap.val();if(a.replayRoom?.lastCompletedAt===a.pub.createdAt&&a.replayRoom.status!=="playing"&&a.replayRoom.players?.[uid]){a.replay=true;renderReplay(a);}else if(a.replay){disposeWaitingChat();schedule();}},console.error));}
     if(a.replay){audio.phase("lobby");return;}
     if(isHost()&&connected&&now()-a.endSeen>=5000&&!a.resetBusy&&a.replayRoom?.status==="playing"&&a.replayRoom.lastCompletedAt!==a.pub.createdAt){a.resetBusy=true;runTransaction(ref(db,"mafiaRooms/"+a.id),room=>{if(!room||room.hostUid!==uid||room.status!=="playing"||room.lastCompletedAt===a.pub.createdAt)return;room.status="waiting";room.lastCompletedAt=a.pub.createdAt;for(const p of Object.values(room.players||{}))p.ready=false;return room;},{applyLocally:false}).catch(console.error).finally(()=>a.resetBusy=false);}
   }
@@ -1017,7 +1245,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):a.channel==="mafia"?"마피아 팀 비밀 채팅 · 밤에만 대화 가능":"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V5.0 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V5.1 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p>${!a.rewardDone?`<button type="button" data-action="reward" ${a.rewardBusy?"disabled":""}>보상 다시 확인</button>`:""}</div>`:""}
       <div class="gmp-controls">
@@ -1290,6 +1518,12 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(waitUnsub)waitUnsub();waitUnsub=null;waitRoom=null;waitId=id;
       if(id.length===6)waitUnsub=onValue(ref(db,"mafiaRooms/"+id),snap=>{if(waitId===id){waitRoom=snap.val();schedule();}},err=>console.error(err));
     }
+    // A replay waiting room uses the same chat component and subscriptions.
+    if(active?.replay&&dialog?.open&&dialog.querySelector(".gm-replay-waiting")){
+      syncWaitingChat(dialog.querySelector(".gm-replay-waiting"),active.replayRoom);
+    }else if(roomEl&&waitRoom&&waitRoom.roomId===id&&waitRoom.players?.[uid]){
+      syncWaitingChat(roomEl,waitRoom);
+    }else disposeWaitingChat();
     if(!roomEl||!waitRoom||waitRoom.roomId!==id||!waitRoom.players?.[uid])return;
     remember(id);
     if(waitRoom.status==="playing"){
@@ -1468,10 +1702,14 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();installCoupon();connectProgress();
     onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
     onValue(ref(db,".info/connected"),snap=>{
-      connected=Boolean(snap.val());if(active)render();
+      connected=Boolean(snap.val());if(active)render();if(waitingChat)paintWaitingControls(waitingChat);
       if(connected&&!startupRestored){startupRestored=true;restoreSavedRoom();}
     });
     new MutationObserver(schedule).observe(D.body,{childList:true,subtree:true});
+    // The original homepage closes its modal by changing a class/aria state
+    // without removing its inner HTML. Watch just that modal to stop listeners.
+    const mainModal=D.getElementById("modal");
+    if(mainModal)new MutationObserver(schedule).observe(mainModal,{attributes:true,attributeFilter:["class","aria-hidden"]});
     schedule();
   }
   D.addEventListener("visibilitychange",()=>{if(!D.hidden)clock();});
