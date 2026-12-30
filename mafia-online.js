@@ -253,9 +253,10 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   const clone = value => JSON.parse(JSON.stringify(value));
   const secs={night:30,day:60,vote:30,defense:10,verdict:7};
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+  const normalizeAvatar = value => ({...{hair:"short",hairColor:"#49305f",face:"smile",outfit:"hoodie",outfitColor:"#9b7cff",hat:"none",glasses:"none"}, ...(value || {})});
   function normalizeState(s){
     s.players=toArray(s.players);s.publicLog=toArray(s.publicLog);s.deadLog=toArray(s.deadLog);s.debugLog=toArray(s.debugLog);s.ballots=toArray(s.ballots);
-    for(const p of s.players){p.known=p.known||{};p.privateLog=toArray(p.privateLog);}
+    for(const p of s.players){p.avatar=normalizeAvatar(p.avatar);p.known=p.known||{};p.privateLog=toArray(p.privateLog);}
     return s;
   }
   function newMatch(room,profiles,now,rng=random){
@@ -265,7 +266,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     delete s.rng;delete s.privateLog;
     s.players.forEach((p,i)=>{
       const m=members[i];p.uid=m.uid;p.name=String(m.nickname||"플레이어").slice(0,12);
-      p.avatar=profiles[m.uid]?.avatar||{};p.privateLog=[];
+      p.avatar=normalizeAvatar(profiles[m.uid]?.avatar);p.privateLog=[];
       secret(s,p,"내 직업: "+ROLES[p.role].name+" · "+ROLES[p.role].help);
     });
     s.publicLog.forEach((e,i)=>{e.at=now;e.idx=i;});
@@ -273,7 +274,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     return buildMatch(meta,s,0,now);
   }
   function buildMatch(meta,s,revision,now){
-    const players=Object.fromEntries(s.players.map(p=>[p.uid,{id:p.id,name:p.name,avatar:p.avatar,alive:p.alive,...(s.phase==="ended"?{role:p.role}:{})}]));
+    const players=Object.fromEntries(s.players.map(p=>[p.uid,{id:p.id,name:p.name,avatar:normalizeAvatar(p.avatar),alive:p.alive,...(s.phase==="ended"?{role:p.role}:{})}]));
     const pub={nomineeUid:player(s,s.nomineeId)?.uid||"",nomineeId:Number.isInteger(s.nomineeId)?s.nomineeId:-1,revision,revKey:"r"+revision,day:s.day,phase:s.phase,deadline:s.phase==="ended"?0:now+secs[s.phase]*1000,hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
     const views=Object.fromEntries(s.players.map(p=>[p.uid,{revision,role:p.role,privateLog:p.privateLog,known:p.known,eligible:canVerdict(s,p)?{yes:true,no:true}:Object.fromEntries(targets(s,p).map(t=>[String(t.id),true]))}]));
     return {meta,public:pub,views,engine:s,inputs:{}};
@@ -730,7 +731,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.2 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.3 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>보상 없음 · 테스트 모드</p></div>`:""}
       <div class="gmp-controls">
