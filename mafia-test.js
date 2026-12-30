@@ -257,7 +257,7 @@
   const D=root.document;
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const PHASE={night:"밤 · 능력 사용",day:"낮 · 토론",vote:"낮 · 투표",defense:"최후의 반론",verdict:"찬반 투표",ended:"게임 종료"};
-  const TIME={night:15,day:25,vote:15,defense:20,verdict:15};
+  const TIME={night:15,day:25,vote:15,defense:10,verdict:7};
   let dialog=null,game=null,selected=null,debug=false,auto=false,timer=null,endAt=0;
   let setupRole="random",chatChannel="public",mobileView="board",drafts={public:"",dead:""},wasAlive=true,infoOpen=false;
   const style=`
