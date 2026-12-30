@@ -192,36 +192,70 @@ const hairBack = {
   `;
 
   // 의상
-  const clothes = {
-    hoodie: `
-      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
-        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
-      <path d="M43 83 H55 V90 H73 V83 H85 V94 H91 V113 H37 V94 H43 Z"
-        fill="${outfit}"/>
-      <rect x="45" y="91" width="38" height="3" fill="#ffffff" opacity=".22"/>
-      <rect x="47" y="96" width="34" height="3" fill="#ffffff" opacity=".15"/>
-      <path d="M47 99 V108 H54 V99 M74 99 V108 H81 V99"
-        fill="none" stroke="#ffffff" stroke-width="2" opacity=".65"/>
-      <rect x="54" y="111" width="20" height="6" fill="#ffffff" opacity=".12"/>
-    `,
-    shirt: `
-      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
-        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
-      <path d="M49 81 L64 97 L79 81 L73 107 H55 Z"
-        fill="#fff0dc" stroke="${outline}" stroke-width="2"/>
-      <path d="M64 97 V117" stroke="#fff0dc" stroke-width="3"/>
-      <rect x="62" y="102" width="4" height="3" fill="#d6b98d"/>
-      <rect x="62" y="111" width="4" height="3" fill="#d6b98d"/>
-    `,
-    sweater: `
-      <path d="M39 83 H51 V79 H77 V83 H89 V91 H96 V119 H32 V91 H39 Z"
-        fill="${outfit}" stroke="${outline}" stroke-width="3"/>
-      <rect x="39" y="91" width="50" height="4" fill="#ffffff" opacity=".25"/>
-      <rect x="39" y="110" width="50" height="3" fill="#ffffff" opacity=".14"/>
-      <rect x="43" y="115" width="42" height="4" fill="${outline}" opacity=".12"/>
-      <path d="M48 83 H80" stroke="#ffffff" stroke-width="3" opacity=".3"/>
-    `
-  };
+ 
+const clothes = {
+  hoodie: `
+    <!-- 넉넉한 후드티 -->
+    <path d="M43 84 L51 79 H77 L85 84 L96 91 L103 119 L94 124 H34 L25 119 L32 91 Z"
+      fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+    <!-- 후드 -->
+    <path d="M49 82 Q64 94 79 82 L74 97 H54 Z"
+      fill="#ffffff" opacity=".2"/>
+    <path d="M53 84 L64 94 L75 84"
+      fill="none" stroke="${outline}" stroke-width="2"/>
+    <!-- 큰 앞주머니 -->
+    <path d="M46 103 H82 V115 H46 Z"
+      fill="#ffffff" opacity=".15" stroke="${outline}" stroke-width="2"/>
+    <!-- 끈 -->
+    <path d="M57 91 V100 M72 91 V100"
+      stroke="#fff4ec" stroke-width="2"/>
+    <!-- 소매 시보리 -->
+    <rect x="26" y="112" width="11" height="8" fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+    <rect x="91" y="112" width="11" height="8" fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+    <path d="M43 118 H85" stroke="#ffffff" stroke-opacity=".2" stroke-width="2"/>
+  `,
+
+  shirt: `
+    <!-- 셔츠: 허리까지 단정한 직선형 실루엣 -->
+    <path d="M47 82 H81 L92 91 L99 119 H29 L36 91 Z"
+      fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+    <!-- 칼라 -->
+    <path d="M48 81 L64 96 L80 81 L75 105 H53 Z"
+      fill="#fff0dc" stroke="${outline}" stroke-width="2"/>
+    <!-- 단추 줄 -->
+    <path d="M64 96 V118" stroke="#fff0dc" stroke-width="3"/>
+    <rect x="62" y="103" width="4" height="3" fill="#d4b58b"/>
+    <rect x="62" y="111" width="4" height="3" fill="#d4b58b"/>
+    <!-- 가슴 주머니 -->
+    <path d="M76 100 H87 V110 H76 Z"
+      fill="#ffffff" opacity=".12" stroke="${outline}" stroke-width="1.5"/>
+    <!-- 소매 -->
+    <path d="M36 91 L29 111 L39 115 L47 97"
+      fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+    <path d="M92 91 L99 111 L89 115 L81 97"
+      fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+  `,
+
+  sweater: `
+    <!-- 니트: 둥근 목선과 도톰한 몸통 -->
+    <path d="M42 84 Q48 79 56 82 H72 Q81 79 87 84 L96 94 L103 119 L94 124 H34 L25 119 L32 94 Z"
+      fill="${outfit}" stroke="${outline}" stroke-width="3"/>
+    <!-- 둥근 목 -->
+    <path d="M52 81 Q64 94 77 81"
+      fill="none" stroke="#ffffff" stroke-opacity=".65" stroke-width="5"/>
+    <path d="M52 84 Q64 97 77 84"
+      fill="none" stroke="${outline}" stroke-width="2"/>
+    <!-- 니트 짜임 -->
+    <path d="M43 99 V112 M49 98 V114 M79 98 V114 M85 99 V112"
+      stroke="#ffffff" stroke-opacity=".22" stroke-width="2"/>
+    <path d="M54 102 L58 106 L62 102 L66 106 L70 102 L74 106"
+      fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>
+    <!-- 소매 시보리와 밑단 -->
+    <rect x="27" y="112" width="11" height="8" fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+    <rect x="90" y="112" width="11" height="8" fill="${outfit}" stroke="${outline}" stroke-width="2"/>
+    <path d="M34 119 H94" stroke="#ffffff" stroke-opacity=".25" stroke-width="3"/>
+  `
+};
 
   // 둥글고 통통한 얼굴
   const faceShape = `
