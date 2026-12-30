@@ -1,12 +1,12 @@
 
 /* =========================================
    GANGMINI CHARACTER SYSTEM
-   Hair Styles + Color Customize
+   Hair + Face + Outfit + Color
 ========================================= */
 
 window.GangminiCharacter = (() => {
   const ROOT = "./assets/characters/";
-  const VERSION = "?v=gangmini-hair-2";
+  const VERSION = "?v=gangmini-face-outfit-3";
   const SIZE = 2048;
 
   const defaults = {
@@ -81,7 +81,7 @@ window.GangminiCharacter = (() => {
   }
 
   /* =================================
-     이미지 컬러 변경
+     컬러 변경
   ================================= */
 
   function recolor(file, color, type) {
@@ -102,7 +102,6 @@ window.GangminiCharacter = (() => {
       });
 
       ctx.imageSmoothingEnabled = false;
-
       ctx.drawImage(img, 0, 0, SIZE, SIZE);
 
       const data = ctx.getImageData(
@@ -127,17 +126,15 @@ window.GangminiCharacter = (() => {
 
         if (!a) continue;
 
-        // 피부색은 유지하고 보라색만 변경
-        if (b < r + 4 || b < g + 6) {
-          continue;
-        }
+        // 피부색 유지
+        if (b < r + 4 || b < g + 6) continue;
 
         const light =
           r * 0.299 +
           g * 0.587 +
           b * 0.114;
 
-        // 어두운 외곽선 유지
+        // 외곽선 유지
         if (light < 32) continue;
 
         for (let c = 0; c < 3; c++) {
@@ -168,7 +165,7 @@ window.GangminiCharacter = (() => {
   }
 
   /* =================================
-     캐릭터 컬러 적용
+     색상 적용
   ================================= */
 
   function applyColors() {
@@ -177,9 +174,7 @@ window.GangminiCharacter = (() => {
       .forEach(element => {
         if (
           element.dataset.gmProcessed === "true"
-        ) {
-          return;
-        }
+        ) return;
 
         element.dataset.gmProcessed = "true";
 
@@ -212,13 +207,21 @@ window.GangminiCharacter = (() => {
   });
 
   /* =================================
-     캐릭터 레이어 구성
+     아바타 파츠 선택
   ================================= */
 
   function getLayers(avatar) {
     const hair = options.hair.includes(avatar.hair)
       ? avatar.hair
       : defaults.hair;
+
+    const face = options.face.includes(avatar.face)
+      ? avatar.face
+      : defaults.face;
+
+    const outfit = options.outfit.includes(avatar.outfit)
+      ? avatar.outfit
+      : defaults.outfit;
 
     const hc = safeColor(
       avatar.hairColor,
@@ -233,7 +236,7 @@ window.GangminiCharacter = (() => {
     );
 
     return [
-      // 뒷머리는 몸과 의상 뒤에 위치
+      // 뒷머리
       {
         file: `hair-back-${hair}-purple.png`,
         type: "hair",
@@ -254,16 +257,16 @@ window.GangminiCharacter = (() => {
 
       // 상의
       {
-        file: "outfit-hoodie-lavender.png",
+        file: `outfit-${outfit}-lavender.png`,
         type: "outfit",
         color: oc !== defaults.outfitColor
           ? oc
           : null
       },
 
-      // 얼굴
+      // 표정
       {
-        file: "face-smile.png"
+        file: `face-${face}.png`
       },
 
       // 앞머리
