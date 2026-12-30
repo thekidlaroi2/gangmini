@@ -275,7 +275,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   }
   function buildMatch(meta,s,revision,now){
     const players=Object.fromEntries(s.players.map(p=>[p.uid,{id:p.id,name:p.name,avatar:normalizeAvatar(p.avatar),alive:p.alive,...(s.phase==="ended"?{role:p.role}:{})}]));
-    const pub={nomineeUid:player(s,s.nomineeId)?.uid||"",nomineeId:Number.isInteger(s.nomineeId)?s.nomineeId:-1,revision,revKey:"r"+revision,day:s.day,phase:s.phase,deadline:s.phase==="ended"?0:now+secs[s.phase]*1000,hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
+    const pub={nomineeUid:player(s,s.nomineeId)?.uid||"",nomineeId:Number.isInteger(s.nomineeId)?s.nomineeId:-1,revision,revKey:"r"+revision,day:s.day,phase:s.phase,introUntil:revision===0?now+5000:0,deadline:s.phase==="ended"?0:now+secs[s.phase]*1000+(revision===0?5000:0),hostUid:meta.hostUid,players,publicLog:s.publicLog,winner:s.winner||"",lastVote:s.lastVote?{day:s.lastVote.day,counts:s.lastVote.counts||{}}:null};
     const views=Object.fromEntries(s.players.map(p=>[p.uid,{revision,role:p.role,privateLog:p.privateLog,known:p.known,eligible:canVerdict(s,p)?{yes:true,no:true}:Object.fromEntries(targets(s,p).map(t=>[String(t.id),true]))}]));
     return {meta,public:pub,views,engine:s,inputs:{}};
   }
@@ -709,13 +709,17 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;
     el.innerHTML=logMarkup();if(force||bottom)el.scrollTop=el.scrollHeight;
   }
+  const introRemaining = pub => pub?.revision===0?Math.max(0,Math.ceil(((pub.introUntil||0)-now())/1000)):0;
   function clock(){
     if(!active?.pub)return;
     const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
     const a=active;
+    const intro=introRemaining(a.pub), overlay=dialog?.querySelector("#gm-role-intro");
+    if(overlay&&!intro){render();return;}
+    const ic=dialog?.querySelector("#gm-role-intro-clock");if(ic)ic.textContent=intro+"초";
     const vc=dialog?.querySelector("#gm-verdict-clock");if(vc)vc.textContent=remaining+"초";
     const e=dialog?.querySelector("#gm-online-clock");
-    if(e)e.textContent=!connected?"재연결 중":a.pub.phase==="ended"?"완료":isHost()&&a.hostError?"방장 연결 오류":isHost()&&!a.hostReady?"방장 데이터 연결 중":isHost()&&a.pending?"단계 진행 중…":remaining?remaining+"초":isHost()&&a.advanceError?"진행 재시도 중":"방장 진행 대기";
+    if(e)e.textContent=!connected?"재연결 중":a.pub.phase==="ended"?"완료":isHost()&&a.hostError?"방장 연결 오류":isHost()&&!a.hostReady?"방장 데이터 연결 중":isHost()&&a.pending?"단계 진행 중…":intro?"직업 공개 · "+intro+"초":remaining?remaining+"초":isHost()&&a.advanceError?"진행 재시도 중":"방장 진행 대기";
     if(connected&&isHost()&&a.hostReady&&!a.pending&&a.pub.phase!=="ended"&&remaining===0&&Date.now()>=(a.nextRetry||0))advance(false);
   }
   function render(){
@@ -731,7 +735,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.3 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.4 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>보상 없음 · 테스트 모드</p></div>`:""}
       <div class="gmp-controls">
@@ -757,6 +761,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
          <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
       </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">나가기 / 나중에 재접속</button></div>
     </div>${verdict?`<section class="gmp-verdict-overlay" role="group" aria-label="최종 찬반 투표"><div class="gmp-verdict-card"><span class="gmp-label">FINAL VOTE</span><h2>최종 찬반 투표</h2><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div><div class="gmp-avatar">${safeAvatar(nominee?.avatar)}</div><h3>${esc(nominee?.name||"지목된 플레이어")}</h3><p>이 플레이어를 처형하시겠습니까?</p>${own.alive&&pub.nomineeUid!==uid&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" class="gmp-verdict-yes" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 처형</button><button type="button" class="gmp-verdict-no" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 생존</button></div><p>${submitted?"✓ "+(submitted==="yes"?"찬성":"반대")+" 제출 완료":"한 번만 투표할 수 있어."}</p>`:`<p>${dead?"관전 중":"반론 대상자는 투표할 수 없어."}</p>`}<small>시간이 끝나면 결과가 공개돼.</small></div></section>`:""}`;
+    if(introRemaining(pub))dialog.insertAdjacentHTML("beforeend",`<section id="gm-role-intro" class="gmp-verdict-overlay" role="dialog" aria-modal="true" aria-label="내 직업 공개"><div class="gmp-verdict-card" style="--role-color:${r.team==="mafia"?"#ff526e":"#8cdcb6"};border-color:var(--role-color)"><span class="gmp-label">YOUR ROLE · 당신의 직업은</span><div style="font-size:72px;line-height:1.3">${r.icon}</div><h2 style="font-size:36px;color:var(--role-color)">${esc(r.name)}</h2><strong style="color:var(--role-color)">${r.team==="mafia"?"마피아 팀":"시민 팀"}</strong><p>${esc(r.help)}</p><small>잠시 후 밤이 시작됩니다.</small><div class="gmp-verdict-clock" id="gm-role-intro-clock">${introRemaining(pub)}초</div></div></section>`);
     const log=dialog.querySelector("#gm-online-messages");if(log)log.scrollTop=log.scrollHeight;
     if(focus&&writable){const input=dialog.querySelector("textarea[data-chat-input]");if(input?.offsetParent!==null){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}}
     clock();
@@ -764,6 +769,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function onClick(e){
     const b=e.target.closest("[data-action]");if(!b||b.disabled||!active)return;
     const a=active;
+    if(introRemaining(a.pub))return;
     switch(b.dataset.action){
       case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
       case "view":a.mobile=b.dataset.view;render();break;
@@ -786,7 +792,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     catch(err){report(err);}finally{a.sending=false;}
   }
   async function submitTarget(target){
-    const a=active;if(!a||!connected||a.submitting||!me()?.alive||!["night","vote","verdict"].includes(a.pub.phase))return;
+    const a=active;if(!a||introRemaining(a.pub)||!connected||a.submitting||!me()?.alive||!["night","vote","verdict"].includes(a.pub.phase))return;
     if(target!=="skip"&&!eligible(target))return;
     if(a.pub.phase==="verdict"&&(a.submission||now()>=a.pub.deadline||!["yes","no"].includes(target)))return;
     const rev=a.pub.revKey;
@@ -823,7 +829,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     }));
   }
   async function advance(manual){
-    const a=active;if(!a||!isHost()||a.pending||!connected||a.pub.phase==="ended")return;
+    const a=active;if(!a||introRemaining(a.pub)||!isHost()||a.pending||!connected||a.pub.phase==="ended")return;
     if(!a.hostReady){
       if(manual)report(Error(a.hostError?"방장 데이터 접근 실패: "+a.hostError:"방장 데이터 연결 중이야. 잠시 기다려 줘."));
       return;
