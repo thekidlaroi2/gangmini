@@ -1205,8 +1205,17 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
   }
   const stickerWords=["레디해요!","한 판 더!","빨리 와요","잠깐만!","안녕하세요","잘 부탁해!","수고했어♡","ㅋㅋㅋㅋ","미안해요ㅠ","너무해!","좋아 좋아!","나 잘하지?","두근두근","졸려요 Zz","헉?!","안녕~"];
   let stickerLast=0;
-  function showSticker(s,m){const i=Number(m.text.match(/^\[GM-STICKER:(\d+)\]$/)?.[1]);if(!stickerWords[i]||!s.room.players?.[m.uid])return;const slot=[...s.mount?.querySelectorAll("[data-sticker-uid]")||[]].find(x=>x.dataset.stickerUid===m.uid);if(!slot)return;slot.querySelector(".gm-sticker-bubble")?.remove();const b=D.createElement("span");b.className="gm-sticker-bubble gm-sticker-"+(i%4);b.textContent=stickerWords[i];slot.append(b);setTimeout(()=>b.remove(),3000);}
-  function stickerPanel(s){if(s.el.querySelector(".gm-sticker-panel"))return;const panel=D.createElement("details");panel.className="gm-sticker-panel";panel.innerHTML='<summary>✦ 감정표현 스티커</summary><div>'+stickerWords.map((w,i)=>`<button type="button" class="gm-sticker-${i%4}" data-sticker="${i}">${esc(w)}</button>`).join("")+'</div>';panel.addEventListener("click",async e=>{const b=e.target.closest("[data-sticker]");if(!b||now()-stickerLast<2000||!connected||!canUseWaitingChat(s.room))return;stickerLast=now();try{await set(push(ref(db,s.roomPath)),{uid,nickname:String(s.room.players[uid]?.nickname||"플레이어"),text:"[GM-STICKER:"+b.dataset.sticker+"]",createdAt:serverTimestamp()});}catch(err){console.error(err);alert("스티커 전송 실패");}});s.el.append(panel);}
+  function paintStickers(s){
+    if(!s.mount)return;
+    for(const [who,st] of Object.entries(s.stickers||{})){
+      const left=st.until-Date.now();if(left<=0){delete s.stickers[who];continue;}
+      const slot=[...s.mount.querySelectorAll('[data-sticker-uid]')].find(x=>x.dataset.stickerUid===who);if(!slot)continue;
+      if(slot.querySelector('.gm-sticker-bubble')?.dataset.stickerKey===st.key)continue;
+      slot.querySelector('.gm-sticker-bubble')?.remove();const b=D.createElement('span');b.className='gm-sticker-bubble gm-sticker-'+(st.i%4);b.dataset.stickerKey=st.key;b.textContent=stickerWords[st.i];b.style.animationDelay=`-${3000-left}ms`;slot.append(b);setTimeout(()=>b.remove(),left);
+    }
+  }
+  function showSticker(s,m){const match=m.text.match(/^\[GM-STICKER:(\d+)\]$/);if(!match)return;const i=Number(match[1]);if(!stickerWords[i]||!s.room.players?.[m.uid])return;s.stickers ||= {};const old=s.stickers[m.uid];if(old&&old.i===i&&old.until>Date.now()+1500)return;s.stickers[m.uid]={i,until:Date.now()+3000,key:String(Date.now())};paintStickers(s);}
+  function stickerPanel(s){if(s.el.querySelector(".gm-sticker-panel"))return;const panel=D.createElement("details");panel.className="gm-sticker-panel";panel.innerHTML='<summary>✦ 감정표현 스티커</summary><div>'+stickerWords.map((w,i)=>`<button type="button" class="gm-sticker-${i%4}" data-sticker="${i}">${esc(w)}</button>`).join("")+'</div>';panel.addEventListener("click",async e=>{const b=e.target.closest("[data-sticker]");if(!b||now()-stickerLast<2000||!connected||!canUseWaitingChat(s.room))return;stickerLast=now();showSticker(s,{uid,text:"[GM-STICKER:"+b.dataset.sticker+"]"});try{await set(push(ref(db,s.roomPath)),{uid,nickname:String(s.room.players[uid]?.nickname||"플레이어"),text:"[GM-STICKER:"+b.dataset.sticker+"]",createdAt:serverTimestamp()});}catch(err){console.error(err);alert("스티커 전송 실패");}});s.el.append(panel);}
   function syncWaitingChat(container,room){
     if(!container||!canUseWaitingChat(room)){disposeWaitingChat();return;}
     installWaitingChatStyle();
@@ -1226,6 +1235,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
         try{input.setSelectionRange(...selection);}catch{}
       }
     }else paintWaitingControls(s);
+    paintStickers(s);
   }
   function installStyle(){
     if(!D.getElementById("gm-online-style")){const e=D.createElement("style");e.id="gm-online-style";e.textContent=style+`
