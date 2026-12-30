@@ -1,11 +1,13 @@
 
 /* =========================================
    GANGMINI CHARACTER SYSTEM
-   Modular Pixel Character Renderer
+   Fixed Coordinate Renderer
 ========================================= */
 
 window.GangminiCharacter = (() => {
   const ROOT = "./assets/characters/";
+  const VERSION = "?v=aligned-3";
+  const SIZE = 2048;
 
   const defaults = {
     hair: "short",
@@ -25,65 +27,46 @@ window.GangminiCharacter = (() => {
     glasses: ["none", "round", "black"]
   };
 
-  function safeOption(type, value) {
-    return options[type].includes(value)
-      ? value
-      : defaults[type];
-  }
-
-  function safeColor(value, fallback) {
-    return /^#[0-9a-f]{6}$/i.test(value || "")
-      ? value.toLowerCase()
-      : fallback;
-  }
-
-  function getLayers(avatar) {
-    const hair = safeOption("hair", avatar.hair);
-    const face = safeOption("face", avatar.face);
-    const outfit = safeOption("outfit", avatar.outfit);
-
-    return [
-      { name: "base", file: "base.png" },
-      { name: "hair-back", file: `hair-back-${hair}-purple.png` },
-      { name: "bottom", file: "bottom.png" },
-      { name: "outfit", file: `outfit-${outfit}-lavender.png` },
-      { name: "face", file: `face-${face}.png` },
-      { name: "hair-front", file: `hair-front-${hair}-purple.png` }
-    ];
-  }
+  const layers = [
+    "base.png",
+    "hair-back-short-purple.png",
+    "bottom.png",
+    "outfit-hoodie-lavender.png",
+    "face-smile.png",
+    "hair-front-short-purple.png"
+  ];
 
   function render(customAvatar = {}, className = "") {
-    const avatar = {
-      ...defaults,
-      ...customAvatar
-    };
-
     const safeClass = String(className)
-      .split(/\s+/)
-      .map(name => name.replace(/[^a-zA-Z0-9_-]/g, ""))
-      .filter(Boolean)
-      .join(" ");
-
-    const layers = getLayers(avatar);
+      .replace(/[^a-zA-Z0-9_\- ]/g, "");
 
     return `
-      <div
-        class="gangmini-sprite ${safeClass}"
+      <svg
+        class="${safeClass}"
+        viewBox="0 0 ${SIZE} ${SIZE}"
+        xmlns="http://www.w3.org/2000/svg"
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label="GANGMINI 캐릭터"
         style="
-          --character-hair-color: ${safeColor(avatar.hairColor, defaults.hairColor)};
-          --character-outfit-color: ${safeColor(avatar.outfitColor, defaults.outfitColor)};
+          display: block;
+          width: 100%;
+          height: 100%;
+          image-rendering: pixelated;
         "
       >
-        ${layers.map(layer => `
-          <img
-            class="gangmini-sprite-layer layer-${layer.name}"
-            src="${ROOT}${layer.file}"
-            alt=""
-            draggable="false"
-            onerror="this.style.display='none'"
-          >
+        ${layers.map(file => `
+          <image
+            href="${ROOT}${file}${VERSION}"
+            x="0"
+            y="0"
+            width="${SIZE}"
+            height="${SIZE}"
+            preserveAspectRatio="xMidYMid meet"
+            style="image-rendering: pixelated;"
+          />
         `).join("")}
-      </div>
+      </svg>
     `;
   }
 
