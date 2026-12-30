@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=DM+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap');
 
 :root {
@@ -24,11 +25,11 @@ html {
 
 body {
   margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: 'Noto Sans KR', sans-serif;
-  min-height: 100vh;
-  overflow-x: hidden;
 }
 
 button,
@@ -46,6 +47,11 @@ button {
   cursor: pointer;
   color: var(--text);
   border: 0;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .48;
 }
 
 a {
@@ -128,10 +134,10 @@ a:focus-visible {
 
 .brand small {
   display: block;
+  margin-top: 2px;
+  color: var(--muted);
   font: 10px 'DM Mono', monospace;
   letter-spacing: 3px;
-  color: var(--muted);
-  margin-top: 2px;
 }
 
 .accent {
@@ -142,8 +148,8 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 11px 'DM Mono', monospace;
   color: var(--muted);
+  font: 11px 'DM Mono', monospace;
 }
 
 .live-dot,
@@ -225,8 +231,8 @@ main {
 
 .hero h1 em,
 h2 em {
-  font-style: normal;
   color: var(--red);
+  font-style: normal;
 }
 
 .hero p {
@@ -261,8 +267,8 @@ h2 em {
 }
 
 .hero-note {
-  font: 11px 'DM Mono', monospace;
   color: var(--muted);
+  font: 11px 'DM Mono', monospace;
 }
 
 /* 메인 일러스트 */
@@ -315,9 +321,9 @@ h2 em {
 }
 
 .hero-core small {
+  color: var(--pink);
   font: 10px 'DM Mono', monospace;
   letter-spacing: 2px;
-  color: var(--pink);
 }
 
 .crystal {
@@ -402,14 +408,14 @@ h2 em {
 
 .stats strong {
   display: block;
-  font: 27px 'Black Han Sans', sans-serif;
   color: var(--pink);
+  font: 27px 'Black Han Sans', sans-serif;
 }
 
 .stats span {
+  color: var(--muted);
   font: 10px 'DM Mono', monospace;
   letter-spacing: 1px;
-  color: var(--muted);
 }
 
 .nickname {
@@ -445,15 +451,149 @@ input::placeholder {
 
 .nickname button,
 .chat-input-area button {
+  padding: 10px 15px;
   background: var(--red2);
   border-radius: 10px;
-  padding: 10px 15px;
   font-weight: 700;
 }
 
 .nickname button:hover,
 .chat-input-area button:hover {
   background: var(--red);
+}
+
+/* 내 프로필 - 축소 */
+
+.guild-dashboard {
+  margin-top: 18px;
+}
+
+.guild-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  max-width: 470px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(120deg, #1d1420, #17111c);
+}
+
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 64px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #291b2a;
+  border: 1px solid #563348;
+}
+
+.pixel-character {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.profile-avatar .pixel-character {
+  width: 48px;
+  height: 70px;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.profile-info strong {
+  font-size: 17px;
+}
+
+.profile-info small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.profile-label {
+  color: var(--pink);
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1.5px;
+}
+
+.avatar-edit-button {
+  padding: 10px 13px;
+  border: 1px solid #713044;
+  border-radius: 10px;
+  background: #39202e;
+  color: #ffb1bf;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.avatar-edit-button:hover {
+  background: #59263a;
+}
+
+.avatar-editor {
+  max-width: 650px;
+  margin-top: 12px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.avatar-editor-heading h3 {
+  margin: 5px 0 15px;
+  font-size: 19px;
+}
+
+.avatar-editor-preview {
+  display: grid;
+  place-items: center;
+  width: 110px;
+  height: 135px;
+  margin: 0 auto 20px;
+  border: 1px solid #603247;
+  border-radius: 15px;
+  background: #251824;
+}
+
+.avatar-editor-preview .pixel-character {
+  width: 90px;
+  height: 132px;
+}
+
+.avatar-editor h4 {
+  margin: 17px 0 8px;
+  color: #e9cbd7;
+  font-size: 13px;
+}
+
+.avatar-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.avatar-options button {
+  min-width: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #251b29;
+  font-size: 12px;
+}
+
+.avatar-options button:hover {
+  border-color: var(--pink);
+  background: #432336;
 }
 
 /* 공통 섹션 */
@@ -474,10 +614,10 @@ input::placeholder {
 }
 
 h2 {
+  margin: 5px 0 0;
   font-size: 28px;
   font-weight: 900;
   letter-spacing: -1.2px;
-  margin: 5px 0 0;
 }
 
 .section-count {
@@ -487,6 +627,89 @@ h2 {
 
 .section-count b {
   color: var(--red);
+}
+
+/* 게임 카드 */
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.game-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 230px;
+  padding: 21px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid #713044;
+  border-radius: 19px;
+  background:
+    radial-gradient(circle at 90% 0%, #772139, transparent 60%),
+    linear-gradient(135deg, #30141f, #170e18);
+  transition: transform .25s, box-shadow .25s, border-color .25s;
+}
+
+.game-card.available {
+  border-color: #a33c55;
+}
+
+.game-card.available:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 35px #e83d5829;
+}
+
+.game-card.coming-soon {
+  filter: saturate(.65);
+}
+
+.game-icon {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  border: 1px solid #8c3b52;
+  border-radius: 15px;
+  background: #ffffff0a;
+  font-size: 30px;
+}
+
+.game-tag {
+  margin-top: 14px;
+  color: var(--pink);
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.game-card b {
+  margin-top: 5px;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.game-card small {
+  margin-top: 7px;
+  color: #cbb5c2;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.game-card i {
+  margin-top: auto;
+  padding-top: 15px;
+  color: var(--pink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: .5px;
+}
+
+.game-card:disabled {
+  opacity: .72;
 }
 
 /* 길드 라운지 */
@@ -510,9 +733,9 @@ h2 {
 .chat-sidebar-title {
   padding: 0 8px;
   margin-bottom: 12px;
+  color: var(--muted);
   font: 11px 'DM Mono', monospace;
   letter-spacing: 1px;
-  color: var(--muted);
 }
 
 .chat-room-tab {
@@ -527,9 +750,9 @@ h2 {
 }
 
 .chat-room-tab.active {
-  background: #4a2031;
   color: #ffb1bf;
   border: 1px solid #773347;
+  background: #4a2031;
 }
 
 .member-heading {
@@ -550,8 +773,8 @@ h2 {
 }
 
 .chat-empty {
-  color: var(--muted);
   padding: 10px;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -597,10 +820,10 @@ h2 {
 .whisper-messages,
 .game-chat-messages {
   flex: 1;
-  overflow-y: auto;
-  padding: 18px;
   min-height: 160px;
   max-height: 340px;
+  padding: 18px;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #694054 transparent;
 }
@@ -612,8 +835,8 @@ h2 {
   justify-content: center;
   gap: 8px;
   padding: 30px 10px;
-  text-align: center;
   color: var(--muted);
+  text-align: center;
 }
 
 .chat-welcome span {
@@ -650,9 +873,9 @@ h2 {
 .chat-msg {
   margin: 8px 0;
   padding: 10px 13px;
-  background: #251b29;
-  border-radius: 12px;
   overflow-wrap: anywhere;
+  border-radius: 12px;
+  background: #251b29;
 }
 
 .chat-message b,
@@ -684,6 +907,55 @@ h2 {
   background: #382232;
 }
 
+.member-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 42px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #342336;
+}
+
+.member-avatar .pixel-character {
+  width: 30px;
+  height: 44px;
+}
+
+.member-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.member-info b {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-info small {
+  color: var(--green);
+  font-size: 9px;
+}
+
+.whisper-open {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #382232;
+  font-size: 10px;
+}
+
+.me-label {
+  color: var(--pink);
+  font: 9px 'DM Mono', monospace;
+}
+
 /* 귓속말 */
 
 .whisper-section {
@@ -695,8 +967,8 @@ h2 {
 
 .whisper-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
 }
 
 .whisper-header button {
@@ -710,101 +982,6 @@ h2 {
   margin-top: 12px;
   color: var(--pink);
   border-bottom: 1px solid var(--border);
-}
-
-/* 게임 카드 */
-
-.game-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-
-.game-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 240px;
-  padding: 25px;
-  text-align: left;
-  border: 1px solid #713044;
-  border-radius: 22px;
-  background:
-    radial-gradient(circle at 90% 0%, #772139, transparent 60%),
-    linear-gradient(135deg, #30141f, #170e18);
-  transition: transform .25s, box-shadow .25s;
-  overflow: hidden;
-}
-
-.game-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 12px 35px #e83d5829;
-}
-
-.game-icon {
-  display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border: 1px solid #8c3b52;
-  border-radius: 16px;
-  background: #ffffff0a;
-  font-size: 34px;
-}
-
-.game-tag {
-  margin-top: 15px;
-  color: var(--pink);
-  font: 10px 'DM Mono', monospace;
-  letter-spacing: 1px;
-}
-
-.game-card b {
-  font-size: 25px;
-  font-weight: 900;
-  margin-top: 5px;
-}
-
-.game-card small {
-  color: #cbb5c2;
-  margin-top: 7px;
-  font-size: 13px;
-}
-
-.game-card i {
-  margin-top: 20px;
-  font-style: normal;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--pink);
-}
-
-/* 직업 소개 */
-
-.notice {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 18px 0 40px;
-  padding: 18px 22px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--panel);
-}
-
-.notice > span {
-  font-size: 30px;
-}
-
-.notice b,
-.notice small {
-  display: block;
-}
-
-.notice small {
-  margin-top: 5px;
-  color: var(--muted);
 }
 
 /* 게임 팝업 */
@@ -832,8 +1009,8 @@ h2 {
   position: relative;
   width: min(760px, 100%);
   max-height: 92vh;
-  overflow-y: auto;
   padding: 26px;
+  overflow-y: auto;
   border: 1px solid #693247;
   border-radius: 24px;
   background: linear-gradient(150deg, #251520, #110d15 55%);
@@ -883,12 +1060,16 @@ h2 {
   background: var(--red);
 }
 
+#gameBody button:disabled {
+  opacity: .45;
+}
+
 .game-chat-panel {
   margin-top: 20px;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: #130e17;
-  overflow: hidden;
 }
 
 .game-chat-messages {
@@ -899,7 +1080,7 @@ h2 {
   font-size: 9px;
 }
 
-/* 게임 화면 공통 */
+/* 游戏 화면 공통 */
 
 .room-list,
 .role-list,
@@ -935,18 +1116,276 @@ h2 {
 
 .game-status {
   padding: 12px;
+  margin-bottom: 12px;
   border-radius: 10px;
   background: #3b1c2a;
   color: var(--pink);
-  margin-bottom: 12px;
+}
+
+/* 마피아 대기실 */
+
+.game-ui {
+  width: 100%;
+}
+
+.mafia-home > p {
+  color: #cbb5c2;
+  line-height: 1.8;
+}
+
+.big-emoji {
+  margin: 10px 0;
+  font-size: 54px;
+  text-align: center;
+}
+
+.mafia-create-box,
+.mafia-join-box,
+.mafia-room-list {
+  padding: 17px;
+  margin-top: 13px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: #1c1420;
+}
+
+.mafia-create-box h3,
+.mafia-join-box h3,
+.mafia-room-list h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.mafia-create-box p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mafia-join-box input {
+  width: 100%;
+  margin: 7px 0;
+}
+
+.mafia-join-box button,
+.mafia-create-box button {
+  width: 100%;
+}
+
+.mafia-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mafia-list-heading .secondary {
+  padding: 7px 10px;
+  font-size: 11px;
+}
+
+.mafia-room-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  margin-top: 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #251b29;
+}
+
+.mafia-room-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mafia-room-item b {
+  font-size: 13px;
+}
+
+.mafia-room-item small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.mafia-room-item button {
+  flex-shrink: 0;
+}
+
+.mafia-room-header {
+  text-align: center;
+}
+
+.mafia-room-header h3 {
+  margin: 9px 0 5px;
+  font-size: 24px;
+}
+
+.mafia-room-header p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mafia-room-code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px;
+  margin: 18px 0;
+  border: 1px dashed #8b4058;
+  border-radius: 14px;
+  background: #261521;
+}
+
+.mafia-room-code small {
+  color: var(--muted);
+  font: 9px 'DM Mono', monospace;
+}
+
+.mafia-room-code strong {
+  color: var(--pink);
+  font: 26px 'DM Mono', monospace;
+  letter-spacing: 4px;
+}
+
+.mafia-room-code button {
+  padding: 8px 10px !important;
+  font-size: 10px;
+}
+
+.mafia-player-count {
+  margin: 16px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mafia-player-count b {
+  color: var(--pink);
+  font-size: 18px;
+}
+
+.mafia-player-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mafia-player-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 145px;
+  padding: 10px 5px;
+  border: 1px solid #573044;
+  border-radius: 13px;
+  background: linear-gradient(160deg, #2a1a2a, #1a121d);
+  text-align: center;
+}
+
+.mafia-player-slot.empty {
+  border-style: dashed;
+  border-color: #493447;
+  background: #17111c;
+}
+
+.mafia-player-slot.empty span {
+  color: #896c81;
+  font-size: 30px;
+}
+
+.mafia-player-slot.empty small {
+  color: #8c788b;
+  font-size: 10px;
+}
+
+.mafia-player-avatar {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 84px;
+  margin-bottom: 5px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #382338;
+}
+
+.mafia-player-avatar .pixel-character {
+  width: 62px;
+  height: 90px;
+}
+
+.mafia-player-slot > b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-label {
+  margin-top: 3px;
+  color: #f3c85c;
+  font-size: 9px;
+}
+
+.ready-label,
+.not-ready-label {
+  margin-top: 5px;
+  font-size: 9px;
+}
+
+.ready-label {
+  color: var(--green);
+}
+
+.not-ready-label {
+  color: var(--muted);
+}
+
+.mafia-waiting-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.mafia-waiting-actions button {
+  flex: 1;
+}
+
+.mafia-waiting-actions .secondary {
+  border: 1px solid var(--border);
+  background: #29202d;
+}
+
+.mafia-waiting-message {
+  padding: 13px;
+  margin-top: 14px;
+  border: 1px solid #563247;
+  border-radius: 12px;
+  background: #2a1b2a;
+  color: #f0c5d3;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 /* 픽셀 캐릭터 */
 
 .avatar,
 .pixel-avatar {
-  image-rendering: pixelated;
   flex-shrink: 0;
+  image-rendering: pixelated;
 }
 
 .avatar {
@@ -959,14 +1398,14 @@ h2 {
 
 footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 24px 5%;
   border-top: 1px solid var(--border);
+  color: var(--muted);
   font-family: 'Black Han Sans', sans-serif;
   font-size: 19px;
-  color: var(--muted);
 }
 
 footer span:last-child {
@@ -975,7 +1414,11 @@ footer span:last-child {
 
 /* 태블릿 */
 
-@media (max-width: 850px) {
+@media (max-width: 950px) {
+  .game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .hero {
     padding: 28px;
     grid-template-columns: 1.2fr .8fr;
@@ -1010,8 +1453,8 @@ footer span:last-child {
   }
 
   .brand {
-    font-size: 19px;
     gap: 8px;
+    font-size: 19px;
   }
 
   .brand-mark {
@@ -1021,13 +1464,13 @@ footer span:last-child {
   }
 
   .top-actions {
-    font-size: 0;
     gap: 6px;
+    font-size: 0;
   }
 
   .ghost {
-    font-size: 12px;
     padding: 8px;
+    font-size: 12px;
   }
 
   .hero {
@@ -1050,6 +1493,7 @@ footer span:last-child {
   }
 
   .stats {
+    grid-template-columns: repeat(3, 1fr);
     gap: 7px;
   }
 
@@ -1065,6 +1509,55 @@ footer span:last-child {
     font-size: 8px;
   }
 
+  .guild-profile-card {
+    max-width: 100%;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .profile-avatar {
+    width: 48px;
+    height: 56px;
+  }
+
+  .profile-info strong {
+    font-size: 14px;
+  }
+
+  .avatar-edit-button {
+    padding: 9px;
+    font-size: 10px;
+  }
+
+  .avatar-editor {
+    padding: 15px;
+  }
+
+  .game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .game-card {
+    min-height: 205px;
+    padding: 14px;
+    border-radius: 15px;
+  }
+
+  .game-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 25px;
+  }
+
+  .game-card b {
+    font-size: 17px;
+  }
+
+  .game-card small {
+    font-size: 11px;
+  }
+
   .guild-chat-layout {
     grid-template-columns: 1fr;
   }
@@ -1077,7 +1570,7 @@ footer span:last-child {
   .chat-member-list {
     flex-direction: row;
     flex-wrap: wrap;
-    max-height: 120px;
+    max-height: 150px;
     overflow-y: auto;
   }
 
@@ -1100,6 +1593,39 @@ footer span:last-child {
   .modal {
     padding: 18px;
     border-radius: 17px;
+  }
+
+  .mafia-player-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mafia-player-slot {
+    min-height: 125px;
+    padding: 7px 3px;
+  }
+
+  .mafia-player-avatar {
+    width: 52px;
+    height: 70px;
+  }
+
+  .mafia-player-avatar .pixel-character {
+    width: 50px;
+    height: 72px;
+  }
+
+  .mafia-player-slot > b {
+    font-size: 9px;
+  }
+
+  .mafia-room-code {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mafia-room-code strong {
+    font-size: 22px;
   }
 
   footer {
