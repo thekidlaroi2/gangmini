@@ -15,8 +15,9 @@ window.GangminiCharacter = (() => {
     hat: ["none", "cap", "crown", "cat", "beret", "witch", "rabbit", "headphones"],
     glasses: ["none", "round", "black"]
   };
-  const hairColors = ["#49305f", "#302c35", "#d9a45b", "#e8d5b4", "#b56a82"];
-  const outfitColors = ["#9b7cff", "#4c9ed0", "#e16c83", "#62bd91", "#30394f"];
+  const palettes = {hairColor:[["#49305f","딥 퍼플"],["#302c35","블랙"],["#d9a45b","골드"],["#e8d5b4","크림"],["#b56a82","로즈"],["#785039","초콜릿"],["#a66b47","체스트넛"],["#b8a192","애쉬 브라운"],["#cbccd5","실버"],["#728fbd","애쉬 블루"],["#253d63","네이비"],["#3c967e","민트"],["#5c8d49","올리브"],["#b7484d","체리"],["#cc7d4a","코퍼"],["#e498b8","솜사탕"],["#9365c7","라일락"],["#f3ece8","스노우"]],outfitColor:[["#9b7cff","라벤더 / 기본색"],["#4c9ed0","스카이"],["#e16c83","로즈"],["#62bd91","민트"],["#30394f","네이비"],["#e5ddd1","아이보리"],["#eae9ef","화이트"],["#34313b","차콜"],["#ad8664","카멜"],["#8c654e","브라운"],["#cfac59","머스타드"],["#8b9e59","올리브"],["#337c68","포레스트"],["#236b99","코발트"],["#c63e55","체리"],["#75365f","버건디"],["#ef985f","코랄"],["#b5a1df","라일락"]]};
+  const hairColors = palettes.hairColor.map(([color])=>color);
+  const outfitColors = palettes.outfitColor.map(([color])=>color);
   const images = new Map();
   const tints = new Map();
   const safeColor = (value, fallback, palette) => {
@@ -42,7 +43,7 @@ window.GangminiCharacter = (() => {
     if (tints.has(key)) return tints.get(key);
     const promise = loadImage(file).then(img => {
       const canvas = document.createElement("canvas");
-      const bitmapSize = Math.min(SIZE, img.naturalWidth || SIZE);
+      const bitmapSize = Math.min(1024, img.naturalWidth || SIZE);
       canvas.width = canvas.height = bitmapSize;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.imageSmoothingEnabled = false;
@@ -50,22 +51,42 @@ window.GangminiCharacter = (() => {
       const data = ctx.getImageData(0, 0, bitmapSize, bitmapSize);
       const px = data.data;
       const target = [1, 3, 5].map(i => parseInt(color.slice(i, i+2), 16));
-      const reference = type === "hair" ? 62 : 160;
+      const full=type==="set";
+      const style=file.replace(/^outfit-/,"").replace(/-set\.png$/,"");
+      const silver=type==="silver";
+      const fabricReference={school:76,suit:59,armor:80,dress:110,leather:65,track:92,robe:104,tee:232,zip:164,work:108,trench:157,sailor:68,overalls:113,astronaut:218};
+      const reference=full?(fabricReference[style]||120):silver?170:type==="hair"?62:160;
       for (let i = 0; i < px.length; i += 4) {
         const [r, g, b, a] = [px[i], px[i+1], px[i+2], px[i+3]];
-        if (!a || b < r + 4 || b < g + 6) continue;
-        const light = r * .299 + g * .587 + b * .114;
-        if (light < 32) continue;
-        for (let c = 0; c < 3; c++) {
-          px[i+c] = clamp(light <= reference
-            ? target[c] * light / reference
-            : target[c] + (255 - target[c]) * Math.min(1, (light - reference) / (255 - reference)));
+        if(!a)continue;
+        const light=r*.299+g*.587+b*.114, y=Math.floor(i/4/bitmapSize)/bitmapSize;
+        if(light<32)continue;
+        let tint=b>=r+4&&b>=g+6;
+        if(silver)tint=Math.max(r,g,b)-Math.min(r,g,b)<45;
+        if(full){
+          // Preserve facial/hand skin, shoes, and dark outlines. Tint the main fabric only.
+          if(y<.50||y>.885)continue;
+          switch(style){
+            case "tee": tint=y<.76&&light>95&&Math.max(r,g,b)-Math.min(r,g,b)<36;break;
+            case "trench":tint=r>g+12&&g>b+12&&r-g<52&&g-b<55&&light<216;break;
+            case "work":tint=(r>g+10&&g>=b&&r-g<52&&g-b<35&&light<170);break;
+            case "astronaut":tint=light>120&&Math.max(r,g,b)-Math.min(r,g,b)<46;break;
+            case "overalls":tint=b>r+15&&g>r+14;break;
+            case "sailor":tint=b>r+9&&b>g+7;break;
+            case "suit":case "leather":tint=b>=r&&b>=g&&light>35&&light<143;break;
+            default:tint=b>=r+3&&b>=g+4;break;
+          }
+        }
+        if(!tint)continue;
+        for(let c=0;c<3;c++){
+          px[i+c]=clamp(light<=reference?target[c]*light/reference:target[c]+(255-target[c])*Math.min(1,(light-reference)/(255-reference)));
         }
       }
       ctx.putImageData(data, 0, 0);
       return canvas.toDataURL("image/png");
     });
     tints.set(key, promise);
+    if(tints.size>64)tints.delete(tints.keys().next().value);
     promise.catch(() => tints.delete(key));
     return promise;
   }
@@ -94,11 +115,11 @@ window.GangminiCharacter = (() => {
     const silver = hair === "silver";
     return [
       // Rear hair always goes behind body and clothing.
-      { file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: "hair", color: !silver && hc !== defaults.hairColor ? hc : null },
+      { file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
       { file: fullOutfit ? "base-head.png" : "base.png" },
-      ...(fullOutfit ? [{file:"outfit-"+outfit+"-set.png"}] : [{file:"bottom.png"},{file:"outfit-"+outfit+"-lavender.png",type:"outfit",color:oc!==defaults.outfitColor?oc:null}]),
+      ...(fullOutfit ? [{file:"outfit-"+outfit+"-set.png",type:"set",color:oc!==defaults.outfitColor?oc:null}] : [{file:"bottom.png"},{file:"outfit-"+outfit+"-lavender.png",type:"outfit",color:oc!==defaults.outfitColor?oc:null}]),
       { file: "face-" + face + ".png" },
-      { file: silver ? "hair-front-silver.png" : "hair-front-" + hair + "-purple.png", type: "hair", color: !silver && hc !== defaults.hairColor ? hc : null },
+      { file: silver ? "hair-front-silver.png" : "hair-front-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
       ...(glasses === "none" ? [] : [{ file: "glasses-" + glasses + ".png" }]),
       ...(hat === "none" ? [] : [{ file: "hat-" + hat + ".png" }]),
       ...(face === "ko" ? [{file:"effect-ko.png"}] : [])
@@ -124,5 +145,5 @@ window.GangminiCharacter = (() => {
       </svg>
     `;
   }
-  return { render, defaults, options };
+  return { render, defaults, options, palettes };
 })();
