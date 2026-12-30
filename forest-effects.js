@@ -1,4 +1,4 @@
-/* GANGMINI v7.7 — Living Secret Forest. Original village art stays fixed;
+/* GANGMINI v7.8 — Living Secret Forest, more visible motion. Original village art stays fixed;
    only water, flame, foliage and atmospheric details move. No network state. */
 (() => {
   "use strict";
@@ -7,12 +7,14 @@
   const toggle=document.getElementById("forestFxToggle");
   if(!map||!canvas||!toggle)return;
   const ctx=canvas.getContext("2d",{alpha:true});
-  if(!ctx){toggle.disabled=true;return;}
+  if(!ctx){toggle.disabled=true;toggle.textContent="배경 효과 지원 안 됨";return;}
   const W=1672,H=941,TAU=Math.PI*2;
-  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  let enabled=!reduced.matches;
-  try{const saved=localStorage.getItem("gmForestFx");if(saved!==null)enabled=saved==="on";}catch{}
-  let ready=false,inView=true,frame=0,last=0,clock=0;
+  // The user asked for visible animation; start this new effect ON, with an
+  // explicit per-site OFF switch. No global OS preference is changed.
+  let enabled=true;
+  const storageKey="gmForestFxV78";
+  try{const saved=localStorage.getItem(storageKey);if(saved!==null)enabled=saved==="on";}catch{}
+  let ready=true,inView=true,frame=0,last=0,clock=0;
   const art=new Image();
   const mod=(n,d)=>((n%d)+d)%d;
   const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
@@ -90,14 +92,14 @@
     fireBase.getContext("2d").drawImage(art,812,228,66,62,0,0,66,62);
   }
   const fallPoly=[[1607,260],[1642,258],[1637,276],[1632,290],[1628,314],[1631,331],[1618,338],[1587,332],[1591,316],[1595,294],[1600,275]];
-  const streams=Array.from({length:17},()=>({x:1590+rand()*53,phase:rand()*90,speed:42+rand()*32,len:7+rand()*16,a:.16+rand()*.28}));
+  const streams=Array.from({length:17},()=>({x:1590+rand()*53,phase:rand()*90,speed:62+rand()*34,len:9+rand()*19,a:.25+rand()*.31}));
   function paintWaterfall(t){
     ctx.save();polygon(ctx,fallPoly);ctx.clip();
-    ctx.globalAlpha=.48;
+    ctx.globalAlpha=.65;
     // Pull narrow bands of the painted waterfall down continuously; the
     // stationary rim and surrounding rocks are outside the clipping path.
-    for(let y=259;y<337;y+=4){
-      const sy=264+mod((y-259)-t*39,62);
+    if(waterfallBase)for(let y=259;y<337;y+=4){
+      const sy=264+mod((y-259)-t*54,62);
       const sx=1587+(y-sy)*.14;
       ctx.drawImage(waterfallBase,sx-1576,sy-250,57,4,1587,y,57,4);
     }
@@ -106,20 +108,20 @@
       const y=254+mod(p.phase+t*p.speed,85);
       const x=p.x-(y-260)*.12;
       ctx.fillStyle="rgba(211,248,252,"+p.a.toFixed(2)+")";
-      ctx.fillRect(x,y,1.1+Math.sin(p.phase)**2*1.2,p.len);
+      ctx.fillRect(x,y,1.4+Math.sin(p.phase)**2*1.4,p.len);
     }
     ctx.restore();
     // Spreading foam rings at the bottom of the waterfall.
     for(let i=0;i<4;i++){
       const q=mod(t*.57+i*.25,1);
       ctx.beginPath();ctx.ellipse(1606,338+q*5,6+q*30,1.7+q*6,0,0.10,Math.PI*1.93);
-      ctx.lineWidth=1.45;ctx.strokeStyle="rgba(220,250,246,"+((1-q)*.66).toFixed(2)+")";ctx.stroke();
+      ctx.lineWidth=1.45;ctx.strokeStyle="rgba(220,250,246,"+((1-q)*.84).toFixed(2)+")";ctx.stroke();
     }
   }
 
   // Keep the stone hearth fixed while the original flame texture flickers.
   const firePoly=[[847,236],[858,255],[864,264],[868,279],[861,285],[833,284],[825,278],[831,268],[838,255]];
-  const embers=Array.from({length:12},()=>({phase:rand(),speed:.40+rand()*.45,drift:(rand()-.5)*25,x:836+rand()*24,y:268+rand()*10,size:1.2+rand()*2.4}));
+  const embers=Array.from({length:12},()=>({phase:rand(),speed:.44+rand()*.48,drift:(rand()-.5)*32,x:836+rand()*24,y:268+rand()*10,size:1.2+rand()*2.4}));
   function glow(x,y,r,color,opacity){
     if(opacity<=0)return;
     const g=ctx.createRadialGradient(x,y,0,x,y,r);
@@ -130,14 +132,14 @@
     const flicker=.5+.25*Math.sin(t*9.3)+.18*Math.sin(t*17.7+1);
     ctx.save();polygon(ctx,firePoly);ctx.clip();
     ctx.globalAlpha=.9;
-    for(let y=236;y<285;y+=3){
-      const amp=4.7*(285-y)/49;
+    if(fireBase)for(let y=236;y<285;y+=3){
+      const amp=6.2*(285-y)/49;
       const dx=Math.sin(t*8.8+y*.19)*amp;
       const sy=clamp(y+Math.sin(t*7.5+y*.12)*1.5,235,284);
       ctx.drawImage(fireBase,821-dx-812,sy-228,50,3,821,y,50,3);
     }
     ctx.restore();
-    glow(847,275,44,"rgba(255,180,57,.45)",.25+.28*flicker);
+    glow(847,275,51,"rgba(255,180,57,.55)",.38+.33*flicker);
     glow(847,271,15,"rgba(255,238,150,.8)",.25+.45*flicker);
     for(const p of embers){
       const q=mod(t*p.speed+p.phase,1);
@@ -163,8 +165,8 @@
   function prepareFoliage(){
     for(const p of foliage){
       p.mask=createSurface(p.w,p.h);p.work=createSurface(p.w,p.h);
-      p.sx=Math.max(0,p.x-7);p.sy=Math.max(0,p.y-7);
-      p.sw=Math.min(W-p.sx,p.w+14);p.sh=Math.min(H-p.sy,p.h+14);
+      p.sx=Math.max(0,p.x-12);p.sy=Math.max(0,p.y-12);
+      p.sw=Math.min(W-p.sx,p.w+24);p.sh=Math.min(H-p.sy,p.h+24);
       p.base=createSurface(p.sw,p.sh);
       p.base.getContext("2d").drawImage(art,p.sx,p.sy,p.sw,p.sh,0,0,p.sw,p.sh);
       const c=p.mask.getContext("2d");
@@ -176,10 +178,10 @@
   }
   function paintFoliage(t){
     for(const p of foliage){
-      if(!p.work)continue;
+      if(!p.work||!p.base||!p.mask)continue;
       const c=p.work.getContext("2d");c.clearRect(0,0,p.w,p.h);
-      const sway=3.2*Math.sin(t*1.06+p.phase)+1.4*Math.sin(t*1.75+p.phase*2);
-      const sx=clamp(p.x+sway,0,W-p.w),sy=clamp(p.y+1.5*Math.sin(t*1.06+p.phase+.8),0,H-p.h);
+      const sway=5.5*Math.sin(t*1.10+p.phase)+2.0*Math.sin(t*1.75+p.phase*2);
+      const sx=clamp(p.x+sway,0,W-p.w),sy=clamp(p.y+2.4*Math.sin(t*1.06+p.phase+.8),0,H-p.h);
       c.drawImage(p.base,sx-p.sx,sy-p.sy,p.w,p.h,0,0,p.w,p.h);
       c.globalCompositeOperation="destination-in";c.drawImage(p.mask,0,0);
       c.globalCompositeOperation="source-over";ctx.drawImage(p.work,p.x,p.y);
@@ -187,7 +189,35 @@
   }
 
   // Occasional windblown leaves, golden pollen and gentle lantern light.
-  const leaves=Array.from({length:10},(_,i)=>({x:120+rand()*1430,y:28+rand()*300,phase:rand(),speed:.035+rand()*.022,drift:60+rand()*95,size:3.4+rand()*3.7,color:i%3===0?"#e9d875":i%3===1?"#9bbd52":"#bfc95d"}));
+  const leaves=Array.from({length:15},(_,i)=>({x:150+rand()*1350,y:45+rand()*350,phase:rand(),speed:.055+rand()*.029,drift:80+rand()*135,size:5.4+rand()*4.2,color:i%3===0?"#e9d875":i%3===1?"#8eaf46":"#c9cd64"}));
+  const butterflies=[
+    {x:740,y:355,phase:0.6,body:"#80602f",wing:"#f6ce63",tip:"#fff0a6",range:70},
+    {x:1165,y:485,phase:2.5,body:"#625075",wing:"#c5a2f0",tip:"#f0d4ff",range:59},
+    {x:1350,y:724,phase:4.8,body:"#806144",wing:"#e8ad6c",tip:"#ffe0a4",range:85}
+  ];
+  function paintButterflies(t){
+    for(const p of butterflies){
+      const phase=t*.75+p.phase;
+      const x=p.x+Math.sin(phase)*p.range+Math.sin(phase*2.1)*13;
+      const y=p.y+Math.sin(phase*1.8)*20+Math.cos(t*3+p.phase)*5;
+      const wing=.30+.70*Math.abs(Math.sin(t*16+p.phase));
+      const heading=Math.cos(phase)<0?-1:1;
+      ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(phase*1.5)*.24);
+      ctx.scale(heading,1);
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side*wing,1);
+        ctx.fillStyle=p.body;
+        polygon(ctx,[[0,1],[2,-5],[7,-10],[13,-8],[13,-3],[9,2],[10,7],[6,10],[2,7]]);ctx.fill();
+        ctx.fillStyle=p.wing;
+        polygon(ctx,[[2,0],[4,-5],[8,-8],[11,-6],[11,-3],[7,2],[8,6],[5,8],[2,5]]);ctx.fill();
+        ctx.fillStyle=p.tip;ctx.fillRect(6,-6,3,3);ctx.fillRect(5,4,2,2);
+        ctx.restore();
+      }
+      ctx.fillStyle=p.body;ctx.fillRect(-1,-4,2,11);
+      ctx.fillRect(-3,-7,1,3);ctx.fillRect(2,-7,1,3);
+      ctx.restore();
+    }
+  }
   const motes=Array.from({length:23},(_,i)=>({x:i<13?440+rand()*760:i<18?30+rand()*350:1350+rand()*300,y:i<13?50+rand()*230:600+rand()*235,phase:rand()*TAU,size:1+rand()*1.8}));
   const lanterns=[[549,166],[1031,151],[284,297],[389,270],[1420,409],[1659,422]];
   function paintAtmosphere(t){
@@ -198,7 +228,7 @@
     // Slow, individually drifting, tiny painted leaf silhouettes.
     for(const p of leaves){
       const q=mod(t*p.speed+p.phase,1),a=Math.min(1,q*6,(1-q)*5);
-      const x=p.x+q*p.drift+Math.sin(q*9+p.phase*6)*12,y=p.y+q*215;
+      const x=p.x+q*p.drift+Math.sin(q*9+p.phase*6)*12,y=p.y+q*285;
       const size=p.size*(.9+.13*Math.sin(q*12));
       ctx.save();ctx.globalAlpha=a*.78;ctx.translate(x,y);ctx.rotate(q*TAU+p.phase*TAU);
       ctx.fillStyle="#647638";polygon(ctx,[[-size,0],[-size*.45,-size*.63],[size*.3,-size*.46],[size,0],[size*.28,size*.48],[-size*.5,size*.42]]);ctx.fill();
@@ -220,7 +250,7 @@
     const k=Math.min(canvas.width/W,canvas.height/H);
     ctx.setTransform(k,0,0,k,(canvas.width-W*k)/2,(canvas.height-H*k)/2);
     ctx.imageSmoothingEnabled=true;
-    paintFoliage(t);paintPond(t);paintWaterfall(t);paintFire(t);paintAtmosphere(t);
+    paintFoliage(t);paintPond(t);paintWaterfall(t);paintFire(t);paintAtmosphere(t);paintButterflies(t);
   }
   function resize(){
     const r=map.getBoundingClientRect();
@@ -250,7 +280,7 @@
     }
   }
   toggle.addEventListener("click",()=>{
-    enabled=!enabled;try{localStorage.setItem("gmForestFx",enabled?"on":"off");}catch{}
+    enabled=!enabled;try{localStorage.setItem(storageKey,enabled?"on":"off");}catch{}
     updateButton();refresh();
   });
   document.addEventListener("visibilitychange",refresh);
@@ -260,10 +290,15 @@
   if("ResizeObserver" in window)new ResizeObserver(resize).observe(map);
   else window.addEventListener("resize",resize);
   updateButton();
+  // The leaves, butterflies, waterfall streaks and embers start immediately.
+  // If fetching/sampling the texture fails, those effects still animate.
   art.onload=()=>{
-    try{preparePond();prepareDetails();prepareFoliage();ready=true;resize();draw(clock);refresh();}
-    catch(err){console.warn("숲 배경 효과를 초기화하지 못했습니다.",err);enabled=false;updateButton();toggle.disabled=true;}
+    try{preparePond();}catch(err){pondWork=null;pondMask=null;glints=[];console.warn("연못 텍스처를 불러오지 못했습니다.",err);}
+    try{prepareDetails();}catch(err){waterfallBase=null;fireBase=null;console.warn("폭포/불꽃 텍스처를 불러오지 못했습니다.",err);}
+    try{prepareFoliage();}catch(err){console.warn("나뭇잎 텍스처 일부를 불러오지 못했습니다.",err);}
+    resize();draw(clock);refresh();
   };
-  art.onerror=()=>{enabled=false;updateButton();toggle.disabled=true;};
+  art.onerror=()=>{console.warn("숲 텍스처 로드 실패: 기본 애니메이션 유지");};
+  resize();draw(clock);refresh();
   art.src="./assets/secret-forest-v74.png";
 })();

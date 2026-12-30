@@ -268,34 +268,63 @@ function pixelCharacter(customAvatar = avatar, className = "") {
   `;
 }
 
-function saveAvatar() {
-  localStorage.setItem("guildAvatar", JSON.stringify(avatar));
-
-  if (window.guildFirebase) {
-    window.guildFirebase.saveProfile({
-      nickname: player,
-      avatar
-    }).catch(console.error);
-  }
-
-  renderDashboard();
+// All avatar slots use the same profile write. Purchased items are checked
+// against the authenticated user's wallet again before equipping.
+const gmBasicAvatarOptions={
+  hair:[["short","짧은 머리"],["long","긴 머리"],["curly","앞머리"]],
+  face:[["smile","😊 미소"],["cute","🥰 귀여움"],["calm","😐 무표정"]],
+  outfit:[["hoodie","후드"],["shirt","셔츠"],["sweater","니트"]],
+  hat:[["none","없음"],["cap","모자"],["crown","왕관"]],
+  glasses:[["none","없음"],["round","동그란 안경"],["black","선글라스"]]
+};
+let gmAvatarBusy=false,gmAvatarNotice="",gmAvatarError=false,gmAvatarRevision=0;
+function gmSetAvatarStatus(message,error=false){
+  gmAvatarNotice=message;gmAvatarError=error;
+  const status=$("#gmAvatarStatus");
+  if(status){status.textContent=message;status.classList.toggle("gm-avatar-error",error);}
 }
-
+async function gmCommitAvatar(next){
+  if(window.guildFirebase)await window.guildFirebase.saveProfile({nickname:player,avatar:next});
+  avatar=next;
+  localStorage.setItem("guildAvatar",JSON.stringify(avatar));
+}
+async function gmAvatarChange(operation){
+  if(gmAvatarBusy)throw new Error("다른 아이템을 장착하는 중이야. 잠시 기다려 줘.");
+  gmAvatarBusy=true;gmAvatarRevision++;
+  gmSetAvatarStatus("저장 중…");
+  document.querySelectorAll(".avatar-editor [data-type]").forEach(button=>button.disabled=true);
+  try{
+    const result=await operation();
+    gmSetAvatarStatus("장착 완료!");
+    return result;
+  }catch(error){
+    gmSetAvatarStatus("장착 실패: "+(error?.message||"다시 시도해 줘."),true);
+    throw error;
+  }finally{
+    gmAvatarBusy=false;renderDashboard();
+    window.dispatchEvent(new Event("gm-avatar-changed"));
+  }
+}
+function gmIsBasicOption(slot,value){
+  if(slot==="hairColor"||slot==="outfitColor"){
+    return (window.GangminiCharacter?.palettes?.[slot]||[[avatarDefaults[slot]]]).some(([hex])=>hex===value);
+  }
+  return (gmBasicAvatarOptions[slot]||[]).some(([v])=>v===value);
+}
 window.GangminiAvatarShop = {
   getAvatar: () => ({...avatar}),
   async equipItem(id, remove = false) {
-    const fb = window.guildFirebase;
-    const item = fb?.avatarCatalog?.find(i => i.id === id);
-    if (!item) throw new Error("아이템을 찾지 못했어.");
-    const wallet = await fb.getMyEconomy();
-    if (!wallet.ownedItems?.[id]) throw new Error("구매한 아이템만 장착할 수 있어.");
-    if (remove && avatar[item.slot] !== item.value) return wallet;
-    const next = {...avatar,[item.slot]:remove ? avatarDefaults[item.slot] : item.value};
-    await fb.saveProfile({nickname:player,avatar:next});
-    avatar = next;
-    localStorage.setItem("guildAvatar",JSON.stringify(avatar));
-    renderDashboard();
-    return wallet;
+    return gmAvatarChange(async()=>{
+      const fb = window.guildFirebase;
+      const item = fb?.avatarCatalog?.find(i => i.id === id);
+      if (!item) throw new Error("계정 연결 또는 아이템 정보를 확인해 줘.");
+      const wallet = await fb.getMyEconomy();
+      if (wallet?.ownedItems?.[id]!==true) throw new Error("구매한 아이템만 장착할 수 있어.");
+      if (remove && avatar[item.slot] !== item.value) return wallet;
+      const next = {...avatar,[item.slot]:remove ? avatarDefaults[item.slot] : item.value};
+      await gmCommitAvatar(next);
+      return wallet;
+    });
   }
 };
 
@@ -326,15 +355,47 @@ function gmColorOptions(slot) {
       swatch=({school:"#4c445a",suit:"#3b373f",armor:"#707683",dress:"#b495bf",leather:"#433f47",track:"#664677",robe:"#694976",tee:"#f2e9e1",zip:"#b497bf",work:"#856454",trench:"#b9976b",sailor:"#35516c",overalls:"#507b8a",astronaut:"#d9e1de"})[avatar.outfit]||hex;
       label="원래 색상";
     }
-    return `<button type="button" class="gm-color-swatch" data-type="${slot}" data-value="${escapeHTML(hex)}" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}" aria-pressed="${selected}" style="--swatch:${swatch}"><span></span><small>${escapeHTML(label)}</small></button>`;
+    return `<button type="button" class="gm-color-swatch" data-type="${slot}" data-value="${escapeHTML(hex)}" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}" aria-pressed="${selected}" ${gmAvatarBusy?"disabled":""} style="--swatch:${swatch}"><span></span><small>${escapeHTML(label)}</small></button>`;
   }).join("");
 }
+function gmAvatarOptions(slot){
+  const basic=gmBasicAvatarOptions[slot]||[];
+  const owned=(window.GangminiShop?.getOwnedAvatarItems?.()||[]).filter(item=>item.slot===slot);
+  const options=[...basic.map(([value,label])=>({value,name:label})),
+                 ...owned.filter(item=>!basic.some(([v])=>v===item.value))];
+  return options.map(item=>{
+    const selected=avatar[slot]===item.value,paid=Boolean(item.id);
+    return `<button type="button" class="gm-avatar-option${paid?" gm-owned-option":""}" data-type="${escapeHTML(slot)}" data-value="${escapeHTML(item.value)}"${paid?` data-item-id="${escapeHTML(item.id)}"`:""} aria-pressed="${selected}" ${gmAvatarBusy?"disabled":""}><span>${escapeHTML(item.name)}</span>${selected?'<small class="gm-equipped-option">✓ 장착 중</small>':paid?'<small>보유</small>':""}</button>`;
+  }).join("");
+}
+function gmScrollToProfile(){
+  let dashboard=$("#gm-profile");
+  if(!dashboard){renderDashboard();dashboard=$("#gm-profile");}
+  if(!dashboard)return;
+  if(dashboard.dataset.editing!=="true"){
+    dashboard.dataset.editing="true";
+    gmAvatarNotice="";gmAvatarError=false;
+    renderDashboard();
+  }
+  if(location.hash!=="#gm-profile")history.pushState(null,"","#gm-profile");
+  requestAnimationFrame(()=>dashboard.scrollIntoView({behavior:"instant",block:"start"}));
+}
+function gmNavClick(event,open){
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();open();
+}
+window.addEventListener("gm-avatar-inventory-changed",()=>{
+  if($(".guild-dashboard")?.dataset.editing==="true")renderDashboard();
+});
+$(".gm-nav-character")?.addEventListener("click",event=>gmNavClick(event,gmScrollToProfile));
+
 function renderDashboard() {
   let dashboard = document.querySelector(".guild-dashboard");
 
   if (!dashboard) {
     dashboard = document.createElement("section");
     dashboard.className = "guild-dashboard";
+    dashboard.id = "gm-profile";
 
     const stats = document.querySelector(".stats");
 
@@ -346,6 +407,7 @@ function renderDashboard() {
     }
   }
 
+  dashboard.id = "gm-profile";
   const isEditing = dashboard.dataset.editing === "true";
 
   dashboard.innerHTML = `
@@ -360,17 +422,19 @@ function renderDashboard() {
         <small>나만의 픽셀 캐릭터</small>
       </div>
 
-      <button id="editAvatarButton" class="avatar-edit-button">
+      <button type="button" id="editAvatarButton" class="avatar-edit-button" aria-controls="gmAvatarEditor" aria-expanded="${isEditing}">
         ${isEditing ? "꾸미기 닫기" : "아바타 꾸미기"}
       </button>
     </div>
 
-    <div class="avatar-editor" ${isEditing ? "" : "hidden"}>
+    <div id="gmAvatarEditor" class="avatar-editor" ${isEditing ? "" : "hidden"}>
       <div class="avatar-editor-heading">
         <div>
           <span class="profile-label">AVATAR CUSTOMIZE</span>
           <h3>나만의 캐릭터 만들기</h3>
-          <p>상점에서 구매한 파츠는 인벤토리에서 장착할 수 있어.</p>
+          <p>기본 파츠와 상점에서 구매한 아이템을 선택해 장착할 수 있어.</p>
+          <p id="gmAvatarStatus" class="gm-avatar-status${gmAvatarError?" gm-avatar-error":""}" role="status" aria-live="polite">${escapeHTML(gmAvatarNotice)}</p>
+          ${window.GangminiShop?.isInventoryReady?.()?"":'<p class="gm-inventory-loading">보유 아이템을 불러오는 중…</p>'}
         </div>
       </div>
 
@@ -379,10 +443,8 @@ function renderDashboard() {
       </div>
 
       <h4>헤어스타일</h4>
-      <div class="avatar-options">
-        <button data-type="hair" data-value="short">짧은 머리</button>
-        <button data-type="hair" data-value="long">긴 머리</button>
-        <button data-type="hair" data-value="curly">앞머리</button>
+      <div class="avatar-options gm-part-options">
+        ${gmAvatarOptions("hair")}
       </div>
 
       <h4>헤어 컬러</h4>
@@ -391,17 +453,13 @@ function renderDashboard() {
       </div>
 
       <h4>표정</h4>
-      <div class="avatar-options">
-        <button data-type="face" data-value="smile">😊</button>
-        <button data-type="face" data-value="cute">🥰</button>
-        <button data-type="face" data-value="calm">😐</button>
+      <div class="avatar-options gm-part-options">
+        ${gmAvatarOptions("face")}
       </div>
 
       <h4>의상</h4>
-      <div class="avatar-options">
-        <button data-type="outfit" data-value="hoodie">후드</button>
-        <button data-type="outfit" data-value="shirt">셔츠</button>
-        <button data-type="outfit" data-value="sweater">니트</button>
+      <div class="avatar-options gm-part-options">
+        ${gmAvatarOptions("outfit")}
       </div>
 
       <h4>의상 컬러</h4>
@@ -410,17 +468,13 @@ function renderDashboard() {
       </div>
 
       <h4>모자</h4>
-      <div class="avatar-options">
-        <button data-type="hat" data-value="none">없음</button>
-        <button data-type="hat" data-value="cap">모자</button>
-        <button data-type="hat" data-value="crown">왕관</button>
+      <div class="avatar-options gm-part-options">
+        ${gmAvatarOptions("hat")}
       </div>
 
       <h4>안경</h4>
-      <div class="avatar-options">
-        <button data-type="glasses" data-value="none">없음</button>
-        <button data-type="glasses" data-value="round">동그란 안경</button>
-        <button data-type="glasses" data-value="black">선글라스</button>
+      <div class="avatar-options gm-part-options">
+        ${gmAvatarOptions("glasses")}
       </div>
     </div>
   `;
@@ -433,9 +487,16 @@ function renderDashboard() {
   };
 
   dashboard.querySelectorAll("[data-type]").forEach(button => {
-    button.onclick = () => {
-      avatar[button.dataset.type] = button.dataset.value;
-      saveAvatar();
+    button.onclick = async () => {
+      if(gmAvatarBusy)return;
+      const {type,value,itemId}=button.dataset;
+      if(avatar[type]===value)return;
+      try{
+        if(itemId)await window.GangminiAvatarShop.equipItem(itemId);
+        else if(gmIsBasicOption(type,value)){
+          await gmAvatarChange(()=>gmCommitAvatar({...avatar,[type]:value}));
+        }
+      }catch(error){console.warn("아바타 장착 오류:",error);}
     };
   });
 }
@@ -1105,8 +1166,9 @@ function connectGuildFirebase() {
     }
   });
 
+  const profileRevision=gmAvatarRevision;
   window.guildFirebase.getMyProfile().then(profile => {
-    if (profile?.avatar) {
+    if (profile?.avatar && profileRevision===gmAvatarRevision && !gmAvatarBusy) {
       avatar = {
         ...avatarDefaults,
         ...profile.avatar

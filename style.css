@@ -2322,3 +2322,24 @@ body.gm-cozy {
 .gm-cozy #forestFxToggle:disabled{opacity:.55;cursor:default}
 .gm-cozy #forestFxToggle + #forestGame{margin-left:0}
 @media(max-width:600px){.gm-cozy #lounge .forest-tools{gap:6px}.gm-cozy #forestFxToggle{font-size:10px;padding:5px 7px;min-height:29px}.gm-cozy #forestGame{font-size:11px;padding:7px 9px}}
+
+/* v7.8: free and purchased avatar choices in the same editor. */
+.gm-cozy .avatar-editor .gm-part-options{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:7px;
+}
+.gm-cozy .avatar-editor .gm-avatar-option{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;min-width:0;min-height:47px;padding:8px 7px;white-space:normal;
+  overflow-wrap:anywhere;text-align:center;line-height:1.25;
+}
+.gm-cozy .avatar-editor .gm-avatar-option small{font-size:10px;color:#667c60;font-weight:800}
+.gm-cozy .avatar-editor .gm-avatar-option[aria-pressed="true"]{
+  background:#e9daf7;border-color:#9a76c7;color:#57338c;box-shadow:0 0 0 1px #a180d0;
+}
+.gm-cozy .avatar-editor .gm-avatar-option .gm-equipped-option{color:#6b419d}
+.gm-cozy .avatar-editor .gm-avatar-option:disabled,.gm-cozy .avatar-editor .gm-color-swatch:disabled{cursor:wait;opacity:.6}
+.gm-cozy .avatar-editor .gm-avatar-status{font-weight:800;color:#477951;margin:0 0 10px}
+.gm-cozy .avatar-editor .gm-avatar-status:empty{display:none}
+.gm-cozy .avatar-editor .gm-avatar-status.gm-avatar-error{color:#b14464}
+.gm-cozy .avatar-editor .gm-inventory-loading{font-size:12px;color:#78668c}
+@media(max-width:550px){.gm-cozy .avatar-editor .gm-part-options{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.gm-cozy .avatar-editor .gm-avatar-option{font-size:11px}}

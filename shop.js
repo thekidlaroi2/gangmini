@@ -453,7 +453,7 @@
   const dayNow = () => Math.floor((Date.now() + 32400000) / 86400000);
   let wallet = null, busy = false, connected = false, initializing = false;
   let unsubscribe = null, tab = "shop", errorText = "", notice = "";
-  let panel, dialog, observer;
+  let panel, dialog, observer, ownedSignature=null;
   let page = 0, inventoryFilter = "all", lastLayout = "";
   const newIds = new Set(["hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
   function layout() {
@@ -597,6 +597,12 @@
     return `<p class="gm-status${errorText ? " gm-error" : ""}" role="status" aria-live="polite">${esc(errorText || notice)}</p>`;
   }
 
+  function publishOwnedItems(){
+    const sig=JSON.stringify(wallet?avatarCatalog.filter(isOwned).map(item=>item.id):null);
+    if(sig===ownedSignature)return;
+    ownedSignature=sig;
+    window.dispatchEvent(new Event("gm-avatar-inventory-changed"));
+  }
   function renderPanel() {
     ensureMounted();
     if (!panel) return;
@@ -621,6 +627,7 @@
       <div class="gm-equipped">장착 칭호: ${title ? titleHTML(title) : "없음"} <span>·</span> 연속 출석 ${wallet ? wallet.streak : 0}일</div>
       ${statusHTML()}`;
     updateProfileBadge();
+    publishOwnedItems();
   }
 
   function itemHTML(item) {
@@ -671,11 +678,19 @@
   function openTab(next) {
     if (tab !== next || !dialog?.open) { page = 0; inventoryFilter="all"; }
     tab = next;
-    errorText = ""; notice = "";
+    errorText = ""; notice = wallet?"":"코인 지갑을 불러오는 중…";
     renderDialog();
     if (!dialog.open) dialog.showModal();
   }
 
+  // Do the same thing as the small shop button, but scroll to its card first.
+  function openFromNavigation(){
+    ensureMounted();
+    if(!panel||!dialog)return;
+    if(location.hash!=="#gm-shop-panel")history.pushState(null,"","#gm-shop-panel");
+    panel.scrollIntoView({behavior:"instant",block:"start"});
+    openTab("shop");
+  }
   async function action(fn, successMessage) {
     if (busy || !wallet || !window.guildFirebase) return;
     busy = true; errorText = ""; notice = "처리 중…"; redraw();
@@ -764,6 +779,9 @@
     catalog: allItems.map(item => ({...item})),
     titleHTML: id => titleHTML(findTitle(id)),
     open: () => { if (wallet) openTab("shop"); },
+    openFromNavigation,
+    getOwnedAvatarItems: () => avatarCatalog.filter(isOwned).map(item=>({...item})),
+    isInventoryReady: () => Boolean(wallet),
     getEquippedTitle: () => findTitle(wallet?.equippedTitle)
   };
 
@@ -775,6 +793,11 @@
     });
     observer.observe(document.body, {childList:true,subtree:true});
     window.addEventListener("guild-firebase-ready", connect);
+    window.addEventListener("gm-avatar-changed",()=>{if(dialog?.open)renderDialog();});
+    document.querySelector(".gm-nav-shop")?.addEventListener("click",event=>{
+      if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();openFromNavigation();
+    });
     window.addEventListener("resize",()=>{
       if(!dialog?.open)return;
       const next=layout();
