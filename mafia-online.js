@@ -1,4 +1,4 @@
-/* GANGMINI · 실시간 마피아 V3 — 길드용 방장 진행 베타 */
+/* GANGMINI · 실시간 마피아 V4.8 — 대기실 복귀 선택 */
 import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
@@ -702,6 +702,8 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   const savedKey=()=> "guildMafiaOnlineRoom:"+uid;
   const saved=()=>{try{return code(localStorage.getItem(savedKey()));}catch{return "";}};
   const remember=id=>{try{localStorage.setItem(savedKey(),id);}catch{}};
+  const forget=id=>{try{if(saved()===id)localStorage.removeItem(savedKey());}catch{}};
+  let startupRestored=false;
   const safeAvatar=a=>{try{return root.GangminiCharacter?.render(a||{})||"👤";}catch{return "👤";}};
   const me=()=>active?.pub?.players?.[uid];
   const eligible=t=>Boolean(active?.view?.eligible?.[String(t)]);
@@ -871,7 +873,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function onClick(e){
     const b=e.target.closest("[data-action]");if(!b||b.disabled||!active)return;
     const a=active;
-    if(a.replay){const r=ref(db,"mafiaRooms/"+a.id);switch(b.dataset.action){case "replay-ready":runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid]||!a.rewardDone)return;room.players[uid].ready=!room.players[uid].ready;return room;},{applyLocally:false}).catch(report);break;case "replay-start":startRoom(a.id);break;case "replay-reward":claimReward(a);break;case "replay-leave":if(a.replayRoom?.hostUid===uid){alert("방장은 현재 재시작 대기실에서 방장 권한을 이전할 수 없어. 창을 닫고 재접속할 수 있어.");return;}if(confirm("방에서 나갈까?"))runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid])return;delete room.players[uid];if(room.hostUid===uid){const next=Object.keys(room.players)[0];if(!next)return null;room.hostUid=next;}return room;},{applyLocally:false}).then(x=>{if(x.committed){localStorage.removeItem(savedKey());dialog.close();}}).catch(report);break;case "close":dialog.close();break;}return;}
+    if(a.replay){const r=ref(db,"mafiaRooms/"+a.id);switch(b.dataset.action){case "replay-ready":runTransaction(r,room=>{if(!room||room.status!=="waiting"||!room.players?.[uid]||!a.rewardDone)return;room.players[uid].ready=!room.players[uid].ready;return room;},{applyLocally:false}).catch(report);break;case "replay-start":startRoom(a.id);break;case "replay-reward":claimReward(a);break;case "replay-leave":if(confirm("방에서 나갈까?")){b.disabled=true;leaveWaitingRoom(a.id).then(()=>{if(active===a)dialog.close();}).catch(report).finally(()=>{b.disabled=false;});}break;case "close":dialog.close();break;}return;}
     if(introRemaining(a.pub))return;
     switch(b.dataset.action){
       case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
@@ -1049,7 +1051,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(old?.exists()&&old.val().phase!=="ended"){await update(r,{status:"playing"});await openMatch(id);return;}
       const profiles=(await get(ref(db,"profiles"))).val()||{};
       const match=newMatch(lock.snapshot.val(),profiles,now());
-      await update(ref(db),{[path(id)]:match,["mafiaRooms/"+id+"/status"]:"playing",...(old?.exists()?{["mafiaMatchChat/"+id]:null}:{})});
+      await update(ref(db),{[path(id)]:match,["mafiaRooms/"+id+"/status"]:"playing",...((old?.exists()||lock.snapshot.val().lastCompletedAt)?{["mafiaMatchChat/"+id]:null}:{})});
       locked=false;remember(id);await openMatch(id);
     }catch(err){
       if(locked){
@@ -1077,6 +1079,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(id.length===6)waitUnsub=onValue(ref(db,"mafiaRooms/"+id),snap=>{if(waitId===id){waitRoom=snap.val();schedule();}},err=>console.error(err));
     }
     if(!roomEl||!waitRoom||waitRoom.roomId!==id||!waitRoom.players?.[uid])return;
+    remember(id);
     if(waitRoom.status==="playing"){
       if(active?.id!==id&&!opening&&roomEl.dataset.onlineOpened!==id){roomEl.dataset.onlineOpened=id;openMatch(id).catch(err=>{console.error(err);});}
       return;
@@ -1136,15 +1139,128 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     });
     const header=D.querySelector(".topbar");if(header)header.after(panel);else D.body.prepend(panel);
   }
+  // A saved room is a membership, not permission to open stale game data.
+  async function leaveWaitingRoom(id){
+    const loc=ref(db,"mafiaRooms/"+id);
+    await get(loc);
+    const result=await runTransaction(loc,room=>{
+      if(!room||!room.players?.[uid]||room.status!=="waiting")return;
+      delete room.players[uid];
+      const remaining=Object.entries(room.players);
+      if(!remaining.length)return null;
+      if(room.hostUid===uid){
+        remaining.sort((a,b)=>(Number(a[1].joinedAt)||0)-(Number(b[1].joinedAt)||0)||a[0].localeCompare(b[0]));
+        room.hostUid=remaining[0][0];
+        room.hostNickname=remaining[0][1].nickname||"플레이어";
+      }
+      return room;
+    },{applyLocally:false});
+    if(!result.committed&&result.snapshot.val()?.players?.[uid]){
+      throw Error("이미 게임이 시작되었거나 방 상태가 바뀌었어. 대기실 돌아가기를 선택해 줘.");
+    }
+    forget(id);
+  }
+  async function openSavedLobby(id){
+    const room=(await get(ref(db,"mafiaRooms/"+id))).val();
+    if(!room?.players?.[uid]){forget(id);return;}
+    if(room.status==="playing"){await openMatch(id);return;}
+    if(room.status==="waiting"&&room.lastCompletedAt){
+      // Old players use the replay lobby (and keep their reward); new arrivals
+      // may not be authorized to see the previous match.
+      let previous;
+      try{previous=(await get(ref(db,path(id)+"/public"))).val();}
+      catch(err){if(!/permission.denied/i.test(String(err.code||err.message)))throw err;}
+      if(previous?.phase==="ended"&&previous.createdAt===room.lastCompletedAt&&previous.players?.[uid]){
+        await openMatch(id);return;
+      }
+    }
+    if(!root.gmMafiaLobby?.reopen)throw Error("app.js 업데이트가 필요해.");
+    root.gmMafiaLobby.reopen(id);
+  }
+  async function collectPreviousReward(id,room){
+    if(!room?.lastCompletedAt)return;
+    let p;
+    try{p=(await get(ref(db,path(id)+"/public"))).val();}
+    catch(err){if(/permission.denied/i.test(String(err.code||err.message)))return;throw err;}
+    if(p?.phase!=="ended"||p.createdAt!==room.lastCompletedAt||!p.players?.[uid])return;
+    const view=(await get(ref(db,path(id)+"/views/"+uid))).val();
+    if(!view)return;
+    const reward={id,pub:p,view};
+    await claimReward(reward);
+    if(!reward.rewardDone)throw Error(reward.rewardStatus||"이전 게임 보상을 확인하지 못했어. 다시 시도해 줘.");
+  }
+  function showRoomReturn(id,room){
+    if(D.getElementById("gm-room-return"))return;
+    const d=D.createElement("dialog");
+    d.id="gm-room-return";d.setAttribute("aria-labelledby","gm-return-heading");
+    d.innerHTML=`<div class="gm-return-content"><p class="gm-return-icon" aria-hidden="true">↪</p><h2 id="gm-return-heading">대기실로 돌아갈까요?</h2><p>이전에 참가한 마피아 대기실이 있어요.</p><div class="gm-return-room"><small>방 코드</small><strong>${esc(id)}</strong><span>${Object.keys(room.players||{}).length}/8명 참가</span></div><div class="gm-return-actions"><button type="button" data-return="room">대기실 돌아가기</button><button type="button" data-return="home">홈으로 가기</button></div><p class="gm-return-note">홈으로 가면 기존 방에서 퇴장합니다.</p><p class="gm-return-error" role="status" aria-live="polite"></p></div>`;
+    if(!D.getElementById("gm-room-return-style")){
+      const s=D.createElement("style");s.id="gm-room-return-style";s.textContent=`
+      #gm-room-return{position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);box-sizing:border-box;background:#211824;color:#f6edf2;border:1px solid #634a5e;border-radius:20px;padding:26px;box-shadow:0 20px 70px #0009;overflow:auto}
+      #gm-room-return::backdrop{background:#09060dcc;backdrop-filter:blur(5px)}
+      #gm-room-return .gm-return-content{text-align:center}
+      #gm-room-return h2{font-size:23px;line-height:1.4;margin:8px 0 12px;color:#fff}
+      #gm-room-return p{margin:8px 0;color:#c7b6c8;font-size:14px;line-height:1.6}
+      #gm-room-return .gm-return-icon{font-size:34px;color:#ff8094;font-weight:800}
+      #gm-room-return .gm-return-room{display:grid;gap:5px;margin:20px 0;padding:14px;background:#17111c;border:1px solid #49364b;border-radius:12px}
+      #gm-room-return .gm-return-room strong{font-size:26px;letter-spacing:.13em;color:#fff}
+      #gm-room-return .gm-return-room small,#gm-room-return .gm-return-room span{font-size:12px;color:#c7b6c8}
+      #gm-room-return .gm-return-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      #gm-room-return button{background:#a51e3c!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:14px!important;font-weight:700;border:1px solid #c15369!important;border-radius:9px;padding:13px 6px;min-width:0;white-space:normal;cursor:pointer;opacity:1}
+      #gm-room-return button[data-return="home"]{background:#382b3c!important;border-color:#71596e!important}
+      #gm-room-return button:disabled{opacity:.55;cursor:wait}
+      #gm-room-return .gm-return-note{font-size:12px;margin-top:13px}
+      #gm-room-return .gm-return-error{color:#ff9aa9;font-size:13px;margin:0}
+      #gm-room-return .gm-return-error:not(:empty){margin-top:10px}
+      @media(max-width:360px){#gm-room-return{padding:18px}#gm-room-return .gm-return-actions{grid-template-columns:1fr}}
+      `;D.head.append(s);
+    }
+    D.body.append(d);
+    d.addEventListener("cancel",e=>e.preventDefault());
+    d.addEventListener("close",()=>d.remove(),{once:true});
+    const buttons=[...d.querySelectorAll("button")],status=d.querySelector(".gm-return-error");
+    let busy=false;
+    d.addEventListener("click",async e=>{
+      const b=e.target.closest("button[data-return]");if(!b||busy)return;
+      busy=true;buttons.forEach(x=>x.disabled=true);status.textContent="확인 중…";
+      try{
+        if(b.dataset.return==="room"){
+          await openSavedLobby(id);
+        }else{
+          const fresh=(await get(ref(db,"mafiaRooms/"+id))).val();
+          if(fresh?.players?.[uid]&&fresh.status==="waiting")await collectPreviousReward(id,fresh);
+          await leaveWaitingRoom(id);
+          root.gmMafiaLobby?.close();
+        }
+        d.close();
+      }catch(err){
+        console.error("대기실 복귀",err);status.textContent=err.message||"연결 오류가 발생했어. 다시 시도해 줘.";
+      }finally{busy=false;buttons.forEach(x=>x.disabled=false);}
+    });
+    d.showModal();
+  }
+  async function restoreSavedRoom(){
+    const id=saved();if(id.length!==6)return;
+    try{
+      const room=(await get(ref(db,"mafiaRooms/"+id))).val();
+      if(saved()!==id)return;
+      if(!room?.players?.[uid]){forget(id);return;}
+      if(room.status==="waiting"){showRoomReturn(id,room);return;}
+      if(room.status==="playing"){await openMatch(id);return;}
+      if(room.status==="starting")await openSavedLobby(id);
+    }catch(err){console.error("저장된 대기실 확인 실패",err);startupRestored=false;}
+  }
   function boot(){
     if(db||!root.guildFirebase?.uid)return;
     audio.panel();audio.phase("lobby");
     db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();installCoupon();
     onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
-    onValue(ref(db,".info/connected"),snap=>{connected=Boolean(snap.val());if(active)render();});
+    onValue(ref(db,".info/connected"),snap=>{
+      connected=Boolean(snap.val());if(active)render();
+      if(connected&&!startupRestored){startupRestored=true;restoreSavedRoom();}
+    });
     new MutationObserver(schedule).observe(D.body,{childList:true,subtree:true});
     schedule();
-    const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists())get(ref(db,"mafiaRooms/"+id)).then(r=>{if(r.val()?.players?.[uid])openMatch(id).catch(console.error);}).catch(console.error);}).catch(()=>{});}
   }
   D.addEventListener("visibilitychange",()=>{if(!D.hidden)clock();});
   root.addEventListener("guild-firebase-ready",boot);if(root.guildFirebase?.uid)boot();
