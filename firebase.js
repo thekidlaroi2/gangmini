@@ -12,7 +12,9 @@ import {
   push,
   query,
   limitToLast,
-  serverTimestamp
+  serverTimestamp,
+  runTransaction,
+  remove
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 import {
@@ -48,22 +50,23 @@ function cleanMessage(value) {
   return String(value || "").trim().slice(0, 300);
 }
 
+function cleanNickname(value) {
+  return String(value || "플레이어")
+    .trim()
+    .slice(0, 12) || "플레이어";
+}
+
 function chatPath(type, roomId) {
   if (type === "lobby") {
     return "chats/lobby";
   }
 
   if (type === "game") {
-    const allowedGames = [
-      "dice", "draw", "quiz", "word",
-      "number", "memory", "rps", "duel"
-    ];
-
-    if (!allowedGames.includes(roomId)) {
-      throw new Error("잘못된 게임 채팅방입니다.");
+    if (roomId !== "mafia") {
+      throw new Error("현재 이용할 수 있는 게임 채팅은 마피아뿐입니다.");
     }
 
-    return `chats/games/${roomId}`;
+    return "chats/games/mafia";
   }
 
   throw new Error("잘못된 채팅 종류입니다.");
@@ -75,8 +78,28 @@ function whisperPath(uidA, uidB) {
   }
 
   const ids = [uidA, uidB].sort();
-
   return `whispers/${ids[0]}/${ids[1]}`;
+}
+
+function cleanRoomId(value) {
+  const id = String(value || "").trim().toUpperCase();
+
+  if (!/^[A-Z0-9]{6}$/.test(id)) {
+    throw new Error("방 코드는 영문 또는 숫자 6자리입니다.");
+  }
+
+  return id;
+}
+
+function createRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let result = "";
+
+  for (let i = 0; i < 6; i++) {
+    result += chars[Math.floor(Math.random() * chars.length)];
+  }
+
+  return result;
 }
 
 /* ===== ANONYMOUS LOGIN ===== */
@@ -89,7 +112,9 @@ onAuthStateChanged(auth, async user => {
   if (!user) return;
 
   const uid = user.uid;
-  let nickname = localStorage.getItem("guildPlayer") || "플레이어";
+  let nickname = cleanNickname(
+    localStorage.getItem("guildPlayer")
+  );
 
   const myPresence = ref(db, `presence/${uid}`);
   const myProfile = ref(db, `profiles/${uid}`);
@@ -120,7 +145,6 @@ onAuthStateChanged(auth, async user => {
 
     async function sendMessage(type, roomId, message) {
       const text = cleanMessage(message);
-
       if (!text) return;
 
       const path = chatPath(type, roomId);
@@ -142,18 +166,17 @@ onAuthStateChanged(auth, async user => {
         limitToLast(50)
       );
 
-      return onValue(messagesQuery, snapshot => {
-        callback(snapshot.val() || {});
-      }, error => {
-        console.error("채팅 불러오기 오류:", error);
-      });
+      return onValue(
+        messagesQuery,
+        snapshot => callback(snapshot.val() || {}),
+        error => console.error("채팅 불러오기 오류:", error)
+      );
     }
 
     /* ===== WHISPER FUNCTIONS ===== */
 
     async function sendWhisper(otherUid, message) {
       const text = cleanMessage(message);
-
       if (!text) return;
 
       const path = whisperPath(uid, otherUid);
@@ -175,11 +198,173 @@ onAuthStateChanged(auth, async user => {
         limitToLast(50)
       );
 
-      return onValue(messagesQuery, snapshot => {
-        callback(snapshot.val() || {});
-      }, error => {
-        console.error("귓속말 불러오기 오류:", error);
+      return onValue(
+        messagesQuery,
+        snapshot => callback(snapshot.val() || {}),
+        error => console.error("귓속말 불러오기 오류:", error)
+      );
+    }
+
+    /* ===== MAFIA ROOM FUNCTIONS ===== */
+
+    // 방 생성
+    async function createMafiaRoom() {
+      let roomId;
+      let created = false;
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        roomId = createRoomCode();
+
+        const roomRef = ref(db, `mafiaRooms/${roomId}`);
+
+        const result = await runTransaction(roomRef, current => {
+          if (current !== null) return;
+
+          return {
+            roomId,
+            hostUid: uid,
+            hostNickname: nickname,
+            status: "waiting",
+            maxPlayers: 8,
+            createdAt: serverTimestamp(),
+            players: {
+              [uid]: {
+                uid,
+                nickname,
+                ready: true,
+                joinedAt: serverTimestamp()
+              }
+            }
+          };
+        });
+
+        if (result.committed) {
+          created = true;
+          break;
+        }
+      }
+
+      if (!created) {
+        throw new Error("방 생성에 실패했습니다. 다시 시도해 주세요.");
+      }
+
+      return roomId;
+    }
+
+    // 방 참가
+    async function joinMafiaRoom(inputRoomId) {
+      const roomId = cleanRoomId(inputRoomId);
+      const roomRef = ref(db, `mafiaRooms/${roomId}`);
+
+      const result = await runTransaction(roomRef, room => {
+        if (!room) return;
+
+        if (room.status !== "waiting") return;
+
+        room.players = room.players || {};
+
+        if (room.players[uid]) {
+          return room;
+        }
+
+        if (Object.keys(room.players).length >= 8) {
+          return;
+        }
+
+        room.players[uid] = {
+          uid,
+          nickname,
+          ready: false,
+          joinedAt: Date.now()
+        };
+
+        return room;
       });
+
+      if (!result.committed) {
+        throw new Error("방이 없거나 이미 시작했거나 인원이 가득 찼습니다.");
+      }
+
+      return roomId;
+    }
+
+    // 방 목록 실시간 감지
+    function listenMafiaRooms(callback) {
+      return onValue(
+        ref(db, "mafiaRooms"),
+        snapshot => {
+          const rooms = snapshot.val() || {};
+
+          const waitingRooms = Object.values(rooms)
+            .filter(room => room.status === "waiting")
+            .sort((a, b) => {
+              return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+          callback(waitingRooms);
+        },
+        error => console.error("마피아 방 목록 오류:", error)
+      );
+    }
+
+    // 특정 방 실시간 감지
+    function listenMafiaRoom(roomId, callback) {
+      const id = cleanRoomId(roomId);
+
+      return onValue(
+        ref(db, `mafiaRooms/${id}`),
+        snapshot => callback(snapshot.val()),
+        error => console.error("마피아 방 연결 오류:", error)
+      );
+    }
+
+    // 준비 상태 변경
+    async function setMafiaReady(roomId, ready) {
+      const id = cleanRoomId(roomId);
+      const roomRef = ref(db, `mafiaRooms/${id}`);
+
+      const result = await runTransaction(roomRef, room => {
+        if (!room || room.status !== "waiting") return;
+        if (!room.players || !room.players[uid]) return;
+
+        room.players[uid].ready = Boolean(ready);
+        return room;
+      });
+
+      if (!result.committed) {
+        throw new Error("준비 상태를 변경할 수 없습니다.");
+      }
+    }
+
+    // 방 나가기
+    async function leaveMafiaRoom(roomId) {
+      const id = cleanRoomId(roomId);
+      const roomRef = ref(db, `mafiaRooms/${id}`);
+
+      const result = await runTransaction(roomRef, room => {
+        if (!room || !room.players || !room.players[uid]) {
+          return room;
+        }
+
+        delete room.players[uid];
+
+        const remainingPlayers = Object.values(room.players);
+
+        if (remainingPlayers.length === 0) {
+          return null;
+        }
+
+        if (room.hostUid === uid) {
+          room.hostUid = remainingPlayers[0].uid;
+          room.hostNickname = remainingPlayers[0].nickname;
+        }
+
+        return room;
+      });
+
+      if (!result.committed) {
+        throw new Error("방에서 나가지 못했습니다.");
+      }
     }
 
     /* ===== PUBLIC FIREBASE FUNCTIONS ===== */
@@ -197,7 +382,7 @@ onAuthStateChanged(auth, async user => {
 
       /* 닉네임 변경 */
       async updateNickname(newNickname) {
-        nickname = String(newNickname || "플레이어").trim().slice(0, 12) || "플레이어";
+        nickname = cleanNickname(newNickname);
 
         localStorage.setItem("guildPlayer", nickname);
 
@@ -241,7 +426,7 @@ onAuthStateChanged(auth, async user => {
         return listenChat("lobby", null, callback);
       },
 
-      /* 게임별 채팅 */
+      /* 마피아 게임 채팅 */
       sendGameMessage(gameId, message) {
         return sendMessage("game", gameId, message);
       },
@@ -252,7 +437,15 @@ onAuthStateChanged(auth, async user => {
 
       /* 귓속말 */
       sendWhisper,
-      listenWhisper
+      listenWhisper,
+
+      /* 마피아 방 기능 */
+      createMafiaRoom,
+      joinMafiaRoom,
+      listenMafiaRooms,
+      listenMafiaRoom,
+      setMafiaReady,
+      leaveMafiaRoom
     };
 
     console.log("GUILD PLAY Firebase 연결 성공!");
