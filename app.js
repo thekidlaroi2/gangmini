@@ -545,6 +545,7 @@ $("#lobbyChatForm").onsubmit = async event => {
   }
 };
 
+let memberListSignature = null;
 function renderMembers(presence, profiles = {}) {
   forestRender(presence, profiles);
   const list = $("#chatMemberList");
@@ -555,11 +556,14 @@ function renderMembers(presence, profiles = {}) {
     .sort((a, b) => {
       if (a[0] === window.guildFirebase?.uid) return -1;
       if (b[0] === window.guildFirebase?.uid) return 1;
-      return 0;
+      return a[0].localeCompare(b[0]);
     });
 
   const count = $("#chatOnlineCount");
-  if (count) count.textContent = members.length;
+  if (count && count.textContent !== String(members.length)) count.textContent = String(members.length);
+  const signature = JSON.stringify(members.map(([uid, data]) => [uid, data.nickname || "플레이어", ...Object.keys(avatarDefaults).map(k => profiles[uid]?.avatar?.[k] ?? avatarDefaults[k])]));
+  if (signature === memberListSignature) return;
+  memberListSignature = signature;
 
   if (!members.length) {
     list.innerHTML = `<div class="dashboard-empty">접속자가 없어.</div>`;
@@ -1124,10 +1128,6 @@ function connectGuildFirebase() {
 
 window.addEventListener("guild-firebase-ready", connectGuildFirebase);
 
-if (window.guildFirebase) {
-  connectGuildFirebase();
-}
-
 renderDashboard();
 renderGamePortal();
 
@@ -1158,11 +1158,46 @@ function forestShowBubble(uid){
   if(!n||!b||b.until<=Date.now())return;
   let el=n.querySelector('.forest-bubble');
   if(!el){el=document.createElement('span');el.className='forest-bubble';n.append(el);}
-  el.textContent=b.text;
+  if(el.textContent!==b.text)el.textContent=b.text;
 }
 
+/* Position updates and avatar appearance are tracked independently. */
 let forestPos=null, forestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
 const forestMap=$("#forestMap"), forestActors=$("#forestActors");
+let forestSpriteSeq=0;
+const forestClamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+function forestLimit(x,y) {
+  // Keep characters within the open foreground and away from the pond and buildings.
+  y=forestClamp(y,42,94);
+  const edges=[[42,23,70],[50,12,78],[68,12,87],[80,17,85],[94,25,77]];
+  let i=1;while(i<edges.length-1&&y>edges[i][0])i++;
+  const a=edges[i-1],b=edges[i],t=(y-a[0])/(b[0]-a[0]);
+  return {x:forestClamp(x,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t),y};
+}
+function forestAvatar(n,av){
+  const sprite=n.firstElementChild;
+  sprite.innerHTML=pixelCharacter(av);
+  const svg=sprite.querySelector('svg');
+  if(!svg)return;
+  // Rig the existing layered avatar at the lower legs. Long robes and dresses
+  // keep their silhouette intact instead of splitting the fabric in half.
+  if(['robe','dress','trench'].includes(av.outfit))return;
+  const ns='http://www.w3.org/2000/svg', id='gm-forest-rig-'+(++forestSpriteSeq);
+  const make=(name,attrs={})=>{const el=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
+  const source=make('g',{id});
+  for(const child of [...svg.children])source.append(child);
+  const defs=make('defs');defs.append(source);
+  const clip=(suffix,x,y,w,h)=>{const el=make('clipPath',{id:id+suffix,clipPathUnits:'userSpaceOnUse'});el.append(make('rect',{x,y,width:w,height:h}));defs.append(el);};
+  clip('-upper',0,0,2048,1585);
+  clip('-left',0,1545,1024,503);
+  clip('-right',1024,1545,1024,503);
+  svg.append(defs);
+  const use=(cls,suffix)=>{const el=make('use',{href:'#'+id,class:cls});if(suffix)el.setAttribute('clip-path','url(#'+id+suffix+')');return el;};
+  svg.append(use('forest-rig-idle'));
+  const walk=make('g',{class:'forest-rig-walk'});
+  walk.append(use('forest-leg forest-leg-left','-left'),use('forest-leg forest-leg-right','-right'),use('forest-upper','-upper'));
+  svg.append(walk);svg.classList.add('forest-rig');
+}
 function forestRender(presence,profiles){
   if(!forestActors)return;
   const active=new Set();
@@ -1171,48 +1206,88 @@ function forestRender(presence,profiles){
     active.add(uid);
     const mine=uid===window.guildFirebase?.uid;
     const seed=[...uid].reduce((a,c)=>a+c.charCodeAt(0),0);
-    const raw=data.forest||{x:35+seed%31,y:72+seed%15,dir:1};
-    const pos={x:Math.max(5,Math.min(95,Number(raw.x)||50)),y:Math.max(32,Math.min(94,Number(raw.y)||80)),dir:raw.dir===-1?-1:1};
-    if(mine&&!forestPos){forestPos=pos;forestDirty=true;}
+    const raw=data.forest||{x:35+seed%31,y:66+seed%15,dir:1};
+    const pos={...forestLimit(Number(raw.x)||50,Number(raw.y)||75),dir:raw.dir===-1?-1:1};
+    if(mine&&!forestPos){forestPos={...pos};forestDirty=true;}
     let n=forestNodes.get(uid);
-    if(!n){n=document.createElement('div');n.className='forest-actor';n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';forestActors.append(n);forestNodes.set(uid,n);}
-    const av={...avatarDefaults,...profiles[uid]?.avatar};const sig=JSON.stringify(av);
-    if(n.dataset.avatar!==sig){n.dataset.avatar=sig;n.firstElementChild.innerHTML=pixelCharacter(av);}
-    n.querySelector(".forest-name").textContent=(data.nickname||'플레이어')+(mine?' · 나':'');
-    if(!mine){
-      const prev=n._forestPos;
-      if(prev && Math.hypot(prev.x-pos.x,prev.y-pos.y)>.05){
-        n.classList.add('remote-walking');clearTimeout(n._walkTimer);
-        n._walkTimer=setTimeout(()=>n.classList.remove('remote-walking'),300);
-      }
-      n._forestPos=pos;
+    if(!n){
+      n=document.createElement('div');n.className='forest-actor';
+      n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';
+      n._display={...pos};n._target={...pos};forestActors.append(n);forestNodes.set(uid,n);
     }
-    forestPaint(n,mine&&forestPos?forestPos:pos);
+    const av={...avatarDefaults,...profiles[uid]?.avatar};
+    const sig=JSON.stringify(Object.keys(avatarDefaults).map(k=>av[k]));
+    if(n.dataset.avatar!==sig){n.dataset.avatar=sig;forestAvatar(n,av);}
+    const name=n.querySelector(".forest-name"), label=(data.nickname||'플레이어')+(mine?' · 나':'');
+    if(name.textContent!==label)name.textContent=label;
+    if(!mine)n._target=pos;
+    else forestPaint(n,forestPos);
     forestShowBubble(uid);
   }
   for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);}
-  $('#forestStatus').textContent=window.guildFirebase?'숲에 연결됨':'연결 중…';
+  const status=$('#forestStatus');
+  if(window.guildFirebase&&status.textContent==='연결 중…')status.textContent='숲에 연결됨';
 }
-function forestPaint(n,p){n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);}
+function forestPaint(n,p){
+  n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);
+}
 const forestKeyMap={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!forestKeyMap[k]||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)||e.target.isContentEditable||modal.classList.contains('open')||document.activeElement!==forestMap)return;e.preventDefault();forestKeys.add(k);forestTarget=null;});
+function forestStop(){forestKeys.clear();forestTarget=null;}
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(!forestKeyMap[k]||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)||e.target.isContentEditable||modal.classList.contains('open')||document.querySelector('dialog[open]')||document.activeElement!==forestMap)return;
+  e.preventDefault();forestKeys.add(k);forestTarget=null;
+});
 window.addEventListener('keyup',e=>forestKeys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>{forestKeys.clear();forestTarget=null;});
-forestMap.addEventListener('blur',()=>forestKeys.clear());
-$('#lobbyChatInput').addEventListener('focus',()=>{forestKeys.clear();forestTarget=null;});
-$('#forestChatToggle').onclick=()=>{const panel=$('#forestChat'),collapsed=panel.classList.toggle('collapsed');$('#forestChatToggle').textContent=collapsed?'펼치기':'접기';$('#forestChatToggle').setAttribute('aria-expanded',String(!collapsed));};
-forestMap.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('#forestChat'))return;forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();forestTarget={x:Math.max(5,Math.min(95,(e.clientX-r.left)/r.width*100)),y:Math.max(32,Math.min(94,(e.clientY-r.top)/r.height*100))};});
+window.addEventListener('blur',forestStop);
+forestMap.addEventListener('blur',forestStop);
+$('#lobbyChatInput').addEventListener('focus',forestStop);
+function forestChatCollapse(collapsed){$('#forestChat').classList.toggle('collapsed',collapsed);$('#forestChatToggle').textContent=collapsed?'펼치기':'접기';$('#forestChatToggle').setAttribute('aria-expanded',String(!collapsed));}
+$('#forestChatToggle').onclick=()=>forestChatCollapse(!$('#forestChat').classList.contains('collapsed'));
+if(matchMedia('(max-width:600px)').matches)forestChatCollapse(true);
+forestMap.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('#forestChat'))return;
+  forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();
+  forestTarget=forestLimit((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);
+});
 $('#forestGame').onclick=()=>$('.game-grid [data-game="mafia"]')?.click();
 let forestTick=performance.now();
 function forestFrame(t){
-  const dt=Math.min(.05,(t-forestTick)/1000);forestTick=t;
+  const dt=Math.min(.05,Math.max(0,(t-forestTick)/1000));forestTick=t;
   if(forestPos&&window.guildFirebase){
-    let dx=0,dy=0;for(const k of forestKeys){dx+=forestKeyMap[k][0];dy+=forestKeyMap[k][1];}
-    if(forestTarget&&!dx&&!dy){dx=forestTarget.x-forestPos.x;dy=(forestTarget.y-forestPos.y)*forestMap.clientHeight/forestMap.clientWidth;if(Math.hypot(dx,dy)<.6){forestTarget=null;dx=dy=0;}}
-    const len=Math.hypot(dx,dy);const n=forestNodes.get(window.guildFirebase.uid);
-    if(len){const step=Math.min(18*dt,forestTarget?len:Infinity);forestPos.x=Math.max(5,Math.min(95,forestPos.x+dx/len*step));forestPos.y=Math.max(32,Math.min(94,forestPos.y+dy/len*step*forestMap.clientWidth/forestMap.clientHeight));if(dx)forestPos.dir=dx<0?-1:1;forestDirty=true;if(n)forestPaint(n,forestPos);}
-    if(n)n.classList.toggle('walking',!!len);
-    if(forestDirty&&!forestPending&&t-forestSent>180){forestDirty=false;forestPending=true;forestSent=t;window.guildFirebase.moveForest(forestPos.x,forestPos.y,forestPos.dir).catch(e=>{console.error(e);$('#forestStatus').textContent='이동 동기화 실패: '+(e.code||e.message);}).finally(()=>forestPending=false);}
-  }requestAnimationFrame(forestFrame);
+    if(modal.classList.contains('open')||document.querySelector('dialog[open]'))forestStop();
+    const aspect=Math.max(.2,forestMap.clientHeight/Math.max(1,forestMap.clientWidth));
+    let dx=0,dy=0;
+    for(const k of forestKeys){dx+=forestKeyMap[k][0];dy+=forestKeyMap[k][1];}
+    if(forestTarget&&!dx&&!dy){
+      dx=forestTarget.x-forestPos.x;dy=(forestTarget.y-forestPos.y)*aspect;
+      if(Math.hypot(dx,dy)<.20){forestTarget=null;dx=dy=0;}
+    }
+    const len=Math.hypot(dx,dy), local=forestNodes.get(window.guildFirebase.uid);
+    let moving=false;
+    if(len&&local){
+      const step=Math.min(20*dt,forestTarget?len:Infinity);
+      const next=forestLimit(forestPos.x+dx/len*step,forestPos.y+dy/len*step/aspect);
+      moving=Math.hypot(next.x-forestPos.x,(next.y-forestPos.y)*aspect)>.0001;
+      if(moving){Object.assign(forestPos,next);if(Math.abs(dx)>.01)forestPos.dir=dx<0?-1:1;forestDirty=true;forestPaint(local,forestPos);}
+      else if(forestTarget)forestTarget=null;
+    }
+    if(local)local.classList.toggle('walking',moving);
+    for(const [key,n] of forestNodes){
+      if(key===window.guildFirebase.uid)continue;
+      const a=n._display,b=n._target;if(!a||!b)continue;
+      const dist=Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
+      const f=dist<.07?1:Math.min(1,dt*13);
+      a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f;a.dir=b.dir;
+      n.classList.toggle('walking',dist>.12);
+      forestPaint(n,a);
+    }
+    if(forestDirty&&!forestPending&&t-forestSent>180){
+      forestDirty=false;forestPending=true;forestSent=t;
+      window.guildFirebase.moveForest(forestPos.x,forestPos.y,forestPos.dir).then(()=>{const el=$('#forestStatus');if(el.textContent!=='숲에 연결됨')el.textContent='숲에 연결됨';}).catch(e=>{console.error(e);$('#forestStatus').textContent='이동 동기화 실패: '+(e.code||e.message);}).finally(()=>forestPending=false);
+    }
+  }
+  requestAnimationFrame(forestFrame);
 }
 requestAnimationFrame(forestFrame);
+if(window.guildFirebase)connectGuildFirebase();
