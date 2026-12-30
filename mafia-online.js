@@ -750,6 +750,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const focus=D.activeElement?.matches?.("textarea[data-chat-input]");
     const players=Object.entries(pub.players).sort((x,y)=>x[1].id-y[1].id);
     const ended=pub.phase==="ended",dead=!own.alive,night=pub.phase==="night",vote=pub.phase==="vote",defense=pub.phase==="defense",verdict=pub.phase==="verdict",nominee=pub.players?.[pub.nomineeUid],hasTarget=Object.values(v.eligible||{}).some(Boolean);
+    const hideChat=night&&!dead&&!v.mafiaChat;
     const publicChat=a.channel==="public",writable=canSend(),latest=toArray(v.privateLog).slice(-1)[0];
     const targetName=players.find(([k,p])=>p.id===a.selection)?.[1].name;
     const submitted=a.submission?.target;
@@ -757,7 +758,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):a.channel==="mafia"?"마피아 팀 비밀 채팅 · 밤에만 대화 가능":"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.8 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.9 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>${esc(a.rewardStatus||"보상 지급 확인 중…")}</p></div>`:""}
       <div class="gmp-controls">
@@ -766,7 +767,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
 
         ${isHost()&&!ended?`<button type="button" data-action="advance" ${connected?"":"disabled"}>${night?"밤 결과 확인":vote?"투표 결과 확인":defense?"반론 종료":verdict?"찬반 결과 확인":"투표 시작"}</button>`:""}
        </div></div>
-       <nav class="gmp-mobile-tabs" aria-label="게임 화면">${["board","chat","info"].map((key,i)=>`<button type="button" data-action="view" data-view="${key}" aria-pressed="${a.mobile===key}">${["게임판",dead?"사망자 채팅":"채팅","내 정보"][i]}</button>`).join("")}</nav>
+       <nav class="gmp-mobile-tabs" aria-label="게임 화면">${["board","chat","info"].map((key,i)=>hideChat&&key==="chat"?"":`<button type="button" data-action="view" data-view="${key}" aria-pressed="${a.mobile===key}">${["게임판",dead?"사망자 채팅":"채팅","내 정보"][i]}</button>`).join("")}</nav>
       </div>
       <div class="gmp-workspace" data-view="${a.mobile}" data-info-open="${a.info}">
        <section class="gmp-board" aria-label="플레이어"><div class="gmp-boardhead"><h3>참가자 8명</h3><small>생존 ${players.filter(([,p])=>p.alive).length} · 탈락 ${players.filter(([,p])=>!p.alive).length}</small></div>
@@ -777,7 +778,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
         }).join("")}</div></section>
         <div class="gmp-bottom">
          <aside class="gmp-info"><div class="gmp-info-top"><div class="gmp-avatar">${safeAvatar(own.avatar)}</div><div class="gmp-info-copy"><h3>내 정보</h3><strong>${esc(own.name)}</strong><small class="gmp-role-${r.team==="mafia"?"evil":"good"}">${r.icon} ${r.name} · ${r.team==="mafia"?"마피아 팀":"시민 팀"}</small></div></div><p>${esc(r.help)}</p><section class="gmp-box gmp-private"><h3>내 능력 결과 · 비공개</h3><div class="gmp-log">${toArray(v.privateLog).map(x=>`<p><small>${x.day}일</small> · ${esc(x.text)}</p>`).join("")}</div></section></aside>
-         <aside class="gmp-chat-panel" aria-label="게임 채팅" data-channel="${a.channel}"><div class="gmp-chat-head"><h3>${publicChat?"💬 생존자 채팅":a.channel==="mafia"?"🔪 마피아 비밀 채팅":"👻 사망자 채팅"}</h3><div class="gmp-chat-tools"><button class="gmp-expand" type="button" data-action="info" aria-expanded="${a.info}">${a.info?"내 정보 닫기":"내 정보"}</button><div class="gmp-chat-tabs"><button type="button" data-action="channel" data-channel="public" aria-pressed="${publicChat}">생존자</button>${v.mafiaChat&&night&&!dead?`<button type="button" data-action="channel" data-channel="mafia" aria-pressed="${a.channel==="mafia"}">마피아</button>`:""}${dead?`<button type="button" data-action="channel" data-channel="dead" aria-pressed="${!publicChat}">사망자</button>`:""}</div></div></div>
+         <aside class="gmp-chat-panel" ${hideChat?'style="display:none!important"':""} aria-label="게임 채팅" data-channel="${a.channel}"><div class="gmp-chat-head"><h3>${publicChat?"💬 생존자 채팅":a.channel==="mafia"?"🔪 마피아 비밀 채팅":"👻 사망자 채팅"}</h3><div class="gmp-chat-tools"><button class="gmp-expand" type="button" data-action="info" aria-expanded="${a.info}">${a.info?"내 정보 닫기":"내 정보"}</button><div class="gmp-chat-tabs">${night&&!dead?"":`<button type="button" data-action="channel" data-channel="public" aria-pressed="${publicChat}">생존자</button>`}${v.mafiaChat&&night&&!dead?`<button type="button" data-action="channel" data-channel="mafia" aria-pressed="${a.channel==="mafia"}">마피아</button>`:""}${dead?`<button type="button" data-action="channel" data-channel="dead" aria-pressed="${!publicChat}">사망자</button>`:""}</div></div></div>
          <p class="gmp-chat-hint">${esc(hint)}</p><div class="gmp-private-preview"><strong>🔒 내 능력 결과</strong><span>${esc(latest?.text||"아직 결과가 없어.")}</span></div>
          <div class="gmp-chat-log" id="gm-online-messages" role="log" aria-live="polite">${logMarkup()}</div>
          <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
@@ -796,7 +797,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
       case "view":a.mobile=b.dataset.view;render();break;
       case "info":a.info=!a.info;render();break;
-      case "channel":if(b.dataset.channel==="mafia"&&(!a.view.mafiaChat||a.pub.phase!=="night"||!me().alive))return;if(b.dataset.channel==="dead"&&me().alive)return;a.channel=b.dataset.channel;render();break;
+      case "channel":if(me().alive&&a.pub.phase==="night"&&b.dataset.channel!=="mafia")return;if(b.dataset.channel==="mafia"&&(!a.view.mafiaChat||a.pub.phase!=="night"||!me().alive))return;if(b.dataset.channel==="dead"&&me().alive)return;a.channel=b.dataset.channel;render();break;
       case "target":if(eligible(b.dataset.id)){a.selection=Number(b.dataset.id);render();}break;
       case "submit-target":if(eligible(a.selection))submitTarget(String(a.selection));break;
       case "skip":submitTarget("skip");break;
@@ -911,7 +912,9 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       a.mobile=me().alive?(["day","defense","verdict"].includes(a.pub.phase)?"chat":"board"):"chat";
     }
     const mafiaAccess=me().alive&&a.view.mafiaChat&&a.pub.phase==="night";
-    if(mafiaAccess&&!a.mafiaOff){a.channel="mafia";a.mobile="chat";a.mafiaOff=onValue(query(ref(db,chatPath(a.id,"mafia")),limitToLast(250)),snap=>{if(active===a){a.chats.mafia=snap.val()||{};if(a.channel==="mafia")refreshLog();}},console.error);}
+    if(mafiaAccess&&a.channel!=="mafia"){a.channel="mafia";a.mobile="chat";}
+    if(mafiaAccess&&!a.mafiaOff){a.mafiaOff=onValue(query(ref(db,chatPath(a.id,"mafia")),limitToLast(250)),snap=>{if(active===a){a.chats.mafia=snap.val()||{};if(a.channel==="mafia")refreshLog();}},console.error);}
+    if(!mafiaAccess&&me().alive&&a.pub.phase==="night"&&a.mobile==="chat")a.mobile="board";
     if(!mafiaAccess&&a.mafiaOff){a.mafiaOff();a.mafiaOff=null;a.chats.mafia={};if(a.channel==="mafia")a.channel="public";}
     if(!me().alive&&!a.ghostOff){
       a.channel="dead";a.mobile="chat";
@@ -928,7 +931,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(!p.exists()||!v.exists())throw Error("참가한 게임이 없거나 아직 시작 전이야.");
       stop();installStyle();remember(id);
       if(D.querySelector("#modal.open"))D.querySelector("#closeModal")?.click();
-      const a=active={id,pub:p.val(),view:v.val(),revision:null,inputRev:null,mobile:"board",channel:"public",info:false,chats:{public:{},dead:{}},drafts:{public:"",dead:""},offs:[],pending:false};
+      const a=active={id,pub:p.val(),view:v.val(),revision:null,inputRev:null,mobile:"board",channel:"public",info:false,chats:{public:{},dead:{},mafia:{}},drafts:{public:"",dead:"",mafia:""},offs:[],pending:false};
       if(!dialog.open)dialog.showModal();
       wireHost(a);
       a.offs.push(onValue(ref(db,path(id)+"/public"),snap=>{if(active===a){a.pub=snap.val();maybeRender(a);}},err=>console.error(err)));
