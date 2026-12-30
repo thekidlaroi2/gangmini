@@ -766,7 +766,7 @@ function renderWaitingRoom(room) {
   gameBody.innerHTML = `
     <div class="game-ui mafia-waiting-room">
       <div class="mafia-room-header">
-        <span class="eyebrow">GUILD PLAY / MAFIA</span>
+        <span class="eyebrow">GANGMINI / MAFIA</span>
         <h3>게임 대기실</h3>
         <p>친구들에게 방 코드를 공유해 줘.</p>
       </div>
@@ -883,7 +883,7 @@ function connectGuildFirebase() {
 
   firebaseConnected = true;
 
-  console.log("GUILD PLAY 연결 완료");
+  console.log("GANGMINI 연결 완료");
 
   startLobbyChat();
 
@@ -935,4 +935,4 @@ if (window.guildFirebase) {
 renderDashboard();
 renderGamePortal();
 
-console.log("GUILD PLAY 준비 완료");
+console.log("GANGMINI 준비 완료");
