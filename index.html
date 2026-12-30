@@ -8,14 +8,14 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=6.1">
+  <link rel="stylesheet" href="style.css?v=6.2">
 </head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v5.6</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v6.2</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games">게임</a>
@@ -177,10 +177,10 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=6.1"></script>
-<script type="module" src="app.js?v=6.1"></script>
+<script type="module" src="firebase.js?v=6.2"></script>
+<script type="module" src="app.js?v=6.2"></script>
 <script src="shop.js?v=7" defer></script>
-<script type="module" src="mafia-online.js?v=6.1"></script>
+<script type="module" src="mafia-online.js?v=6.2"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
@@ -256,12 +256,12 @@ function mountAccount(){
  const api=window.guildFirebase;let busy=false;
  const errors={'auth/credential-already-in-use':'이미 연결된 계정입니다. 로그인 메뉴에서 기존 계정으로 로그인하세요. 현재 캐릭터는 자동 이전되지 않습니다.','auth/email-already-in-use':'이미 가입된 이메일입니다. 로그인해 주세요.','auth/invalid-credential':'이메일 또는 비밀번호를 확인해 주세요.','auth/popup-closed-by-user':'로그인 창이 닫혔습니다.','auth/invalid-email':'이메일 주소를 확인해 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 합니다.'};
  function view(page='home'){
- const a=api.account();d.innerHTML=`<header><h2>${page==='home'?'GANGMINI 계정':page==='register'?'회원가입':'로그인'}</h2><button type="button" data-page="close" aria-label="닫기">×</button></header><p class="gm-account-desc"></p>`;
- d.querySelector('.gm-account-desc').textContent=page==='home'?(a.anonymous?'현재 캐릭터 · 미연동 계정':a.email||'연동된 계정'):page==='register'?'현재 캐릭터와 아이템을 유지하며 가입합니다.':'기존 계정으로 접속합니다.';
- d.insertAdjacentHTML('beforeend',page==='home'?`<div class="gm-account-actions"><button data-mode="googleLink" class="gm-google" ${a.anonymous?'':'disabled'}>Google 계정 연동</button><div class="gm-account-pair"><button data-page="register" ${a.anonymous?'':'disabled'}>회원가입</button><button data-page="login">로그인</button></div><button data-mode="logout" class="gm-logout">로그아웃</button></div>`:`<form class="gm-account-form"><input type="email" required placeholder="이메일 주소" autocomplete="email"><input type="password" required minlength="6" placeholder="비밀번호 (6자 이상)" autocomplete="${page==='register'?'new-password':'current-password'}">${page==='register'?'<input type="password" required minlength="6" placeholder="비밀번호 확인" autocomplete="new-password">':''}<button type="submit">${page==='register'?'가입하기':'로그인'}</button></form>${page==='login'?'<button class="gm-google" data-mode="googleLogin">Google 로그인</button>':''}<button data-page="home" class="gm-logout">뒤로</button>`);
+ const a=api.account();d.innerHTML=`<header><h2>${page==='home'?'GANGMINI 계정':page==='register'?'회원가입':page==='link'?'웹사이트 계정 연동':'로그인'}</h2><button type="button" data-page="close" aria-label="닫기">×</button></header><p class="gm-account-desc"></p>`;
+ d.querySelector('.gm-account-desc').textContent=page==='home'?(a.anonymous?'현재 캐릭터 · 미연동 계정':a.email||'연동된 계정'):page==='register'?'현재 캐릭터와 아이템을 유지하며 가입합니다.':page==='link'?'기존 이메일 계정으로 전환합니다. 현재 캐릭터 데이터와 자동 병합되지 않습니다.':'기존 계정으로 접속합니다.';
+ d.insertAdjacentHTML('beforeend',page==='home'?`<div class="gm-account-actions"><button data-mode="googleLink" class="gm-google" ${a.anonymous?'':'disabled'}>Google 계정 연동</button><button data-page="link">웹사이트 계정 연동</button><div class="gm-account-pair"><button data-page="register" ${a.anonymous?'':'disabled'}>회원가입</button><button data-page="login">로그인</button></div><button data-mode="logout" class="gm-logout">로그아웃</button></div>`:`<form class="gm-account-form"><input type="email" required placeholder="이메일 주소" autocomplete="email"><input type="password" required minlength="6" placeholder="비밀번호 (6자 이상)" autocomplete="${page==='register'?'new-password':'current-password'}">${page==='register'?'<input type="password" required minlength="6" placeholder="비밀번호 확인" autocomplete="new-password">':''}<button type="submit">${page==='register'?'가입하기':page==='link'?'연동하기':'로그인'}</button></form>${page==='login'?'<button class="gm-google" data-mode="googleLogin">Google 로그인</button>':''}<button data-page="home" class="gm-logout">뒤로</button>`);
  d.insertAdjacentHTML('beforeend','<p role="status" aria-live="polite"></p>');d.querySelector('form')?.addEventListener('submit',e=>{e.preventDefault();const inputs=[...e.target.querySelectorAll('input')];if(page==='register'&&inputs[1].value!==inputs[2].value){d.querySelector('[role=status]').textContent='비밀번호가 일치하지 않습니다.';return;}run(page,inputs[0].value,inputs[1].value);});
  }
- async function run(mode,email='',password=''){if(busy)return;if(['login','googleLogin','logout'].includes(mode)&&api.account().anonymous&&!confirm('현재 미연동 캐릭터 데이터는 자동 이전되지 않으며 다시 접근하지 못할 수 있습니다. 계속할까요?'))return;busy=true;const status=d.querySelector('[role=status]');status.textContent='처리 중…';try{await api.accountAction(mode,email,password);}catch(e){status.textContent=errors[e.code]||'계정 처리 실패: '+(e.code||e.message);}finally{busy=false;}}
+ async function run(mode,email='',password=''){if(busy)return;if(['login','link','googleLogin','logout'].includes(mode)&&api.account().anonymous&&!confirm('현재 미연동 캐릭터 데이터는 자동 이전되지 않으며 다시 접근하지 못할 수 있습니다. 계속할까요?'))return;busy=true;const status=d.querySelector('[role=status]');status.textContent='처리 중…';try{await api.accountAction(mode==='link'?'login':mode,email,password);}catch(e){status.textContent=errors[e.code]||'계정 처리 실패: '+(e.code||e.message);}finally{busy=false;}}
  d.onclick=e=>{const btn=e.target.closest('button');if(!btn||busy)return;const page=btn.dataset.page;if(page==='close')d.close();else if(page)view(page);else if(btn.dataset.mode)run(btn.dataset.mode);};view();d.showModal();};
 }
 window.addEventListener('guild-firebase-ready',mountAccount);if(window.guildFirebase)mountAccount();

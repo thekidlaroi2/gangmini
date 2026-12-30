@@ -799,7 +799,7 @@ function renderRoomList(rooms) {
   }
 
   container.innerHTML = rooms.map(room => {
-    const players = Object.values(room.players || {});
+    const players = Object.entries(room.players || {}).map(([uid, player]) => ({...player, uid}));
     const full = players.length >= 12;
     const self=window.guildFirebase?.uid,own=room.hostUid===self,blocked=Boolean(room.kicked?.[self]);
 
@@ -927,7 +927,7 @@ function renderWaitingRoom(room) {
     return;
   }
 
-  const players = Object.values(room.players || {});
+  const players = Object.entries(room.players || {}).map(([uid, player]) => ({...player, uid}));
   const isHost = room.hostUid === window.guildFirebase.uid;
   const myPlayer = room.players?.[window.guildFirebase.uid];
 
