@@ -132,24 +132,39 @@ function pixelCharacter(customAvatar = avatar, className = "") {
   const outline = "#35263d";
 
   // 머리 뒤쪽
-  const hairBack = {
-    short: `
-      <path d="M24 53 H21 V38 H25 V28 H34 V20 H46 V16 H79 V20 H91 V28 H99 V40 H103 V62 H99 V80 H91 V88 H35 V81 H27 V67 H24 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-    `,
-    long: `
-      <path d="M23 52 H20 V34 H25 V24 H35 V17 H48 V14 H80 V18 H93 V26 H101 V42 H105 V104 H99 V115 H88 V108 H84 V76 H43 V108 H37 V116 H25 V105 H21 V75 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-    `,
-    curly: `
-      <path d="M22 54 H18 V39 H22 V27 H31 V19 H44 V13 H61 V16 H79 V20 H94 V29 H101 V43 H105 V60 H100 V81 H91 V91 H31 V82 H23 Z"
-        fill="${hair}" stroke="${outline}" stroke-width="3"/>
-      <rect x="27" y="20" width="15" height="13" fill="${hair}"/>
-      <rect x="43" y="14" width="16" height="12" fill="${hair}"/>
-      <rect x="64" y="15" width="16" height="12" fill="${hair}"/>
-      <rect x="83" y="23" width="13" height="13" fill="${hair}"/>
-    `
-  };
+  
+const hairBack = {
+  short: `
+    <!-- 짧은 단발: 귀 아래로 길어지지 않는 형태 -->
+    <path d="M28 56 L25 43 L29 29 L39 20 L54 16 L73 17 L87 24 L96 37 L99 53 L95 68 L91 76 L84 70 L83 48 L75 37 L60 33 L44 36 L34 47 L34 70 L28 76 L24 67 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <path d="M32 37 L41 26 L56 21 L71 23"
+      fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="3"/>
+  `,
+
+  long: `
+    <!-- 긴 머리: 어깨 아래까지 내려오는 양쪽 머리카락 -->
+    <path d="M25 57 L23 39 L29 27 L40 19 L55 15 L74 17 L89 25 L98 39 L101 57 L99 88 L102 105 L94 112 L84 106 L82 79 L76 58 L43 58 L39 82 L38 107 L28 113 L20 105 L23 83 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <path d="M29 42 L40 27 L55 21 L72 23 L86 32"
+      fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="3"/>
+    <path d="M27 68 L27 99 M94 67 L95 98"
+      fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="3"/>
+  `,
+
+  curly: `
+    <!-- 곱슬머리: 둥근 컬이 겹쳐지는 독립적인 실루엣 -->
+    <path d="M25 55 L23 40 L30 28 L42 20 L57 16 L75 19 L89 27 L98 41 L101 57 L96 76 L88 82 L82 68 L80 51 L70 39 L56 35 L42 40 L34 52 L33 72 L26 81 L21 69 Z"
+      fill="${hair}" stroke="${outline}" stroke-width="3"/>
+    <circle cx="34" cy="29" r="8" fill="${hair}" stroke="${outline}" stroke-width="2"/>
+    <circle cx="49" cy="21" r="9" fill="${hair}" stroke="${outline}" stroke-width="2"/>
+    <circle cx="67" cy="21" r="9" fill="${hair}" stroke="${outline}" stroke-width="2"/>
+    <circle cx="84" cy="30" r="8" fill="${hair}" stroke="${outline}" stroke-width="2"/>
+    <rect x="43" y="18" width="8" height="3" fill="#ffffff" opacity=".2"/>
+    <rect x="65" y="17" width="7" height="3" fill="#ffffff" opacity=".16"/>
+  `
+};
+
 
   // 몸체와 다리: 목을 그리지 않고 머리가 어깨를 덮도록 구성
   const body = `
