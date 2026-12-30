@@ -689,7 +689,7 @@ function renderMembers(presence, profiles = {}) {
     };
 
     return `
-      <div class="chat-member">
+      <div class="chat-member" data-member-uid="${escapeHTML(uid)}">
         <div class="member-avatar">
           ${pixelCharacter(memberAvatar)}
         </div>
@@ -1249,37 +1249,109 @@ setInterval(()=>renderMembers(currentPresence,currentProfiles),30000);
 
 /* v7.0 Secret Forest */
 const forestNodes=new Map();
-const forestSeenChat=new Set(), forestBubbles=new Map();
-let forestChatReady=false;
+const forestSeenChat=new Set(), forestBubbles=new Map(),forestEmoteStates=new Map();
+const forestEmoteCatalog=Object.freeze({
+  hello:{icon:"👋",label:"안녕하세요!",message:"🌿 👋 안녕하세요!",tone:"hello",duration:4200},
+  heart:{icon:"💗",label:"좋아해요!",message:"🌿 💗 좋아해요!",tone:"heart",duration:4200},
+  cheer:{icon:"😆",label:"신나요!",message:"🌿 😆 신나요!",tone:"cheer",duration:4200},
+  dance:{icon:"♫",label:"춤추자!",message:"🌿 💃 춤추자!",tone:"dance",duration:6500},
+  photo:{icon:"📷",label:"사진 찍어요!",message:"🌿 📷 다 같이 사진 찍어요!",tone:"photo",duration:5000}
+});
+let forestChatReady=false,forestLastEmote=0;
+function forestEmoteFromText(text){
+  return Object.values(forestEmoteCatalog).find(e=>e.message===text)||null;
+}
 function forestReceiveChat(messages){
   const entries=Object.entries(messages||{}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
   for(const [id,m] of entries){
     if(forestSeenChat.has(id))continue;
     forestSeenChat.add(id);
     if(!forestChatReady||!m?.uid||!m.text)continue;
-    const bubble={text:String(m.text),until:Date.now()+5000};
-    forestBubbles.set(m.uid,bubble);
-    forestShowBubble(m.uid);
-    setTimeout(()=>{if(forestBubbles.get(m.uid)===bubble){forestBubbles.delete(m.uid);forestNodes.get(m.uid)?.querySelector('.forest-bubble')?.remove();}},5000);
+    const emote=forestEmoteFromText(m.text);
+    if(emote){
+      if(Number(m.createdAt)>0&&Date.now()-Number(m.createdAt)>15000)continue;
+      forestApplyEmote(m.uid,emote);
+    }else forestSetBubble(m.uid,{text:String(m.text),until:Date.now()+5000});
   }
   forestChatReady=true;
   while(forestSeenChat.size>200)forestSeenChat.delete(forestSeenChat.values().next().value);
 }
+function forestSetBubble(uid,bubble){
+  forestBubbles.set(uid,bubble);forestShowBubble(uid);
+  setTimeout(()=>{
+    if(forestBubbles.get(uid)===bubble){
+      forestBubbles.delete(uid);forestNodes.get(uid)?.querySelector(".forest-bubble")?.remove();
+    }
+  },Math.max(0,bubble.until-Date.now()));
+}
+function forestApplyEmote(uid,emote){
+  const until=Date.now()+emote.duration;
+  const state={tone:emote.tone,until};
+  forestEmoteStates.set(uid,state);
+  forestSetBubble(uid,{text:emote.icon+" "+emote.label,tone:emote.tone,until});
+  setTimeout(()=>{if(forestEmoteStates.get(uid)===state)forestEmoteStates.delete(uid);},emote.duration+100);
+}
 function forestShowBubble(uid){
   const n=forestNodes.get(uid), b=forestBubbles.get(uid);
   if(!n||!b||b.until<=Date.now())return;
-  let el=n.querySelector('.forest-bubble');
-  if(!el){el=document.createElement('span');el.className='forest-bubble';n.append(el);}
+  let el=n.querySelector(".forest-bubble");
+  if(!el){el=document.createElement("span");n.append(el);}
+  el.className="forest-bubble"+(b.tone?" forest-emote forest-emote-"+b.tone:"");
   if(el.textContent!==b.text)el.textContent=b.text;
+}
+function forestActionMessage(text){
+  const el=$("#forestActionStatus");if(!el)return;
+  el.textContent=text;
+  if(text)setTimeout(()=>{if(el.textContent===text)el.textContent="";},5500);
+}
+async function forestSendEmote(key){
+  const emote=forestEmoteCatalog[key],fb=window.guildFirebase;
+  if(!emote||!fb){forestActionMessage("숲에 연결될 때까지 기다려 줘.");return;}
+  if(Date.now()-forestLastEmote<1100)return;
+  forestLastEmote=Date.now();
+  try{await fb.sendLobbyMessage(emote.message);forestApplyEmote(fb.uid,emote);}
+  catch(error){forestActionMessage("감정표현 전송 실패: "+(error.message||"다시 시도해 줘."));}
 }
 
 /* Position updates and avatar appearance are tracked independently. */
-let forestPos=null, forestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
+let forestPos=null, forestTarget=null, forestRestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
+const forestRestSeats=[
+  {x:40.6,y:40.5},{x:45.8,y:39.4},{x:55.5,y:39.4},{x:60.7,y:40.5},{x:48.6,y:41.45},{x:53.0,y:41.45}
+];
+function forestRestSeat(pos){
+  return pos&&forestRestSeats.find(s=>Math.abs(Number(pos.x)-s.x)<.008&&Math.abs(Number(pos.y)-s.y)<.008)||null;
+}
+function forestPickRestSeat(){
+  if(!forestPos)return null;
+  const me=window.guildFirebase?.uid;
+  const available=forestRestSeats.filter(s=>![...Object.entries(currentPresence||{})].some(([uid,data])=>uid!==me&&data?.online&&Date.now()-Number(data.lastSeen||0)<3600000&&forestRestSeat(data.forest)===s));
+  return available.sort((a,b)=>Math.hypot(a.x-forestPos.x,a.y-forestPos.y)-Math.hypot(b.x-forestPos.x,b.y-forestPos.y))[0]||null;
+}
+function forestUpdateRestButton(){
+  const button=$("#forestRestButton");if(!button)return;
+  const resting=!!forestRestSeat(forestPos)&&!forestTarget;
+  const text=resting?"🔥 일어나기":forestRestTarget?"🔥 이동 중 · 취소":"🔥 모닥불에서 쉬기";
+  if(button.textContent!==text)button.textContent=text;
+  const pressed=String(resting||!!forestRestTarget);if(button.getAttribute("aria-pressed")!==pressed)button.setAttribute("aria-pressed",pressed);
+}
+function forestToggleRest(){
+  if(!forestPos||!window.guildFirebase){forestActionMessage("숲에 연결될 때까지 기다려 줘.");return;}
+  if(forestRestTarget){forestStop();forestUpdateRestButton();return;}
+  if(forestRestSeat(forestPos)){
+    forestKeys.clear();forestRestTarget=null;
+    forestTarget={x:forestPos.x,y:43.5};forestMap.focus({preventScroll:true});forestUpdateRestButton();return;
+  }
+  const seat=forestPickRestSeat();
+  if(!seat){forestActionMessage("모닥불 주변이 가득 찼어. 잠시 뒤 다시 시도해 줘.");return;}
+  forestMap.focus({preventScroll:true});forestKeys.clear();
+  forestRestTarget=seat;forestTarget={...seat};forestUpdateRestButton();
+}
 const forestMap=$("#forestMap"), forestActors=$("#forestActors");
 let forestSpriteSeq=0;
 const forestClamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function forestLimit(x,y) {
-  // Keep characters within the open foreground and away from the pond and buildings.
+  // The small open arc in front of the campfire is now walkable.
+  if(y<42&&x>=39&&x<=62)return {x:forestClamp(x,39,62),y:forestClamp(y,39,42)};
   y=forestClamp(y,42,94);
   const edges=[[42,23,70],[50,12,78],[68,12,87],[80,17,85],[94,25,77]];
   let i=1;while(i<edges.length-1&&y>edges[i][0])i++;
@@ -1335,7 +1407,7 @@ function forestAnimate(n,moving,dt){
     n._gait=0;
     return;
   }
-  if(!r.active){
+  if(!r.active||r.steps?.getAttribute('display')==='none'){
     r.active=true;
     if(r.steps){r.idle.setAttribute('display','none');r.steps.removeAttribute('display');}
   }
@@ -1354,6 +1426,42 @@ function forestAnimate(n,moving,dt){
     leg(r.left,900,stride);leg(r.right,1148,-stride);
   }
 }
+function forestPose(n,moving,dt,resting,uid){
+  const emote=forestEmoteStates.get(uid);
+  const liveEmote=emote&&emote.until>Date.now()?emote:null;
+  const dancing=!!liveEmote&&liveEmote.tone==="dance"&&!moving&&!resting;
+  const sitting=!!resting&&!moving;
+  const r=n._forestRig;
+  if(n._forestPose==="rest"&&(!sitting||n._poseRig!==r)&&r){r.active=true;forestAnimate(n,false,dt);}
+  if(sitting){
+    if(n._forestPose!=="rest"||n._poseRig!==r){
+      forestAnimate(n,false,dt);
+      if(r){
+        r.body.setAttribute("transform",r.steps?"translate(0 115)":"translate(0 180) translate(1024 1900) scale(1 .9) translate(-1024 -1900)");
+        if(r.steps){
+          r.idle.setAttribute("display","none");r.steps.removeAttribute("display");
+          r.left.setAttribute("transform","translate(900 "+r.hip+") rotate(22) scale(1 .55) translate(-900 "+(-r.hip)+")");
+          r.right.setAttribute("transform","translate(1148 "+r.hip+") rotate(-22) scale(1 .55) translate(-1148 "+(-r.hip)+")");
+        }
+      }
+    }
+    n._forestPose="rest";n._poseRig=r;
+  }else{
+    forestAnimate(n,moving||dancing,dt);
+    if(dancing&&r){
+      const phase=n._gait*Math.PI*2;
+      r.body.setAttribute("transform","translate("+ (Math.sin(phase)*76).toFixed(1)+" "+(-50-Math.abs(Math.cos(phase))*120).toFixed(1)+") rotate("+ (Math.sin(phase)*13).toFixed(1)+" 1024 1740)");
+    }else if(!moving&&r&&liveEmote&&(liveEmote.tone==="hello"||liveEmote.tone==="heart"||liveEmote.tone==="cheer")){
+      const time=Date.now()/1000;
+      r.body.setAttribute("transform","translate(0 "+(-Math.abs(Math.sin(time*8))*65).toFixed(1)+") rotate("+ (Math.sin(time*8)*4).toFixed(1)+" 1024 1800)");
+      r.active=true; // the normal idle path will reset the transform when the emote ends
+    }
+    n._forestPose=dancing?"dance":moving?"walk":"idle";n._poseRig=r;
+  }
+  n.classList.toggle("walking",moving);
+  n.classList.toggle("resting",sitting);
+  n.classList.toggle("dancing",dancing);
+}
 function forestRender(presence,profiles){
   if(!forestActors)return;
   const active=new Set();
@@ -1368,6 +1476,7 @@ function forestRender(presence,profiles){
     let n=forestNodes.get(uid);
     if(!n){
       n=document.createElement('div');n.className='forest-actor';
+      n.dataset.uid=uid;n.setAttribute("role","button");n.tabIndex=0;
       n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';
       n._display={...pos};n._target={...pos};forestActors.append(n);forestNodes.set(uid,n);
     }
@@ -1375,12 +1484,12 @@ function forestRender(presence,profiles){
     const sig=JSON.stringify(Object.keys(avatarDefaults).map(k=>av[k]));
     if(n.dataset.avatar!==sig){n.dataset.avatar=sig;forestAvatar(n,av);}
     const name=n.querySelector(".forest-name"), label=(data.nickname||'플레이어')+(mine?' · 나':'');
-    if(name.textContent!==label)name.textContent=label;
+    if(name.textContent!==label){name.textContent=label;n.setAttribute("aria-label",label+" 프로필");}
     if(!mine)n._target=pos;
     else forestPaint(n,forestPos);
     forestShowBubble(uid);
   }
-  for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);}
+  for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);forestEmoteStates.delete(uid);forestBubbles.delete(uid);}
   const status=$('#forestStatus');
   if(window.guildFirebase&&status.textContent==='연결 중…')status.textContent='숲에 연결됨';
 }
@@ -1388,22 +1497,23 @@ function forestPaint(n,p){
   n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);
 }
 const forestKeyMap={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
-function forestStop(){forestKeys.clear();forestTarget=null;}
+function forestStop(){forestKeys.clear();forestTarget=null;forestRestTarget=null;}
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(!forestKeyMap[k]||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)||e.target.isContentEditable||modal.classList.contains('open')||document.querySelector('dialog[open]')||document.activeElement!==forestMap)return;
-  e.preventDefault();forestKeys.add(k);forestTarget=null;
+  e.preventDefault();forestKeys.add(k);forestTarget=null;forestRestTarget=null;
 });
 window.addEventListener('keyup',e=>forestKeys.delete(e.key.toLowerCase()));
 window.addEventListener('blur',forestStop);
-forestMap.addEventListener('blur',forestStop);
+forestMap.addEventListener('blur',()=>forestKeys.clear());
 $('#lobbyChatInput').addEventListener('focus',forestStop);
 function forestChatCollapse(collapsed){$('#forestChat').classList.toggle('collapsed',collapsed);$('#forestChatToggle').textContent=collapsed?'펼치기':'접기';$('#forestChatToggle').setAttribute('aria-expanded',String(!collapsed));}
 $('#forestChatToggle').onclick=()=>forestChatCollapse(!$('#forestChat').classList.contains('collapsed'));
 if(matchMedia('(max-width:600px)').matches)forestChatCollapse(true);
 forestMap.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.target.closest('#forestChat'))return;
+  if(e.button!==0||e.target.closest("#forestChat,.forest-actor,[data-forest-control]"))return;
   forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();
+  forestKeys.clear();forestRestTarget=null;
   forestTarget=forestLimit((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);
 });
 $('#forestGame').onclick=()=>$('.game-grid [data-game="mafia"]')?.click();
@@ -1417,7 +1527,10 @@ function forestFrame(t){
     for(const k of forestKeys){dx+=forestKeyMap[k][0];dy+=forestKeyMap[k][1];}
     if(forestTarget&&!dx&&!dy){
       dx=forestTarget.x-forestPos.x;dy=(forestTarget.y-forestPos.y)*aspect;
-      if(Math.hypot(dx,dy)<.20){forestTarget=null;dx=dy=0;}
+      if(Math.hypot(dx,dy)<.20){
+        if(forestRestTarget){Object.assign(forestPos,forestRestTarget);forestDirty=true;}
+        forestRestTarget=null;forestTarget=null;dx=dy=0;
+      }
     }
     const len=Math.hypot(dx,dy), local=forestNodes.get(window.guildFirebase.uid);
     let moving=false;
@@ -1426,16 +1539,20 @@ function forestFrame(t){
       const next=forestLimit(forestPos.x+dx/len*step,forestPos.y+dy/len*step/aspect);
       moving=Math.hypot(next.x-forestPos.x,(next.y-forestPos.y)*aspect)>.0001;
       if(moving){Object.assign(forestPos,next);if(Math.abs(dx)>.01)forestPos.dir=dx<0?-1:1;forestDirty=true;forestPaint(local,forestPos);}
-      else if(forestTarget)forestTarget=null;
+      else if(forestTarget&&dt>0){forestTarget=null;forestRestTarget=null;}
     }
-    if(local)forestAnimate(local,moving,dt);
+    if(local){
+      forestPaint(local,forestPos);
+      forestPose(local,moving,dt,!!forestRestSeat(forestPos)&&!forestTarget,window.guildFirebase.uid);
+      forestUpdateRestButton();
+    }
     for(const [key,n] of forestNodes){
       if(key===window.guildFirebase.uid)continue;
       const a=n._display,b=n._target;if(!a||!b)continue;
       const dist=Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
       const f=dist<.07?1:Math.min(1,dt*13);
       a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f;a.dir=b.dir;
-      forestAnimate(n,dist>.12,dt);
+      forestPose(n,dist>.12,dt,dist<=.12&&!!forestRestSeat(b),key);
       forestPaint(n,a);
     }
     if(forestDirty&&!forestPending&&t-forestSent>180){
@@ -1445,5 +1562,204 @@ function forestFrame(t){
   }
   requestAnimationFrame(forestFrame);
 }
+
+/* v8.4: social interactions, shared lighting and group photos. */
+function forestOpenProfile(uid){
+  const data=currentPresence[uid];if(!data?.online||Date.now()-Number(data.lastSeen||0)>=3600000)return;
+  const mine=uid===window.guildFirebase?.uid,name=data.nickname||"플레이어";
+  const profile=currentProfiles[uid]||{};
+  const av={...avatarDefaults,...(mine?avatar:profile.avatar)};
+  const row=[...document.querySelectorAll("#chatMemberList .chat-member")].find(n=>n.dataset.memberUid===uid);
+  const level=row?.querySelector(".gm-level-mini")?.textContent?.trim()||"";
+  const dialog=$("#forestProfileDialog"),content=$("#forestProfileContent");
+  forestStop();
+  content.innerHTML='<div class="forest-profile-avatar">'+pixelCharacter(av)+'</div><div class="forest-profile-name">'+escapeHTML(name)+'</div>'+gmTitleSlot(uid)+(level?'<div class="forest-profile-level">'+escapeHTML(level)+'</div>':'')+'<p class="forest-profile-online">● 접속 중'+(mine?' · 나':'')+'</p><button type="button" id="forestProfileAction">'+(mine?'🐻 아바타 꾸미기':'💌 귓속말 보내기')+'</button>';
+  $("#forestProfileAction").onclick=()=>{
+    dialog.close();
+    if(mine){forestSetPhotoMode(false);gmScrollToProfile();}
+    else if(window.guildFirebase&&currentPresence[uid]?.online){forestSetPhotoMode(false);openWhisper(uid,name);}
+    else forestActionMessage("길드원이 오프라인 상태야.");
+  };
+  if(!dialog.open)dialog.showModal();
+}
+forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor&&!forestPhotoActive)forestOpenProfile(actor.dataset.uid);});
+forestActors.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const actor=e.target.closest(".forest-actor");if(actor&&!forestPhotoActive){e.preventDefault();forestOpenProfile(actor.dataset.uid);}}});
+$("#forestProfileClose").onclick=()=>$("#forestProfileDialog").close();
+$("#forestProfileDialog").addEventListener("close",()=>{$("#forestProfileContent").replaceChildren();});
+document.querySelectorAll("[data-forest-emote]").forEach(b=>b.onclick=()=>{forestSendEmote(b.dataset.forestEmote);forestMap.focus({preventScroll:true});});
+$("#forestRestButton").onclick=forestToggleRest;
+
+// Everybody sees the same ten-minute cycle when their clocks agree.
+const forestDaySmooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+function forestDayState(ms){
+  const s=((ms%600000)+600000)%600000/1000;
+  if(s<210)return {label:"☀️ 낮",night:0,warm:0};
+  if(s<270){const t=(s-210)/60;return {label:"🌇 노을",night:forestDaySmooth(t),warm:Math.sin(t*Math.PI)};}
+  if(s<510)return {label:"🌙 밤",night:1,warm:0};
+  const t=(s-510)/90;return {label:"🌤️ 새벽",night:1-forestDaySmooth(t),warm:Math.sin(t*Math.PI)*.65};
+}
+function forestDrawLights(ms=Date.now()){
+  const canvas=$("#forestLights"),phase=$("#forestPhase");
+  const state=forestDayState(ms);
+  if(phase.textContent!==state.label)phase.textContent=state.label;
+  phase.dataset.phase=state.night>.7?"night":state.warm>.1?"warm":"day";
+  const c=canvas.getContext("2d");if(!c)return;
+  const w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);
+  c.save();c.scale(w/1672,h/941);
+  if(state.warm>.001){
+    const sunset=c.createLinearGradient(0,0,1672,941);
+    sunset.addColorStop(0,"rgba(255,132,47,"+(.22*state.warm)+")");
+    sunset.addColorStop(1,"rgba(158,79,111,"+(.10*state.warm)+")");
+    c.fillStyle=sunset;c.fillRect(0,0,1672,941);
+  }
+  if(state.night>.001){
+    const dark=c.createLinearGradient(0,0,0,941);
+    dark.addColorStop(0,"rgba(15,28,68,"+(.69*state.night)+")");
+    dark.addColorStop(1,"rgba(27,42,77,"+(.49*state.night)+")");
+    c.fillStyle=dark;c.fillRect(0,0,1672,941);
+    // Light pools around the visible windows, lanterns and central campfire.
+    const lamps=[[168,153,95],[305,134,77],[113,286,97],[528,155,70],[848,269,125],[1069,148,76],[1195,194,100],[1320,123,89],[1510,441,82],[1410,785,85]];
+    c.globalCompositeOperation="destination-out";
+    for(const [x,y,r] of lamps){
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,"rgba(0,0,0,.88)");g.addColorStop(.36,"rgba(0,0,0,.45)");g.addColorStop(1,"rgba(0,0,0,0)");
+      c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+    c.globalCompositeOperation="source-over";
+    for(const [x,y,r] of lamps){
+      const g=c.createRadialGradient(x,y,0,x,y,r*.85);
+      g.addColorStop(0,"rgba(255,194,91,"+(.25*state.night)+")");g.addColorStop(1,"rgba(255,171,65,0)");
+      c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+  }
+  c.restore();
+}
+forestDrawLights();
+setInterval(()=>{if(!document.hidden)forestDrawLights();},1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)forestDrawLights();});
+
+let forestPhotoActive=false,forestPhotoShowNames=true,forestPhotoTicket=0,forestPhotoUrl=null;
+function forestSetPhotoMode(on){
+  forestPhotoActive=!!on;forestPhotoTicket++;
+  forestMap.classList.toggle("photo-mode",forestPhotoActive);
+  forestMap.classList.toggle("photo-no-names",forestPhotoActive&&!forestPhotoShowNames);
+  $("#forestPhotoTools").hidden=!forestPhotoActive;
+  $("#forestPhotoMode").setAttribute("aria-pressed",String(forestPhotoActive));
+  $("#forestPhotoMode").textContent=forestPhotoActive?"📷 사진 모드 종료":"📷 사진 모드";
+  $("#forestPhotoCountdown").hidden=true;
+  $("#forestPhotoShoot").disabled=false;
+  forestStop();
+  if(on){forestMap.focus({preventScroll:true});forestActionMessage("길드원들과 원하는 위치에 모인 뒤 3초 촬영을 눌러 줘.");}
+}
+$("#forestPhotoMode").onclick=()=>forestSetPhotoMode(!forestPhotoActive);
+$("#forestPhotoExit").onclick=()=>forestSetPhotoMode(false);
+$("#forestPhotoNames").onclick=()=>{
+  forestPhotoShowNames=!forestPhotoShowNames;
+  forestMap.classList.toggle("photo-no-names",!forestPhotoShowNames);
+  $("#forestPhotoNames").textContent=forestPhotoShowNames?"이름 숨기기":"이름 표시";
+  $("#forestPhotoNames").setAttribute("aria-pressed",String(forestPhotoShowNames));forestMap.focus({preventScroll:true});
+};
+$("#forestPhotoInvite").onclick=()=>{forestSendEmote("photo");forestMap.focus({preventScroll:true});};
+$("#forestPhotoClose").onclick=()=>$("#forestPhotoDialog").close();
+$("#forestPhotoDialog").addEventListener("close",()=>{
+  $("#forestPhotoPreview").removeAttribute("src");
+  $("#forestPhotoDownload").removeAttribute("href");
+  if(forestPhotoUrl){URL.revokeObjectURL(forestPhotoUrl);forestPhotoUrl=null;}
+});
+function forestPhotoCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+function forestPhotoImage(href){
+  return new Promise((resolve,reject)=>{
+    let url;try{url=new URL(href,document.baseURI);}catch(e){reject(e);return;}
+    if(url.origin!==location.origin&&!url.href.startsWith("data:image/")){reject(new Error("지원하지 않는 이미지 주소"));return;}
+    const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("사진용 이미지를 불러오지 못했어."));i.src=url.href;
+  });
+}
+function forestPhotoTransform(ctx,transform){
+  for(const match of (transform||"").matchAll(/([a-z]+)\(([^)]*)\)/gi)){
+    const a=match[2].trim().split(/[\s,]+/).map(Number);
+    if(match[1]==="translate")ctx.translate(a[0],a[1]||0);
+    else if(match[1]==="scale")ctx.scale(a[0],a[1]??a[0]);
+    else if(match[1]==="rotate"){const x=a[1]||0,y=a[2]||0;ctx.translate(x,y);ctx.rotate(a[0]*Math.PI/180);ctx.translate(-x,-y);}
+  }
+}
+function forestPhotoActorSnapshot(){
+  const map=forestMap.getBoundingClientRect();
+  const scaleX=1672/map.width,scaleY=941/map.height;
+  const rectOf=el=>{const r=el.getBoundingClientRect();return {x:(r.left-map.left)*scaleX,y:(r.top-map.top)*scaleY,w:r.width*scaleX,h:r.height*scaleY};};
+  return [...forestNodes.values()].map(n=>{
+    const sprite=n.querySelector(".forest-sprite"),name=n.querySelector(".forest-name"),rig=n._forestRig;
+    return {sprite:rectOf(sprite),name:rectOf(name),label:name.textContent,dir:Number(sprite.style.getPropertyValue("--face"))===-1?-1:1,z:Number(n.style.zIndex)||0,
+      layers:[...sprite.querySelectorAll("svg image")].map(i=>i.getAttribute("href")).filter(Boolean),
+      body:rig?.body.getAttribute("transform")||"",steps:!!rig?.steps&&rig.steps.getAttribute("display")!=="none",
+      left:rig?.left?.getAttribute("transform")||"",right:rig?.right?.getAttribute("transform")||"",hip:rig?.hip||1615};
+  }).sort((a,b)=>a.z-b.z);
+}
+async function forestCapturePhoto(){
+  const all=forestPhotoActorSnapshot(),showNames=forestPhotoShowNames;
+  const output=forestPhotoCanvas(1672,941),ctx=output.getContext("2d");
+  const overlays=["forestFx","forestLights"].map(id=>{
+    const canvas=$("#"+id),copy=forestPhotoCanvas(1672,941);
+    if(canvas.width&&canvas.height)copy.getContext("2d").drawImage(canvas,0,0,1672,941);
+    return copy;
+  });
+  // Copy layers and poses at shutter time, before waiting for image decoding.
+  const cache=new Map(),load=url=>{if(!cache.has(url))cache.set(url,forestPhotoImage(url));return cache.get(url);};
+  const [background,characters]=await Promise.all([
+    load("./assets/secret-forest-v74.png"),
+    Promise.all(all.map(async a=>{
+      if(!a.layers.length)throw new Error("캐릭터 준비가 끝난 뒤 다시 촬영해 줘.");
+      const imgs=await Promise.all(a.layers.map(load)),art=forestPhotoCanvas(512,512),c=art.getContext("2d");
+      c.imageSmoothingEnabled=false;
+      imgs.forEach(img=>{const size=Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height),w=512*(img.naturalWidth||img.width)/size,h=512*(img.naturalHeight||img.height)/size;c.drawImage(img,(512-w)/2,(512-h)/2,w,h);});
+      return art;
+    }))
+  ]);
+  ctx.drawImage(background,0,0,1672,941);
+  overlays.forEach(c=>ctx.drawImage(c,0,0));
+  all.forEach((a,index)=>{
+    const {x,y,w,h}=a.sprite,art=characters[index];
+    ctx.save();ctx.fillStyle="rgba(23,38,22,.27)";ctx.beginPath();ctx.ellipse(x+w/2,y+h*.93,w*.20,h*.046,0,0,2*Math.PI);ctx.fill();ctx.restore();
+    ctx.save();ctx.translate(x+(a.dir<0?w:0),y);ctx.scale(a.dir*w/2048,h/2048);ctx.imageSmoothingEnabled=false;
+    forestPhotoTransform(ctx,a.body);
+    const draw=()=>ctx.drawImage(art,0,0,2048,2048);
+    if(a.steps){
+      const piece=(x,y,w,h,t)=>{ctx.save();forestPhotoTransform(ctx,t);ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();draw();ctx.restore();};
+      piece(0,a.hip,1024,2048-a.hip,a.left);piece(1024,a.hip,1024,2048-a.hip,a.right);piece(0,0,2048,a.hip+48,"");
+    }else draw();
+    ctx.restore();
+    if(showNames&&a.label){
+      const font=Math.max(14,Math.min(25,a.name.h*.64));ctx.save();ctx.font="bold "+font+"px Jua, Noto Sans KR, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      const max=235,characters=[...a.label],lines=[];let line="";
+      for(const ch of characters){if(line&&ctx.measureText(line+ch).width>max-20){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);
+      const bw=Math.min(max,Math.max(...lines.map(s=>ctx.measureText(s).width))+18),bh=lines.length*(font+3)+10,cx=Math.max(bw/2+2,Math.min(1670-bw/2,x+w/2)),by=Math.max(2,Math.min(939-bh,a.name.y));
+      ctx.fillStyle="rgba(255,249,232,.94)";ctx.beginPath();ctx.roundRect(cx-bw/2,by,bw,bh,7);ctx.fill();
+      ctx.fillStyle="#344d39";lines.forEach((s,i)=>ctx.fillText(s,cx,by+5+font/2+i*(font+3)));ctx.restore();
+    }
+  });
+  return new Promise((resolve,reject)=>output.toBlob(b=>b?resolve(b):reject(new Error("PNG 저장에 실패했어.")),"image/png"));
+}
+async function forestTakePhoto(){
+  if(!forestPhotoActive||$("#forestPhotoShoot").disabled)return;
+  if(!forestNodes.size){forestActionMessage("숲에 연결된 다음 촬영해 줘.");return;}
+  const ticket=++forestPhotoTicket,button=$("#forestPhotoShoot"),count=$("#forestPhotoCountdown");
+  button.disabled=true;count.hidden=false;forestMap.focus({preventScroll:true});
+  // The countdown is local so no one else's movement or chat is interrupted.
+  try{
+    for(let i=3;i>0;i--){if(ticket!==forestPhotoTicket||!forestPhotoActive)return;count.textContent=String(i);await new Promise(r=>setTimeout(r,1000));}
+    if(ticket!==forestPhotoTicket||!forestPhotoActive)return;
+    count.textContent="📸";
+    const blob=await forestCapturePhoto();
+    if(ticket!==forestPhotoTicket||!forestPhotoActive)return;
+    if(forestPhotoUrl)URL.revokeObjectURL(forestPhotoUrl);
+    forestPhotoUrl=URL.createObjectURL(blob);
+    $("#forestPhotoPreview").src=forestPhotoUrl;
+    const link=$("#forestPhotoDownload");link.href=forestPhotoUrl;link.download="GANGMINI-forest-"+new Date().toISOString().replace(/[:.]/g,"-")+".png";
+    forestStop();$("#forestPhotoDialog").showModal();
+  }catch(error){if(ticket===forestPhotoTicket)forestActionMessage("촬영 실패: "+(error.message||"다시 시도해 줘."));}
+  finally{if(ticket===forestPhotoTicket){count.hidden=true;button.disabled=false;}}
+}
+$("#forestPhotoShoot").onclick=forestTakePhoto;
+
 requestAnimationFrame(forestFrame);
 if(window.guildFirebase)connectGuildFirebase();

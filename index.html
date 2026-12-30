@@ -8,14 +8,14 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=7.9">
+  <link rel="stylesheet" href="style.css?v=8.4">
 </head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v7.9</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v8.4</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -42,7 +42,14 @@
         </span>
       </div>
 
-      <div class="forest-layout"><div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲</div><canvas id="forestFx" aria-hidden="true"></canvas><div id="forestActors"></div>      <div class="forest-chat-overlay" id="forestChat">
+      <div class="forest-layout"><div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲 <span id="forestPhase" aria-live="off">☀️ 낮</span></div><canvas id="forestFx" aria-hidden="true"></canvas><canvas id="forestLights" aria-hidden="true" width="836" height="471"></canvas><div id="forestActors"></div>
+        <div id="forestPhotoTools" class="forest-photo-tools" data-forest-control hidden aria-label="사진 촬영 도구">
+          <button type="button" id="forestPhotoNames" aria-pressed="true">이름 숨기기</button>
+          <button type="button" id="forestPhotoInvite">📣 모여요!</button>
+          <button type="button" id="forestPhotoShoot" class="forest-photo-shoot">📷 3초 촬영</button>
+          <button type="button" id="forestPhotoExit">나가기</button>
+        </div>
+        <div id="forestPhotoCountdown" aria-live="polite" hidden></div>      <div class="forest-chat-overlay" id="forestChat">
         <div class="guild-chat-main">
           <h3>💬 전체 채팅 <button type="button" id="forestChatToggle" aria-expanded="true" aria-controls="lobbyMessages">접기</button></h3>
 
@@ -77,6 +84,19 @@
           </div>
         </div>
 </div>
+      <div class="forest-social-bar" aria-label="길드 광장 활동">
+        <div class="forest-social-group" aria-label="감정표현">
+          <button type="button" data-forest-emote="hello"><span aria-hidden="true">👋</span> 인사</button>
+          <button type="button" data-forest-emote="heart"><span aria-hidden="true">💗</span> 하트</button>
+          <button type="button" data-forest-emote="cheer"><span aria-hidden="true">😆</span> 기뻐요</button>
+          <button type="button" data-forest-emote="dance"><span aria-hidden="true">💃</span> 춤추기</button>
+        </div>
+        <div class="forest-social-group forest-social-activities">
+          <button type="button" id="forestRestButton" aria-pressed="false">🔥 모닥불에서 쉬기</button>
+          <button type="button" id="forestPhotoMode" aria-pressed="false">📷 사진 모드</button>
+        </div>
+      </div>
+      <p id="forestActionStatus" role="status" aria-live="polite"></p>
       <div class="forest-tools"><span id="forestStatus" role="status">연결 중…</span><span>방향키 · WASD · 클릭 · 터치</span><button id="forestFxToggle" type="button" aria-pressed="false" disabled title="비밀의 숲 배경 애니메이션 켜기 또는 끄기">배경 효과 준비 중</button><button id="forestGame" type="button">마피아 입장</button></div>
       <section class="whisper-section" id="whisperSection" hidden>
         <div class="whisper-heading">
@@ -137,6 +157,16 @@
     <span>© 2026 GANGMINI · 우리 길드의 놀이터</span>
   </footer>
 
+  <dialog id="forestProfileDialog" class="forest-dialog" aria-labelledby="forestProfileHeading">
+    <header class="forest-dialog-head"><h2 id="forestProfileHeading">길드원 프로필</h2><button type="button" id="forestProfileClose" class="forest-dialog-close" aria-label="프로필 닫기">×</button></header>
+    <div id="forestProfileContent"></div>
+  </dialog>
+  <dialog id="forestPhotoDialog" class="forest-dialog forest-photo-dialog" aria-labelledby="forestPhotoHeading">
+    <header class="forest-dialog-head"><h2 id="forestPhotoHeading">비밀의 숲 추억 사진</h2><button type="button" id="forestPhotoClose" class="forest-dialog-close" aria-label="사진 닫기">×</button></header>
+    <img id="forestPhotoPreview" alt="촬영한 비밀의 숲과 길드원 캐릭터">
+    <div class="forest-photo-footer"><p>현재 광장에 모인 길드원들의 모습이 담겼어.</p><a id="forestPhotoDownload" class="forest-photo-download" download>사진 저장</a></div>
+  </dialog>
+
   <div class="modal-backdrop" id="modal" aria-hidden="true">
     <section class="modal">
       <button class="close" id="closeModal">×</button>
@@ -150,10 +180,10 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=7.9"></script>
-<script type="module" src="app.js?v=7.9"></script>
+<script type="module" src="firebase.js?v=8.4"></script>
+<script type="module" src="app.js?v=8.4"></script>
 <script id="gm-forest-effects">
-/* GANGMINI v7.9 — Living Secret Forest, embedded in index.html. Original village art stays fixed;
+/* GANGMINI v8.4 — Living Secret Forest, embedded in index.html. Original village art stays fixed;
    only water, flame, foliage and atmospheric details move. No network state. */
 (() => {
   "use strict";
@@ -460,8 +490,8 @@
 })();
 
 </script>
-<script src="shop.js?v=7.9" defer></script>
-<script type="module" src="mafia-online.js?v=7.9"></script>
+<script src="shop.js?v=8.4" defer></script>
+<script type="module" src="mafia-online.js?v=8.4"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
