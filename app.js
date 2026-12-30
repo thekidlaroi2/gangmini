@@ -661,13 +661,13 @@ function mafiaHome() {
     <div class="game-ui mafia-home">
       <div class="big-emoji">🕵️</div>
       <p>
-        8명의 플레이어 중 숨어 있는 마피아를 찾아내라.<br>
+        5~12명의 플레이어 중 숨어 있는 마피아를 찾아내라.<br>
         친구를 믿을 것인가, 의심할 것인가?
       </p>
 
       <div class="mafia-create-box">
         <h3>새로운 방 만들기</h3>
-        <p>방을 만들면 자동으로 방장이 돼.</p>
+        <p>최소 5명, 최대 12명이 참가할 수 있어. 방을 만들면 자동으로 방장이 돼.</p>
         <button id="createMafiaRoom">✦ 방 만들기</button>
       </div>
 
@@ -800,7 +800,7 @@ function renderRoomList(rooms) {
 
   container.innerHTML = rooms.map(room => {
     const players = Object.values(room.players || {});
-    const full = players.length >= 8;
+    const full = players.length >= 12;
     const self=window.guildFirebase?.uid,own=room.hostUid===self,blocked=Boolean(room.kicked?.[self]);
 
     return `
@@ -808,7 +808,7 @@ function renderRoomList(rooms) {
         <div>
           <b>${escapeHTML(room.hostNickname || "플레이어")}의 방</b>
           <small>방 코드 ${escapeHTML(room.roomId)}</small>
-          <small>${players.length}/8명 참가</small>
+          <small>${players.length}/12명 참가</small>
         </div>
         <div class="gm-room-list-actions"><button
           class="room-join-button"
@@ -946,11 +946,11 @@ function renderWaitingRoom(room) {
       </div>
 
       <div class="mafia-player-count">
-        참가 인원 <b>${players.length}</b> / 8
+        참가 인원 <b>${players.length}</b> / 12 · 최소 5명
       </div>
 
       <div class="mafia-player-grid">
-        ${Array.from({ length: 8 }, (_, index) => {
+        ${Array.from({ length: 12 }, (_, index) => {
           const member = players[index];
 
           if (!member) {
@@ -995,7 +995,7 @@ function renderWaitingRoom(room) {
 
       <div class="mafia-waiting-message">
         ${isHost
-          ? "👑 방장입니다. 모든 플레이어가 참가하고 준비할 때까지 기다려 주세요."
+          ? "👑 방장입니다. 5명 이상 모이고 모두 준비하면 게임을 시작할 수 있어요."
           : "방장이 게임을 시작할 때까지 기다려 주세요."
         }
       </div>
