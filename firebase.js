@@ -745,120 +745,102 @@ onAuthStateChanged(auth, async user => {
       return roomId;
     }
 
-    // 방 참가
+    // A short-lived join gate serializes membership additions without giving
+    // ordinary participants permission to overwrite or remove other players.
     async function joinMafiaRoom(inputRoomId) {
-      const roomId = cleanRoomId(inputRoomId);
-      const roomRef = ref(db, `mafiaRooms/${roomId}`);
-
-      const result = await runTransaction(roomRef, room => {
-        if (!room) return;
-
-        if (room.status !== "waiting") return;
-
-        room.players = room.players || {};
-
-        if (room.players[uid]) {
-          return room;
-        }
-
-        if (Object.keys(room.players).length >= 8) {
-          return;
-        }
-
-        room.players[uid] = {
-          uid,
-          nickname,
-          ready: false,
-          joinedAt: Date.now()
-        };
-
-        return room;
-      });
-
-      if (!result.committed) {
-        throw new Error("방이 없거나 이미 시작했거나 인원이 가득 찼습니다.");
+      const roomId=cleanRoomId(inputRoomId),loc=ref(db,"mafiaRooms/"+roomId),gate=ref(db,"mafiaRooms/"+roomId+"/joinGate");
+      const first=(await get(loc)).val();
+      if(!first||first.status!=="waiting")throw Error("대기 중인 방이 아니야.");
+      if(first.kicked?.[uid])throw Error("방장에 의해 퇴장된 방에는 다시 들어갈 수 없어.");
+      if(first.players?.[uid])return roomId;
+      const token=crypto.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now();
+      const serverOffset=Number((await get(ref(db,".info/serverTimeOffset"))).val())||0;
+      let locked=false;
+      // A tab that closes during a join releases its gate after 15 seconds.
+      for(let attempt=0;attempt<8&&!locked;attempt++){
+        const r=await runTransaction(gate,g=>{
+          if(g&&g.at+15000>=Date.now()+serverOffset)return;
+          return {uid,token,at:serverTimestamp()};
+        },{applyLocally:false});
+        locked=r.committed&&r.snapshot.val()?.token===token;
+        if(!locked)await new Promise(r=>setTimeout(r,280));
       }
-
-      return roomId;
+      if(!locked)throw Error("다른 참가자가 입장 중이야. 잠시 후 다시 시도해 줘.");
+      try{
+        const room=(await get(loc)).val();
+        if(!room||room.status!=="waiting"||room.kicked?.[uid])throw Error("방 상태가 바뀌었어.");
+        if(room.players?.[uid])return roomId;
+        if(Object.keys(room.players||{}).length>=8)throw Error("방 인원이 가득 찼어.");
+        await set(ref(db,"mafiaRooms/"+roomId+"/players/"+uid),{uid,nickname,ready:false,joinedAt:serverTimestamp()});
+        return roomId;
+      }finally{
+        await runTransaction(gate,g=>g?.uid===uid&&g.token===token?null:undefined,{applyLocally:false}).catch(console.error);
+      }
     }
 
-    // 방 목록 실시간 감지
     function listenMafiaRooms(callback) {
-      return onValue(
-        ref(db, "mafiaRooms"),
-        snapshot => {
-          const rooms = snapshot.val() || {};
-
-          const waitingRooms = Object.values(rooms)
-            .filter(room => room.status === "waiting")
-            .sort((a, b) => {
-              return (b.createdAt || 0) - (a.createdAt || 0);
-            });
-
-          callback(waitingRooms);
-        },
-        error => console.error("마피아 방 목록 오류:", error)
-      );
+      return onValue(ref(db,"mafiaRooms"),snapshot=>{
+        const waiting=Object.values(snapshot.val()||{}).filter(room=>room?.status==="waiting"&&room.roomId&&Object.keys(room.players||{}).length>0).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        callback(waiting);
+      },error=>console.error("마피아 방 목록 오류:",error));
     }
-
-    // 특정 방 실시간 감지
-    function listenMafiaRoom(roomId, callback) {
-      const id = cleanRoomId(roomId);
-
-      return onValue(
-        ref(db, `mafiaRooms/${id}`),
-        snapshot => callback(snapshot.val()),
-        error => console.error("마피아 방 연결 오류:", error)
-      );
+    function listenMafiaRoom(roomId,callback) {
+      return onValue(ref(db,"mafiaRooms/"+cleanRoomId(roomId)),snap=>callback(snap.val()),error=>console.error("마피아 방 연결 오류:",error));
     }
-
-    // 준비 상태 변경
-    async function setMafiaReady(roomId, ready) {
-      const id = cleanRoomId(roomId);
-      const roomRef = ref(db, `mafiaRooms/${id}`);
-
-      const result = await runTransaction(roomRef, room => {
-        if (!room || room.status !== "waiting") return;
-        if (!room.players || !room.players[uid]) return;
-
-        room.players[uid].ready = Boolean(ready);
-        return room;
-      });
-
-      if (!result.committed) {
-        throw new Error("준비 상태를 변경할 수 없습니다.");
-      }
+    async function setMafiaReady(roomId,ready) {
+      const id=cleanRoomId(roomId),room=(await get(ref(db,"mafiaRooms/"+id))).val();
+      if(!room?.players?.[uid]||room.status!=="waiting")throw Error("준비 상태를 변경할 수 없어.");
+      await set(ref(db,"mafiaRooms/"+id+"/players/"+uid+"/ready"),Boolean(ready));
     }
-
-    // 방 나가기
     async function leaveMafiaRoom(roomId) {
-      const id = cleanRoomId(roomId);
-      const roomRef = ref(db, `mafiaRooms/${id}`);
-
-      const result = await runTransaction(roomRef, room => {
-        if (!room || !room.players || !room.players[uid]) {
-          return room;
-        }
-
-        delete room.players[uid];
-
-        const remainingPlayers = Object.values(room.players);
-
-        if (remainingPlayers.length === 0) {
-          return null;
-        }
-
-        if (room.hostUid === uid) {
-          room.hostUid = remainingPlayers[0].uid;
-          room.hostNickname = remainingPlayers[0].nickname;
-        }
-
-        return room;
-      });
-
-      if (!result.committed) {
-        throw new Error("방에서 나가지 못했습니다.");
+      const id=cleanRoomId(roomId),loc=ref(db,"mafiaRooms/"+id);
+      for(let attempt=0;attempt<3;attempt++){
+        const room=(await get(loc)).val();
+        if(!room?.players?.[uid])return;
+        if(room.status!=="waiting")throw Error("게임이 시작되었거나 방 상태가 바뀌었어.");
+        try{
+          if(room.hostUid!==uid){
+            await remove(ref(db,"mafiaRooms/"+id+"/players/"+uid));
+          }else{
+            const r=await runTransaction(loc,fresh=>{
+              if(!fresh||fresh.status!=="waiting"||fresh.hostUid!==uid||!fresh.players?.[uid])return;
+              delete fresh.players[uid];
+              const remaining=Object.entries(fresh.players);
+              if(!remaining.length)return null;
+              remaining.sort((a,b)=>(Number(a[1].joinedAt)||0)-(Number(b[1].joinedAt)||0)||a[0].localeCompare(b[0]));
+              fresh.hostUid=remaining[0][0];fresh.hostNickname=remaining[0][1].nickname||"플레이어";return fresh;
+            },{applyLocally:false});
+            if(!r.committed)continue;
+          }
+          return;
+        }catch(err){if(attempt===2)throw err;}
       }
+      throw Error("방 상태가 바뀌었어. 다시 시도해 줘.");
+    }
+    async function kickMafiaPlayer(roomId,targetUid){
+      const id=cleanRoomId(roomId),target=String(targetUid||"");
+      if(!target||target===uid)throw Error("강퇴할 참가자를 확인해 줘.");
+      const loc=ref(db,"mafiaRooms/"+id);
+      await get(loc);
+      const result=await runTransaction(loc,room=>{
+        if(!room||room.status!=="waiting"||room.hostUid!==uid||!room.players?.[target])return;
+        delete room.players[target];room.kicked=room.kicked||{};
+        room.kicked[target]=true;
+        return room;
+      },{applyLocally:false});
+      if(!result.committed)throw Error("방장만 대기 중인 참가자를 강퇴할 수 있어.");
+    }
+    async function deleteMafiaRoom(roomId){
+      const id=cleanRoomId(roomId),loc=ref(db,"mafiaRooms/"+id);await get(loc);
+      const result=await runTransaction(loc,room=>room?.status==="waiting"&&room.hostUid===uid?null:undefined,{applyLocally:false});
+      if(!result.committed)throw Error("방장만 대기 중인 방을 삭제할 수 있어.");
+    }
+    async function cleanEmptyMafiaRooms(){
+      const rooms=(await get(ref(db,"mafiaRooms"))).val()||{};
+      const candidates=Object.entries(rooms).filter(([k,room])=>/^[A-Z0-9]{6}$/.test(k)&&room&&room.status!=="playing"&&!Object.keys(room.players||{}).length);
+      const results=await Promise.allSettled(candidates.map(([id])=>runTransaction(ref(db,"mafiaRooms/"+id),room=>room&&room.status!=="playing"&&!Object.keys(room.players||{}).length?null:undefined,{applyLocally:false})));
+      if(results.some(r=>r.status==="rejected"))throw Error("일부 빈 방을 정리하지 못했어. 새로고침 후 다시 시도해 줘.");
+      return results.filter(r=>r.value?.committed).length;
     }
 
     /* ===== SHOP: separate atomic wallet per Firebase UID ===== */
@@ -1022,7 +1004,10 @@ onAuthStateChanged(auth, async user => {
       listenMafiaRooms,
       listenMafiaRoom,
       setMafiaReady,
-      leaveMafiaRoom
+      leaveMafiaRoom,
+      kickMafiaPlayer,
+      deleteMafiaRoom,
+      cleanEmptyMafiaRooms
     };
 
     console.log("GUILD PLAY Firebase 연결 성공!");
