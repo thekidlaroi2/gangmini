@@ -1,4 +1,4 @@
-/* GANGMINI · 실시간 마피아 V1 — 길드용 방장 진행 베타 */
+/* GANGMINI · 실시간 마피아 V2 — 길드용 방장 진행 베타 */
 import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
@@ -661,8 +661,10 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function clock(){
     if(!active?.pub)return;
     const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
-    const e=dialog.querySelector("#gm-online-clock");if(e)e.textContent=!connected?"재연결 중":active.pub.phase==="ended"?"완료":remaining?remaining+"초":"방장 진행 대기";
-    if(connected&&isHost()&&!active.pending&&active.pub.phase!=="ended"&&remaining===0&&Date.now()>=(active.nextRetry||0))advance(false);
+    const a=active;
+    const e=dialog?.querySelector("#gm-online-clock");
+    if(e)e.textContent=!connected?"재연결 중":a.pub.phase==="ended"?"완료":isHost()&&a.hostError?"방장 연결 오류":isHost()&&!a.hostReady?"방장 데이터 연결 중":isHost()&&a.pending?"단계 진행 중…":remaining?remaining+"초":isHost()&&a.advanceError?"진행 재시도 중":"방장 진행 대기";
+    if(connected&&isHost()&&a.hostReady&&!a.pending&&a.pub.phase!=="ended"&&remaining===0&&Date.now()>=(a.nextRetry||0))advance(false);
   }
   function render(){
     const a=active;if(!a||!a.pub||!a.view||a.pub.revision!==a.view.revision||!me())return;
@@ -673,16 +675,16 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const publicChat=a.channel==="public",writable=canSend(),latest=toArray(v.privateLog).slice(-1)[0];
     const targetName=players.find(([k,p])=>p.id===a.selection)?.[1].name;
     const submitted=a.submission?.target;
-    const instructions=ended?"게임이 종료됐어.":dead?"탈락했어. 사망자 채팅에서 대화하고 관전할 수 있어.":pub.phase==="day"?"생존자와 추리하고 토론해.":hasTarget?(night?r.action:"투표")+"할 대상을 선택하고 확정해.":"이번 단계에서 선택할 대상이 없어.";
+    const instructions=ended?"게임이 종료됐어.":dead?"탈락했어. 사망자 채팅에서 대화하고 관전할 수 있어.":pub.phase==="day"?"생존자와 추리하고 토론해.":hasTarget?(night?r.action:"투표")+"할 대상을 선택하고 확정해. 미제출 시 기권 처리돼.":"이번 단계에서 선택할 대상이 없어.";
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V1 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V2 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>보상 없음 · 테스트 모드</p></div>`:""}
       <div class="gmp-controls">
        <div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions">
-        ${!ended&&own.alive&&(night||vote)&&hasTarget?`<strong>${submitted!==undefined?"✓ 제출 완료 · ":""}${esc(targetName||"선택 없음")}</strong><button data-action="submit-target" type="button" class="gmp-primary" ${targetName&&connected?"":"disabled"}>선택 확정</button><button type="button" data-action="skip" ${connected?"":"disabled"}>기권</button>`:""}
+        ${!ended&&own.alive&&(night||vote)&&hasTarget?`<strong>${submitted!==undefined?"✓ 제출 완료 · ":""}${esc(targetName||(submitted==="skip"?"기권":players.find(([,p])=>String(p.id)===submitted)?.[1].name)||"선택 없음")}</strong><button data-action="submit-target" type="button" class="gmp-primary" ${targetName&&connected?"":"disabled"}>선택 확정</button><button type="button" data-action="skip" ${connected?"":"disabled"}>기권</button>`:""}
         ${isHost()&&!ended?`<button type="button" data-action="advance" ${connected?"":"disabled"}>${night?"밤 결과 확인":vote?"투표 결과 확인":"투표 시작"}</button>`:""}
        </div></div>
        <nav class="gmp-mobile-tabs" aria-label="게임 화면">${["board","chat","info"].map((key,i)=>`<button type="button" data-action="view" data-view="${key}" aria-pressed="${a.mobile===key}">${["게임판",dead?"사망자 채팅":"채팅","내 정보"][i]}</button>`).join("")}</nav>
@@ -730,21 +732,61 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     catch(err){report(err);}finally{a.sending=false;}
   }
   async function submitTarget(target){
-    const a=active;if(!a||!connected||!me()?.alive||!["night","vote"].includes(a.pub.phase))return;
+    const a=active;if(!a||!connected||a.submitting||!me()?.alive||!["night","vote"].includes(a.pub.phase))return;
     if(target!=="skip"&&!eligible(target))return;
-    try{await set(ref(db,path(a.id)+"/inputs/"+a.pub.revKey+"/"+uid),{target});}
-    catch(err){report(err);}
+    const rev=a.pub.revKey;
+    a.submitting=true;
+    try{
+      await set(ref(db,path(a.id)+"/inputs/"+rev+"/"+uid),{target});
+    }catch(err){
+      console.error("GANGMINI 능력 제출 오류",err);
+      if(active===a){
+        try{
+          const fresh=await get(ref(db,path(a.id)+"/public"));
+          if(fresh.val()?.revKey!==rev){alert("이미 다음 단계로 넘어갔어. 이번 선택은 제출되지 않았어.");return;}
+        }catch{}
+        report(Error("능력 제출에 실패했어. V2 Firebase 규칙이 게시되었는지 확인해 줘. ("+(err.code||err.message)+")"));
+      }
+    }finally{a.submitting=false;}
+  }
+  // Keep a complete, authorized host-only listener alive before calling transaction.
+  // A transaction can initially receive null if this location is not cached.
+  function wireHost(a){
+    if(a.pub.hostUid!==uid||a.hostWired)return;
+    a.hostWired=true;
+    a.offs.push(onValue(ref(db,path(a.id)),snap=>{
+      if(active!==a)return;
+      const value=snap.val();
+      a.hostReady=Boolean(value?.engine&&value?.public&&value?.meta?.hostUid===uid);
+      a.hostError=a.hostReady?null:"게임 전체 데이터를 불러오지 못했어.";
+      if(a.hostReady&&value.public.revision!==a.lastHostRev){a.lastHostRev=value.public.revision;a.advanceError=null;}
+      clock();
+    },err=>{
+      if(active!==a)return;a.hostReady=false;a.hostError=err.code||err.message;
+      console.error("GANGMINI 방장 데이터 읽기 오류",err);clock();
+    }));
   }
   async function advance(manual){
-    const a=active;if(!a||!isHost()||a.pending||!connected)return;
+    const a=active;if(!a||!isHost()||a.pending||!connected||a.pub.phase==="ended")return;
+    if(!a.hostReady){
+      if(manual)report(Error(a.hostError?"방장 데이터 접근 실패: "+a.hostError:"방장 데이터 연결 중이야. 잠시 기다려 줘."));
+      return;
+    }
     a.pending=true;const expected=a.pub.revision;
     try{
-      await runTransaction(ref(db,path(a.id)),m=>{
-        if(!m||m.public.revision!==expected||m.meta.hostUid!==uid||(!manual&&now()<m.public.deadline))return;
+      const result=await runTransaction(ref(db,path(a.id)),m=>{
+        if(!m||!m.public||!m.engine||m.public.revision!==expected||m.meta.hostUid!==uid||(!manual&&now()<m.public.deadline))return;
         return advanceMatch(m,now());
       },{applyLocally:false});
-    }catch(err){console.error(err);a.nextRetry=Date.now()+3000;if(manual)report(err);}
-    finally{a.pending=false;}
+      if(!result.committed){
+        const fresh=await get(ref(db,path(a.id)));
+        if(fresh.val()?.public?.revision===expected)throw Error("단계 저장이 완료되지 않았어. 다시 시도해 줘.");
+      }
+      a.advanceError=null;
+    }catch(err){
+      console.error("GANGMINI 단계 진행 오류",err);a.advanceError=err.code||err.message;a.nextRetry=Date.now()+3000;
+      if(manual)report(Error("단계 진행에 실패했어. ("+(err.code||err.message)+")"));
+    }finally{a.pending=false;}
   }
   function wirePhase(a){
     if(a.inputRev===a.pub.revKey)return;
@@ -777,6 +819,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(D.querySelector("#modal.open"))D.querySelector("#closeModal")?.click();
       const a=active={id,pub:p.val(),view:v.val(),revision:null,inputRev:null,mobile:"board",channel:"public",info:false,chats:{public:{},dead:{}},drafts:{public:"",dead:""},offs:[],pending:false};
       if(!dialog.open)dialog.showModal();
+      wireHost(a);
       a.offs.push(onValue(ref(db,path(id)+"/public"),snap=>{if(active===a){a.pub=snap.val();maybeRender(a);}},err=>console.error(err)));
       a.offs.push(onValue(ref(db,path(id)+"/views/"+uid),snap=>{if(active===a){a.view=snap.val();maybeRender(a);}},err=>console.error(err)));
       a.offs.push(onValue(query(ref(db,chatPath(id,"public")),limitToLast(250)),snap=>{if(active===a){a.chats.public=snap.val()||{};if(a.channel==="public")refreshLog();}},err=>console.error(err)));
@@ -849,5 +892,6 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     schedule();
     const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists()&&s.val().phase!=="ended")openMatch(id).catch(console.error);}).catch(()=>{});}
   }
+  D.addEventListener("visibilitychange",()=>{if(!D.hidden)clock();});
   root.addEventListener("guild-firebase-ready",boot);if(root.guildFirebase?.uid)boot();
 })();
