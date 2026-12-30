@@ -1752,3 +1752,401 @@ footer span:last-child {
   pointer-events: none;
   user-select: none;
 }
+
+/* ==========================================================
+   GANGMINI v5.3 — 밝은 길드 광장 / Cozy Guild
+   기존 온라인 게임 UI와 게임 로직은 유지합니다.
+   ========================================================== */
+body.gm-cozy {
+  --bg:#fff8ed; --panel:#fffdf9; --panel2:#f4edf9;
+  --red:#7653af; --red2:#7653af; --pink:#7653a0;
+  --text:#332b46; --muted:#716781; --border:#e3d9eb; --green:#287c58;
+  --gm-purple:#7653af; --gm-purple-dark:#5d3e94;
+  --gm-lavender:#eee5fa; --gm-cream:#fff8ed; --gm-mint:#e3f3e8;
+  --gm-pink:#fce9ed; --gm-gold:#ffe2a2; --gm-ink:#332b46;
+  --gm-soft-shadow:0 5px 0 #ece1e6,0 12px 30px #705a4420;
+  color-scheme:light;
+  background:radial-gradient(ellipse at 8% 0%,#f8eaf9 0,transparent 38%),radial-gradient(ellipse at 100% 30%,#f9eed9,transparent 45%),var(--bg);
+  color:var(--text);
+  font-family:'Noto Sans KR','Malgun Gothic',system-ui,sans-serif;
+  font-size:14px;
+  accent-color:var(--gm-purple);
+}
+.gm-cozy :where(main, .topbar, footer, #modal, #gm-shop-dialog, #gm-room-return, #gm-online-dialog[data-mode="waiting"]) a:focus-visible,
+.gm-cozy :where(main, .topbar, footer, #modal, #gm-shop-dialog, #gm-room-return, #gm-online-dialog[data-mode="waiting"]) button:focus-visible,
+.gm-cozy :where(main, .topbar, footer, #modal, #gm-shop-dialog, #gm-room-return, #gm-online-dialog[data-mode="waiting"]) input:focus-visible,
+.gm-cozy :where(main, .topbar, #modal, #gm-shop-dialog, #gm-online-dialog[data-mode="waiting"]) select:focus-visible {outline:3px solid #936fc9;outline-offset:3px}
+.gm-cozy .accent,.gm-cozy h2 em {color:var(--gm-purple)}
+.gm-cozy .topbar {padding:12px max(4%,calc((100% - 1160px)/2));gap:20px;background:#fffdf9f5;border-bottom:1px solid #e8deec;backdrop-filter:blur(12px);box-shadow:0 3px 18px #6d4e7410}
+.gm-cozy .brand {flex:none;gap:9px;font-family:'Noto Sans KR',sans-serif;font-weight:900;font-size:23px;letter-spacing:-1.2px;color:#35294d;white-space:nowrap}
+.gm-cozy .brand-mark {position:relative;width:43px;height:43px;border-radius:13px;background:#a98cdd;border:2px solid #8d6bc8;box-shadow:0 3px 0 #8d6bc8;color:#fff;font-weight:900;font-size:28px;line-height:1}
+.gm-cozy .brand-mark span {position:absolute;right:1px;top:0;font-size:13px;color:#fff2b4}
+.gm-cozy .brand-word {position:relative;display:flex;align-items:baseline}
+.gm-cozy .brand .gm-version {display:inline;letter-spacing:0;font:700 10px 'Noto Sans KR',sans-serif;color:#82738c;margin-left:5px}
+.gm-cozy .gm-main-nav {flex:1;display:flex;justify-content:center;align-items:center;gap:clamp(8px,1.5vw,22px);min-width:0}
+.gm-cozy .gm-main-nav a {font-size:13px;color:#64566f;font-weight:750;white-space:nowrap;padding:8px 4px;border-radius:7px}
+.gm-cozy .gm-main-nav a:hover {color:#5d3f96;background:#f3ebfa}
+.gm-cozy .top-actions {display:flex;align-items:center;gap:7px;color:#6d607b;font-family:inherit;font-size:12px;white-space:nowrap}
+.gm-cozy .gm-top-stat {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px;border-radius:10px;background:#f0e8fa;color:#5b3e8f;font-weight:850;max-width:120px}
+.gm-cozy .gm-top-wallet {background:#fff1cc;color:#805312;overflow:hidden;text-overflow:ellipsis}
+.gm-cozy .gm-top-coin {width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:#f2ca69;border:1px solid #bf8b2b;color:#764b06;font-size:11px;font-weight:900}
+.gm-cozy #soundBtn {background:#fff;border:1px solid #ded3e8;color:#5f4a77;box-shadow:0 2px 0 #e8deed;padding:8px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.gm-cozy #soundBtn:hover {background:#f1e8f9}
+.gm-cozy main {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;max-width:1160px;width:92%;margin:18px auto 44px;min-width:0;align-items:start}
+.gm-cozy main>section {grid-column:1/-1;min-width:0;margin:0}
+.gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge) {scroll-margin-top:95px}
+.gm-cozy .hero {display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:30px;min-height:315px;margin:0;padding:25px 25px 25px 38px;border-radius:26px;border:1px solid #e8d8e9;background:linear-gradient(110deg,#fffdfa 5%,#fcf0fa 62%,#f2e7fa 100%);box-shadow:var(--gm-soft-shadow)}
+.gm-cozy .hero::before {display:none}
+.gm-cozy .hero h1 {font-size:clamp(33px,4.1vw,53px);line-height:1.23;letter-spacing:-2.4px;font-weight:900;margin:0 0 14px;color:#372c4b;word-break:keep-all}
+.gm-cozy .hero h1 em {color:#7953ab}
+.gm-cozy .hero p {font-size:15px;line-height:1.85;margin:0;color:#665872;font-weight:500;word-break:keep-all}
+.gm-cozy .hero-buttons {gap:10px;margin-top:23px;align-items:stretch}
+.gm-cozy .primary,.gm-cozy .gm-hero-secondary {display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;border-radius:13px;font-weight:850;font-size:14px;padding:12px 19px}
+.gm-cozy .primary {border:1px solid #65449e;background:var(--gm-purple);box-shadow:0 4px 0 #563982;color:white;transition:transform .18s,background .18s}
+.gm-cozy .primary:hover {background:var(--gm-purple-dark);transform:translateY(-2px)}
+.gm-cozy .gm-hero-secondary {border:1px solid #e1d3ed;background:#fffdfc;color:#645080;box-shadow:0 4px 0 #e7deec}
+.gm-cozy .gm-hero-secondary:hover {background:#f5ebfa}
+
+/* Original avatar artwork from the existing character renderer, set in a sunny miniature guild plaza. */
+.gm-cozy .gm-village {width:100%;height:278px;display:block;position:relative;overflow:hidden;isolation:isolate;transform:none;border-radius:20px;border:2px solid #d9e6e3;background:linear-gradient(#ddecfa 0%,#e8f3fd 56%,#dbeed7 56%,#c5e3c9 100%);box-shadow:inset 0 0 0 2px #ffffff82}
+.gm-cozy .gm-village-sun {position:absolute;top:11%;right:14%;width:52px;height:52px;background:#ffe5a0;border-radius:50%;box-shadow:0 0 0 9px #fff0b761}
+.gm-cozy .gm-village-cloud {position:absolute;height:18px;border-radius:20px;background:#ffffffd9;box-shadow:0 3px 0 #d4e8f740}
+.gm-cozy .gm-village-cloud::before,.gm-cozy .gm-village-cloud::after {content:"";position:absolute;bottom:4px;background:#fff;border-radius:50%;width:29px;height:29px}
+.gm-cozy .gm-village-cloud::before{left:9px}.gm-cozy .gm-village-cloud::after{right:7px;width:22px;height:22px}
+.gm-cozy .cloud-one {left:9%;top:16%;width:69px}.gm-cozy .cloud-two {right:27%;top:30%;width:62px;transform:scale(.75)}
+.gm-cozy .gm-village-hill {position:absolute;bottom:29%;width:65%;height:36%;border-radius:100% 100% 0 0;background:#b9d9c2}
+.gm-cozy .hill-left{left:-25%;transform:rotate(8deg)}.gm-cozy .hill-right{right:-23%;background:#add4b5;transform:rotate(-7deg)}
+.gm-cozy .gm-village-path {position:absolute;bottom:-12%;left:9%;width:83%;height:35%;border-radius:50%;background:#f4e4ba;border:3px solid #ecd7a4;transform:rotate(-3deg)}
+.gm-cozy .gm-village-house {position:absolute;bottom:39%;left:8%;width:64px;height:52px;border-radius:4px;background:#fff4d9;border:2px solid #d6bfa7;box-shadow:6px 5px 0 #9cbca747}
+.gm-cozy .gm-village-house::before {content:"";position:absolute;left:-9px;top:-27px;width:78px;height:30px;background:#d69aaa;clip-path:polygon(50% 0,100% 83%,100% 100%,0 100%,0 83%);border-radius:4px}
+.gm-cozy .gm-village-house::after {content:"";position:absolute;left:13px;bottom:0;width:14px;height:25px;border-radius:6px 6px 0 0;background:#b9958e;border:1px solid #ad8c81}
+.gm-cozy .gm-village-house span {position:absolute;right:8px;top:9px;width:17px;height:16px;border-radius:4px;background:#bcdbea;border:2px solid #d9c5a9}
+.gm-cozy .house-two {left:auto;right:5%;bottom:37%;transform:scale(.82);background:#f8eee0}
+.gm-cozy .house-two::before {background:#abaaD8}
+.gm-cozy .gm-village-tree {position:absolute;bottom:33%;height:39px;width:11px;border-radius:6px;background:#ba9874}
+.gm-cozy .gm-village-tree::before {content:"";position:absolute;left:-19px;top:-35px;width:46px;height:48px;border:2px solid #93bca0;border-radius:42%;background:#a6cfac;box-shadow:-7px 8px 0 #b3d7b7}
+.gm-cozy .tree-one{left:29%}.gm-cozy .tree-two{right:23%;bottom:37%;transform:scale(.74)}
+.gm-cozy .gm-village-star{position:absolute;color:#fff;filter:drop-shadow(0 2px 0 #b8c8e0);font-size:25px}
+.gm-cozy .star-one{top:15%;left:43%}.gm-cozy .star-two{top:10%;right:5%;font-size:17px}
+.gm-cozy .gm-village-flower{position:absolute;z-index:5;color:#e5a5b9;font-size:22px;text-shadow:0 2px #fcebf0}
+.gm-cozy .flower-one{bottom:7%;left:6%}.gm-cozy .flower-two{bottom:5%;right:9%;color:#fff0ab}.gm-cozy .flower-three{bottom:14%;right:4%;font-size:13px}
+.gm-cozy .gm-hero-sprite{position:absolute;z-index:3;bottom:0;display:grid;place-items:center;width:44%;height:78%;animation:cozyBob 4s ease-in-out infinite;transform-origin:50% 90%;filter:drop-shadow(0 4px 0 #5d866b22)}
+.gm-cozy .gm-hero-sprite svg{display:block;width:100%!important;height:100%!important;overflow:visible}
+.gm-cozy .gm-hero-left{left:-2%;bottom:1%;animation-delay:-1.2s}
+.gm-cozy .gm-hero-center{left:24%;width:52%;height:89%;bottom:-5%;z-index:4}
+.gm-cozy .gm-hero-right{right:-3%;bottom:0;animation-delay:-2.3s}
+@keyframes cozyBob {0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* Profile and wallet cards */
+.gm-cozy .stats {display:flex;align-items:center;justify-content:space-between;gap:13px;min-height:60px;background:#fffdf9;border:1px solid #e4dbea;border-radius:17px;padding:11px 15px;box-shadow:0 3px 0 #efe6e8}
+.gm-cozy .stats>.nickname {padding:0;border:0;background:none;border-radius:0;display:flex;flex-wrap:nowrap;gap:9px;flex:1;max-width:510px}
+.gm-cozy .nickname label {width:auto;flex:none;font-weight:800;font-size:13px;color:#5a4d66}
+.gm-cozy .nickname input {min-width:70px;width:100%;max-width:230px}
+.gm-cozy :is(main,#modal,#gm-shop-dialog,#gm-room-return,#gm-online-dialog[data-mode="waiting"],#gm-coupon) :is(input:not([type="range"]):not([type="checkbox"]),select,textarea){background:#fffefa;color:#332b46;border:1px solid #d7cde4;border-radius:10px;min-width:0}
+.gm-cozy :is(main,#modal,#gm-room-return,#gm-online-dialog[data-mode="waiting"],#gm-coupon) input::placeholder{color:#8b8194}
+.gm-cozy .nickname button,.gm-cozy .chat-input-area button {font-weight:800;background:#7653af;border:1px solid #68439d;color:white;min-height:40px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 0 #5c3b91}
+.gm-cozy .nickname button:hover,.gm-cozy .chat-input-area button:hover{background:#5d3f94}
+.gm-cozy .gm-lounge-link{display:flex;align-items:center;gap:7px;font-size:12px;color:#5d6e60;font-weight:700;white-space:nowrap}
+.gm-cozy .live-dot,.gm-cozy .chat-live-status i{background:#58ae79;box-shadow:none;flex:none;width:9px;height:9px}
+.gm-cozy main>.guild-dashboard {grid-column:1/7;margin:0}
+.gm-cozy main>#gm-shop-panel {grid-column:7/-1}
+.gm-cozy main:has(.avatar-editor:not([hidden]))>.guild-dashboard,.gm-cozy main:has(.avatar-editor:not([hidden]))>#gm-shop-panel{grid-column:1/-1}
+.gm-cozy .guild-profile-card{display:flex;align-items:center;gap:14px;min-height:192px;max-width:none!important;width:100%;padding:20px 18px;border:1px solid #e2d6ec;border-radius:20px;background:linear-gradient(130deg,#fffdfa,#f5ebfa);box-shadow:var(--gm-soft-shadow)}
+.gm-cozy .profile-avatar{flex:none;width:108px;height:118px;max-width:32%;border:1px solid #dfcdeb;border-radius:17px;background:radial-gradient(ellipse at 52% 77%,#fffefa,#e6d8f5);overflow:hidden}
+.gm-cozy .profile-avatar .pixel-character{width:100%!important;height:100%!important;animation:cozyBob 4s ease-in-out infinite}
+.gm-cozy .profile-info {gap:4px;overflow-wrap:anywhere}
+.gm-cozy .profile-info strong {font-size:19px;font-weight:900;color:#392a4f}
+.gm-cozy .profile-info small,.gm-cozy .profile-label {color:#71617f;font:700 11px 'Noto Sans KR',sans-serif;letter-spacing:0}
+.gm-cozy .avatar-edit-button{align-self:center;flex:none;border:1px solid #cbb8e0;background:#ede1f9;color:#58398a;box-shadow:0 2px 0 #d6c4e8;font-weight:850;padding:10px;border-radius:10px}
+.gm-cozy .avatar-edit-button:hover{background:#e6d7f4}
+.gm-cozy .avatar-editor {max-width:none;border:1px solid #dfd3e9;background:#fffefa;border-radius:19px;padding:20px;box-shadow:var(--gm-soft-shadow)}
+.gm-cozy .avatar-editor-heading h3{color:#4b3565;margin-bottom:6px}
+.gm-cozy .avatar-editor-heading p{color:#70647b;margin:0 0 14px;font-size:13px}
+.gm-cozy .avatar-editor-preview{width:142px;height:150px;border-color:#d9cae6;background:linear-gradient(#f0e5fb,#fff6e8)}
+.gm-cozy .avatar-editor-preview .pixel-character{width:100%;height:100%}
+.gm-cozy .avatar-editor h4{color:#62516f;font-size:13px}
+.gm-cozy .avatar-options button{background:#f5eef9;color:#534467;border-color:#dfd1e9;font-weight:700}
+.gm-cozy .avatar-options button:hover{background:#eadef5;border-color:#a989c6}
+.gm-cozy .avatar-options.gm-color-grid .gm-color-swatch{background:#fffaf5!important;color:#493a5c!important;border:1px solid #dfd2e9!important}
+.gm-cozy .avatar-options.gm-color-grid .gm-color-swatch[aria-pressed="true"]{background:#eadbf8!important;border:1px solid #9a76c7!important;box-shadow:0 0 0 1px #a180d0!important}
+.gm-cozy .gm-color-swatch span{border-color:#7164804f}
+.gm-cozy #gm-level-profile{color:#59466c!important;width:100%;font-size:11px}
+.gm-cozy #gm-level-profile .gm-lv-label,.gm-cozy main .gm-level-mini,.gm-cozy #modal .gm-level-mini{background:#eee3fa!important;color:#5a398a!important;border-color:#d2bee7!important}
+.gm-cozy #gm-level-profile .gm-xp-track{background:#e5d9f1!important}
+.gm-cozy #gm-level-profile .gm-xp-fill{background:linear-gradient(90deg,#9d76d4,#b898e5)!important}
+.gm-cozy #gm-level-profile .gm-lv-foot{color:#786a85!important}
+.gm-cozy :is(main,#modal,#gm-shop-dialog) :is(.gm-title-badge,.gm-public-title){color:#5f4974!important;color:color-mix(in srgb,var(--gm-title-color,var(--gm-public-title-color,#8b6eaa)) 48%,#34223e)!important;text-shadow:none}
+.gm-cozy #gm-shop-panel{margin:0!important;min-height:192px;padding:19px!important;border:1px solid #e4d6c5!important;border-radius:20px!important;background:linear-gradient(125deg,#fffdf8,#fff1d9)!important;color:#49394e!important;box-shadow:var(--gm-soft-shadow)!important}
+.gm-cozy #gm-shop-panel .gm-panel-row{gap:10px}
+.gm-cozy #gm-shop-panel .gm-kicker{display:none}
+.gm-cozy #gm-shop-panel h2{font-size:20px;margin:0 0 5px;color:#4a3857;font-weight:900}
+.gm-cozy #gm-shop-panel :is(p,.gm-balance-label,.gm-equipped){color:#74636b!important}
+.gm-cozy #gm-shop-panel .gm-balance,.gm-cozy #gm-shop-dialog .gm-wallet{color:#8b5b13!important}
+.gm-cozy .gm-coin{background:#f5c764;color:#79510c;border-color:#d9a748}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) button{color:#5a4476!important;background:#f5ecfa!important;border-color:#dac8e9!important;border-radius:10px!important;font-weight:750}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) button:not(:disabled):hover{background:#eadbf8!important;border-color:#b397d5!important}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) button.gm-primary{background:#7653af!important;color:#fff!important;border-color:#69469c!important;box-shadow:0 2px 0 #604091}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) .gm-status{color:#6c5085!important}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) .gm-status:empty{display:none!important}
+.gm-cozy :is(#gm-shop-panel,#gm-shop-dialog) .gm-status.gm-error{color:#aa3959!important}
+
+/* Games: prominent playable card + a single clearly disabled placeholder */
+.gm-cozy .section-heading{align-items:center;margin-bottom:12px;gap:10px}
+.gm-cozy .section-heading h2,.gm-cozy main h2{font-size:25px;line-height:1.25;margin:0;letter-spacing:-.8px;color:#3d2c51;font-weight:900}
+.gm-cozy .section-count{font:750 12px 'Noto Sans KR',sans-serif;color:#776782;letter-spacing:0}
+.gm-cozy .game-grid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:15px}
+.gm-cozy .game-card{min-height:156px;border-radius:19px;box-shadow:var(--gm-soft-shadow);padding:18px;overflow:hidden;gap:0}
+.gm-cozy .game-card.available{display:grid;grid-template-columns:90px minmax(0,1fr);grid-template-areas:"icon tag" "icon name" "icon desc" "icon action";column-gap:18px;align-content:center;align-items:center;background:linear-gradient(125deg,#f6edff,#e8def8);border:1px solid #d2bce9;color:#452d65}
+.gm-cozy .game-card.available:hover{transform:translateY(-3px);border-color:#9d78cf;box-shadow:0 5px 0 #dac8e7,0 15px 24px #8868a326}
+.gm-cozy .game-card.available .game-icon{grid-area:icon;width:86px;height:86px;background:#fffcf6;border:1px solid #dcc9ef;border-radius:22px;font-size:43px;box-shadow:0 5px 0 #d9c8eb}
+.gm-cozy .game-card .game-tag{grid-area:tag;font:750 11px 'Noto Sans KR',sans-serif;letter-spacing:0;color:#7655a0;margin:0}
+.gm-cozy .game-card b{grid-area:name;color:#432d62;font-size:22px;margin:3px 0 0}
+.gm-cozy .game-card small{grid-area:desc;color:#685974;font-size:13px;line-height:1.6;margin:4px 0}
+.gm-cozy .game-card i{grid-area:action;margin:0;padding:5px 0 0;font-size:13px;color:#654097;letter-spacing:0;font-weight:850}
+.gm-cozy .game-card.coming-soon{filter:none;opacity:1;background:#fffdfa;border:1px dashed #dcd0e3;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:none;cursor:default;gap:3px}
+.gm-cozy .game-card.coming-soon .game-icon{width:43px;height:43px;font-size:25px;border:1px solid #d8e6da;border-radius:13px;background:#e9f4e6}
+.gm-cozy .game-card.coming-soon .game-tag,.gm-cozy .game-card.coming-soon i{display:none}
+.gm-cozy .game-card.coming-soon b{font-size:17px;color:#6d6278}
+.gm-cozy .game-card.coming-soon small{font-size:12px;color:#81758b}
+
+/* Guild lounge: wide chat with a narrower live member list */
+.gm-cozy .guild-chat-layout,.gm-cozy main [data-gm-lounge]{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,3fr)!important;gap:12px!important;padding:12px;min-height:0;overflow:visible;border:1px solid #e3d8e9;border-radius:20px;background:#fffdf9;box-shadow:var(--gm-soft-shadow)}
+.gm-cozy .guild-chat-main,.gm-cozy .guild-chat-members{display:flex;flex-direction:column;min-width:0;border:1px solid #e7daeb;border-radius:14px;background:#fdf9ff;overflow:hidden}
+.gm-cozy .guild-chat-members{background:#f6fbf7;border-color:#dce8dd}
+.gm-cozy .guild-chat-layout h3{margin:0;padding:13px 15px;font-size:14px;letter-spacing:-.3px;font-weight:850;color:#534168;border-bottom:1px solid #e6daec}
+.gm-cozy .guild-chat-members h3{color:#3c6b54;border-color:#dce8dd}
+.gm-cozy :is(#lobbyMessages,#whisperMessages){display:flex;flex-direction:column;min-height:220px;height:300px;max-height:330px;padding:13px 15px;background:#fbf7fd;scrollbar-color:#c4afd9 transparent;overflow:auto}
+.gm-cozy .chat-welcome{margin:auto;color:#82738f;padding:18px;text-align:center}
+.gm-cozy .chat-welcome b{color:#78658b;font-size:13px}
+.gm-cozy :is(#lobbyMessages,#whisperMessages) .chat-message{width:fit-content;max-width:92%;border:1px solid #e8dcef;background:#f0e7f9;color:#3c304d;border-radius:13px 13px 13px 4px;line-height:1.5;padding:9px 12px;margin:4px 0;overflow-wrap:anywhere}
+.gm-cozy .chat-message-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.gm-cozy .chat-message-meta b{color:#6b469d;font-size:11px;font-weight:850}
+.gm-cozy .chat-message-text{font-size:13px;white-space:pre-wrap}
+.gm-cozy .chat-input-area{background:#fffdfa;border-top:1px solid #e7ddec;padding:11px;gap:7px}
+.gm-cozy .chat-input-area input{font-size:13px;min-width:0}
+.gm-cozy #chatOnlineCount{color:#24724e}
+.gm-cozy #chatMemberList{display:flex;flex-direction:column;gap:6px;padding:9px;min-height:120px;max-height:370px;overflow:auto}
+.gm-cozy .chat-member{background:#fff;border:1px solid #e0e9e1;color:#3d4c40;border-radius:11px;gap:8px;padding:7px}
+.gm-cozy .chat-member:hover{background:#edf7ee}
+.gm-cozy .member-avatar{background:#e6f0e6;border:1px solid #d7e7d8;width:43px;height:48px}
+.gm-cozy .member-avatar .pixel-character{width:100%;height:100%}
+.gm-cozy .member-info b{font-size:12px;color:#39483c}
+.gm-cozy .member-info small{color:#397454}
+.gm-cozy .whisper-open{background:#f0e7f8;border-color:#dbcae9;color:#624491;font-size:10px;font-weight:800}
+.gm-cozy .me-label{color:#4b805e;font:800 10px 'Noto Sans KR',sans-serif}
+.gm-cozy .dashboard-empty{padding:20px 8px;text-align:center;color:#82758a;font-size:12px}
+.gm-cozy .whisper-section{margin:14px 0 0;padding:15px;background:#fffdf9;border-color:#e2d5eb;box-shadow:var(--gm-soft-shadow)}
+.gm-cozy .whisper-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;gap:8px}
+.gm-cozy .whisper-heading h3{font-size:15px;margin:0;color:#544367}
+.gm-cozy #closeWhisper{padding:8px 12px;border-radius:9px;background:#ede2f7;color:#5c408c;font-weight:750;border:1px solid #dac9ea}
+
+/* Live ranking & actual top-three avatars (no sample scores or user data) */
+.gm-cozy #gm-guild-ranking{margin:0!important;padding:20px!important;background:#fffdfa!important;border:1px solid #e3d8eb!important;border-radius:20px!important;box-shadow:var(--gm-soft-shadow)!important;color:#40334e!important}
+.gm-cozy #gm-guild-ranking h2{color:#45325b!important}
+.gm-cozy #gm-guild-ranking .gm-rank-sub{color:#756880!important}
+.gm-cozy #gm-guild-ranking button{background:#f3ebf9!important;border-color:#d7c5e6!important;color:#62478a!important}
+.gm-cozy #gm-guild-ranking button[aria-pressed="true"]{background:#7653af!important;color:#fff!important;border-color:#66439f!important}
+.gm-cozy #gm-guild-ranking .gm-rank-me{background:#f2eafa!important;border-color:#e0d1ed!important}
+.gm-cozy #gm-guild-ranking .gm-rank-me b{color:#63438f!important}
+.gm-cozy #gm-guild-ranking :is(.gm-rank-me-stats,.gm-rank-footer,.gm-rank-empty){color:#756581!important}
+.gm-cozy #gm-guild-ranking th{color:#81738f!important;border-bottom-color:#e5dbea!important}
+.gm-cozy #gm-guild-ranking td{color:#4b3c5d!important;border-bottom-color:#eee5ef!important}
+.gm-cozy #gm-guild-ranking .gm-rank-name b{color:#443353!important}
+.gm-cozy #gm-guild-ranking .gm-rank-name small{color:#7c6a8e!important}
+.gm-cozy #gm-guild-ranking .gm-rank-avatar{background:#f0e6f8!important}
+.gm-cozy #gm-guild-ranking .gm-rank-place{color:#68557b!important}
+.gm-cozy #gm-guild-ranking .gm-rank-place.first{color:#95660d!important}
+.gm-cozy #gm-guild-ranking .gm-rank-place.second{color:#676e89!important}
+.gm-cozy #gm-guild-ranking .gm-rank-place.third{color:#a8653b!important}
+.gm-cozy #gm-guild-ranking tr.gm-rank-self{background:#f0e7f8!important}
+.gm-cozy .gm-cozy-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;align-items:end;max-width:540px;margin:14px auto 20px;padding:0 3px}
+.gm-cozy .gm-podium-player{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0;padding:10px 6px 12px;position:relative;box-shadow:0 4px 0 #ded4e7;border-radius:15px;color:#4b3c62;text-align:center;background:#efedf5;border:1px solid #ded8ec}
+.gm-cozy .gm-podium-1{grid-column:2;grid-row:1;background:#fff2ce;border-color:#ead299;box-shadow:0 4px 0 #e8c97e;padding-top:12px}
+.gm-cozy .gm-podium-2{grid-column:1;grid-row:1;background:#edf2fb;border-color:#d6dfed;box-shadow:0 4px 0 #d0dbe9}
+.gm-cozy .gm-podium-3{grid-column:3;grid-row:1;background:#fce8df;border-color:#eed1c3;box-shadow:0 4px 0 #e6c6b6}
+.gm-cozy .gm-podium-medal{font-size:23px;line-height:1}
+.gm-cozy .gm-podium-avatar{height:64px;width:85px;max-width:100%;display:grid;place-items:center}
+.gm-cozy .gm-podium-1 .gm-podium-avatar{height:92px;width:104px}
+.gm-cozy .gm-podium-avatar svg{width:100%!important;height:100%!important}
+.gm-cozy .gm-podium-player strong{max-width:100%;overflow-wrap:anywhere;color:#51415f;font-size:13px}
+.gm-cozy .gm-podium-player small{color:#756484;font-size:11px;min-height:13px}
+
+/* Shop dialog — existing paging and inventory are retained */
+.gm-cozy #gm-shop-dialog{color:#3e3051!important;background:#fffdfa!important;border:1px solid #d8c5e9!important;border-radius:21px!important;box-shadow:0 20px 60px #4c356d45!important;color-scheme:light}
+.gm-cozy #gm-shop-dialog::backdrop,.gm-cozy #gm-room-return::backdrop,.gm-cozy #gm-online-dialog[data-mode="waiting"]::backdrop{background:#42334d70!important;backdrop-filter:blur(4px)}
+.gm-cozy #gm-shop-dialog h2{color:#4a3464!important;font-weight:900}
+.gm-cozy #gm-shop-dialog .gm-tabs{border-bottom-color:#eadff0!important}
+.gm-cozy #gm-shop-dialog .gm-tabs button[aria-selected="true"]{background:#7653af!important;color:#fff!important;border-color:#68439c!important}
+.gm-cozy #gm-shop-dialog .gm-item{background:#fcf8ff!important;border:1px solid #e3d7ed!important;border-top:3px solid var(--gm-title-color,#bca8da)!important;border-radius:13px!important;box-shadow:0 2px 0 #ece2f1}
+.gm-cozy #gm-shop-dialog .gm-item-name,.gm-cozy #gm-shop-dialog .gm-rarity{color:#5a4177!important;color:color-mix(in srgb,var(--gm-title-color,#a48ac7) 42%,#3b2b53)!important}
+.gm-cozy #gm-shop-dialog .gm-owned{color:#427858!important;font-weight:800}
+.gm-cozy #gm-shop-dialog .gm-new{background:#ffe6b6!important;color:#825518!important}
+.gm-cozy #gm-shop-dialog .gm-avatar-preview{background:radial-gradient(ellipse at 50% 65%,#fffdf7,#e9dcf6 85%)!important;border:1px solid #e6d9f0}
+.gm-cozy #gm-shop-dialog :is(.gm-title-preview,.gm-inventory-filter,.gm-page-count,.gm-empty){color:#796688!important}
+.gm-cozy #gm-shop-dialog .gm-empty{border-color:#d9cbe6!important}
+.gm-cozy #gm-shop-dialog .gm-inventory-filter select{background:#fffdfa!important;color:#63478b!important;border-color:#d8c6e7!important}
+.gm-cozy #gm-shop-dialog .gm-close{background:#f0e5f9!important;color:#5c3e89!important}
+.gm-cozy #gm-shop-dialog button:disabled{opacity:.65!important;box-shadow:none!important}
+
+/* Mafia entry and ordinary waiting room */
+.gm-cozy #modal{background:#4a385a75;backdrop-filter:blur(5px)}
+.gm-cozy #modal .modal{background:#fffdfa!important;color:#3e3052;border:1px solid #d8c8e8;border-radius:22px;box-shadow:0 20px 60px #49345e45;scrollbar-color:#c4afd9 transparent}
+.gm-cozy #modal .close{background:#eee4f8;color:#604389;border:1px solid #ddc9ea}
+.gm-cozy #modal .modal-kicker{color:#7c6592;font:750 11px 'Noto Sans KR',sans-serif;letter-spacing:0}
+.gm-cozy #modalTitle{color:#48335e}
+.gm-cozy #modal #gameBody button{background:#7653af;color:#fff;font-weight:800;min-height:40px}
+.gm-cozy #modal #gameBody button.secondary{background:#eee6f8;color:#5e4485;border:1px solid #d7c6e8}
+.gm-cozy #modal #gameBody button:hover:not(:disabled){filter:brightness(.97)}
+.gm-cozy #modal #gameBody button:disabled{opacity:.62}
+.gm-cozy #modal .mafia-home>p{color:#766483;line-height:1.65}
+.gm-cozy #modal :is(.mafia-create-box,.mafia-join-box,.mafia-room-list){background:#f8f2fc;border:1px solid #e2d5ed}
+.gm-cozy #modal :is(.mafia-create-box,.mafia-join-box,.mafia-room-list) h3{color:#534069}
+.gm-cozy #modal .mafia-room-item{background:#fffdfb;border-color:#e3d8ec}
+.gm-cozy #modal .mafia-room-item b{color:#493559}
+.gm-cozy #modal .mafia-room-code{background:#f2e9fa;border-color:#b999da}
+.gm-cozy #modal .mafia-room-code strong,.gm-cozy #modal .mafia-player-count b{color:#69459c}
+.gm-cozy #modal .mafia-room-code small{font-family:inherit;color:#837190}
+.gm-cozy #modal .mafia-player-slot{background:linear-gradient(150deg,#fffdf9,#f2ebfa);border-color:#e0d4eb;border-radius:13px;color:#4c395e}
+.gm-cozy #modal .mafia-player-slot.empty{background:#faf7fc;border-color:#dcd1e6;color:#887694}
+.gm-cozy #modal .mafia-player-slot.empty :is(span,small){color:#9482a3}
+.gm-cozy #modal .mafia-player-avatar{background:radial-gradient(ellipse,#fffefa,#e9dcf5);border:1px solid #e2d3ef}
+.gm-cozy #modal .mafia-player-slot:has(.ready-label){border-color:#9dcdaa;background:linear-gradient(#f0faee,#e3f3e6)}
+.gm-cozy #modal .mafia-player-slot:has(.ready-label) .mafia-player-avatar svg{animation:cozyBob 3s ease-in-out infinite}
+.gm-cozy #modal .ready-label{color:#28774b;font-weight:850;background:#dbefdd;border-radius:6px;padding:2px 4px}
+.gm-cozy #modal .host-label{color:#996717;font-weight:850}
+.gm-cozy #modal .mafia-waiting-message{background:#f1e9fa;color:#644d80;border-color:#dfcfee}
+.gm-cozy #modal .hint{color:#786987}
+.gm-cozy #modal #gameBody .gm-room-danger,.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-room-danger{background:#fce8ee!important;color:#a43a59!important;-webkit-text-fill-color:#a43a59!important;border-color:#edbeca!important;min-height:26px!important;box-shadow:none!important}
+
+/* Waiting-room chat including lounge and private whispers */
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat{background:#fffdfa!important;color:#493758!important;border:1px solid #e1d2eb!important;border-radius:14px}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat button{background:#f1e8fa!important;color:#604489!important;-webkit-text-fill-color:#604489!important;border-color:#dac7ea!important;min-height:33px}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat button[aria-pressed="true"],.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-send{background:#7653af!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#67409e!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-unread{background:#d65b82;color:#fff}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat :is(.gm-wc-description,.gm-wc-recipient){color:#79668a!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat :is(input,select){background:#fffcff!important;border:1px solid #d9c8e8!important;color:#433254!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-log{background:#f9f4fc!important;border-color:#e4d7ed!important;scrollbar-color:#c9b5dc transparent}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-message{background:#f0e7f8!important;border:1px solid #e2d5ec!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-message.self{background:#e2d1f4!important;border-color:#d3bce9!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-meta b{color:#6e4c9b!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-time{color:#81728e!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-message p{color:#41324e!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-empty{color:#81728e!important}
+.gm-cozy :is(#modal,#gm-online-dialog[data-mode="waiting"]) .gm-wait-chat .gm-wc-status{color:#ad3e60!important}
+
+/* Replay waiting room, restore prompt, code and sound settings */
+.gm-cozy #gm-online-dialog[data-mode="waiting"]{background:#fffdfa!important;color:#443252!important;border:1px solid #dfcfea!important;box-shadow:0 20px 70px #47345555!important;color-scheme:light}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting{background:#fffdfa!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting :is(h2,h3){color:#49345d!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-label{color:#78658e!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-status{background:#eee4f8!important;border-color:#d8c7e9!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-status p{color:#6d5881!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-person{background:#f7f0fa!important;color:#463455!important;border:1px solid #e1d3ec!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-person.gm-ready{background:#e4f3e7!important;border-color:#a9d4b0!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-person small{color:#6a557f!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-person.gm-ready small{color:#39774c!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-avatar{background:radial-gradient(ellipse,#fffdfa,#e6d9f4)!important;border-radius:10px}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-actions button,.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-head button{background:#7653af!important;color:#fff!important;border:1px solid #69439f!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-actions button:is([data-action="replay-leave"],[data-action="result-open"]){background:#f2e9fa!important;color:#60478b!important;border-color:#d8c7e9!important}
+.gm-cozy #gm-online-dialog[data-mode="waiting"] .gm-replay-waiting .gmp-actions button.gm-room-danger{background:#fce8ee!important;color:#a43a59!important;border-color:#edbeca!important}
+.gm-cozy #gm-room-return{background:#fffdfa!important;border-color:#dfcdea!important;color:#473659!important;box-shadow:0 20px 60px #47305c45!important}
+.gm-cozy #gm-room-return h2{color:#48345f!important}
+.gm-cozy #gm-room-return p,.gm-cozy #gm-room-return .gm-return-room :is(span,small){color:#796787!important}
+.gm-cozy #gm-room-return .gm-return-icon{color:#936fc8!important}
+.gm-cozy #gm-room-return .gm-return-room{background:#f0e8f9!important;border-color:#dfcdeb!important}
+.gm-cozy #gm-room-return .gm-return-room strong{color:#6b479b!important}
+.gm-cozy #gm-room-return button{background:#7653af!important;border-color:#67459e!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+.gm-cozy #gm-room-return button[data-return="home"]{background:#eee5f8!important;color:#63478b!important;-webkit-text-fill-color:#63478b!important;border-color:#d9c5e8!important}
+.gm-cozy #gm-room-return .gm-return-error{color:#b14464!important}
+.gm-cozy #gm-coupon{margin:10px max(4%,calc((100% - 1160px)/2)) 4px auto!important;width:min(300px,92%);max-width:none!important;padding:9px 13px!important;background:#fffdfa!important;border:1px solid #e7d9eb!important;border-radius:11px!important;color:#695479!important;box-shadow:0 2px 0 #ebe1ed;font-weight:700}
+.gm-cozy #gm-coupon summary{color:#6b5380;cursor:pointer}
+.gm-cozy #gm-coupon input{background:#fffdfa!important;color:#463353!important;border-color:#d9c8e9!important}
+.gm-cozy #gm-coupon [role="status"]{color:#735995!important}
+.gm-cozy #gm-audio-settings,.gm-cozy .gm-audio-confirm,.gm-cozy #gm-coupon button{background:#7653af!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #67429d!important;border-radius:11px!important;box-shadow:0 3px 0 #61408f;font-weight:850!important}
+.gm-cozy dialog:has(.gm-audio-confirm){background:#fffdfa!important;color:#473657!important;border-color:#ddcbea!important;box-shadow:0 18px 60px #47305555;color-scheme:light}
+.gm-cozy dialog:has(.gm-audio-confirm)::backdrop{background:#48355866}
+.gm-cozy dialog:has(.gm-audio-confirm) input[type="range"]{padding:0;background:transparent;border:0;accent-color:#916cc5}
+
+/* Live matches: retain the original dark rules-driven game interface. */
+.gm-cozy #gm-online-dialog[data-mode="live"]{color-scheme:dark;--bg:#0c090f;--panel:#17111c;--panel2:#211824;--red:#e83d58;--red2:#9e1e38;--pink:#ff8094;--text:#f6edf2;--muted:#a99aa8;--border:#392837;--green:#66dfac;color:#f6edf2;accent-color:#a98cdd}
+
+/* Small-screen design */
+.gm-cozy footer{max-width:none;padding:22px max(4%,calc((100% - 1160px)/2)) 56px;background:#fffdfa;color:#83748d;border-color:#e9deec;font:700 20px 'Noto Sans KR',sans-serif;letter-spacing:-.6px}
+.gm-cozy footer .gm-footer-brand{font-size:20px;color:#3a2c50}.gm-cozy footer .gm-footer-brand .accent{font:inherit}
+.gm-cozy footer > span:last-child{font:600 11px 'Noto Sans KR',sans-serif;letter-spacing:0}
+@media(max-width:1060px){
+  .gm-cozy .topbar{gap:10px;flex-wrap:wrap;justify-content:space-between;padding:10px 4%}
+  .gm-cozy .gm-main-nav{order:3;flex:0 0 100%;justify-content:space-around;gap:6px;border-top:1px solid #f0e7f2;padding-top:4px}
+  .gm-cozy .gm-main-nav a{padding:5px 8px}
+  .gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge){scroll-margin-top:120px}
+}
+@media(max-width:860px){
+  .gm-cozy main>.guild-dashboard,.gm-cozy main>#gm-shop-panel{grid-column:1/-1}
+  .gm-cozy .guild-profile-card,.gm-cozy #gm-shop-panel{min-height:0}
+  .gm-cozy .hero{padding:23px;gap:20px}
+  .gm-cozy .hero h1{font-size:clamp(31px,4.8vw,43px)}
+  .gm-cozy .gm-village{height:240px}
+  .gm-cozy .profile-avatar{width:94px;height:100px}
+}
+@media(max-width:640px){
+  .gm-cozy .topbar{padding:8px 4%;gap:6px}
+  .gm-cozy .brand{font-size:20px;gap:6px}
+  .gm-cozy .brand-mark{width:35px;height:35px;font-size:24px;border-radius:10px}
+  .gm-cozy .brand .gm-version{font-size:9px;margin-left:4px}
+  .gm-cozy .top-actions{gap:4px}
+  .gm-cozy .gm-top-stat{padding:6px;font-size:11px}
+  .gm-cozy .gm-top-level{display:none}
+  .gm-cozy #soundBtn{font-size:11px;padding:7px}
+  .gm-cozy .gm-main-nav a{font-size:12px;padding:6px 5px}
+  .gm-cozy main{width:94%;gap:16px;margin-top:12px;margin-bottom:25px}
+  .gm-cozy .hero{grid-template-columns:minmax(0,1fr);gap:17px;padding:20px 16px 16px;min-height:0;border-radius:20px}
+  .gm-cozy .hero h1{font-size:clamp(30px,8vw,40px);letter-spacing:-1.6px;margin:0 0 10px}
+  .gm-cozy .hero p{font-size:13px;line-height:1.65}
+  .gm-cozy .hero-buttons{margin-top:17px;gap:8px}
+  .gm-cozy .primary,.gm-cozy .gm-hero-secondary{font-size:13px;min-height:43px;padding:10px 12px;gap:8px}
+  .gm-cozy .gm-village{height:207px;border-radius:15px}
+  .gm-cozy .gm-village-house{transform:scale(.78);transform-origin:bottom left}
+  .gm-cozy .house-two{transform:scale(.62);transform-origin:bottom right}
+  .gm-cozy .gm-village-tree{transform:scale(.75);transform-origin:bottom}
+  .gm-cozy .tree-two{transform:scale(.55)}
+  .gm-cozy .gm-village-sun{width:36px;height:36px}
+  .gm-cozy .stats{padding:11px;gap:7px;flex-wrap:wrap}
+  .gm-cozy .stats>.nickname{flex:0 0 100%;gap:6px}
+  .gm-cozy .nickname label{font-size:12px}
+  .gm-cozy .nickname input{max-width:none}
+  .gm-cozy .gm-lounge-link{display:none}
+  .gm-cozy .guild-profile-card{padding:13px;gap:9px;border-radius:16px}
+  .gm-cozy .profile-avatar{width:71px;height:81px}
+  .gm-cozy .profile-info strong{font-size:15px}
+  .gm-cozy .profile-info small{font-size:10px}
+  .gm-cozy .avatar-edit-button{font-size:10px;padding:7px 5px;max-width:79px}
+  .gm-cozy #gm-shop-panel{padding:15px!important;border-radius:16px!important}
+  .gm-cozy #gm-shop-panel h2{font-size:19px}
+  .gm-cozy #gm-shop-panel .gm-balance{font-size:22px}
+  .gm-cozy #gm-shop-panel .gm-shop-actions{gap:6px}
+  .gm-cozy #gm-shop-panel button{font-size:12px;padding:9px;min-height:36px}
+  .gm-cozy main h2,.gm-cozy .section-heading h2{font-size:22px}
+  .gm-cozy .section-count{font-size:11px}
+  .gm-cozy .game-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  .gm-cozy .game-card.available{grid-template-columns:65px minmax(0,1fr);gap:0 13px;padding:13px;min-height:135px}
+  .gm-cozy .game-card.available .game-icon{width:61px;height:61px;font-size:34px;border-radius:15px}
+  .gm-cozy .game-card b{font-size:20px}
+  .gm-cozy .game-card small{font-size:12px}
+  .gm-cozy .game-card.coming-soon{min-height:72px;padding:10px;display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"icon name" "icon desc";gap:0 10px;justify-items:start;text-align:left}
+  .gm-cozy .game-card.coming-soon .game-icon{grid-area:icon;grid-row:1/3;width:36px;height:36px;font-size:22px}
+  .gm-cozy .game-card.coming-soon b{margin:0;font-size:14px}
+  .gm-cozy .game-card.coming-soon small{margin:1px 0;font-size:11px}
+  .gm-cozy .guild-chat-layout,.gm-cozy main [data-gm-lounge]{grid-template-columns:minmax(0,1fr)!important;gap:8px!important;padding:8px;border-radius:15px}
+  .gm-cozy :is(#lobbyMessages,#whisperMessages){height:245px;min-height:180px;padding:10px}
+  .gm-cozy #chatMemberList{max-height:200px}
+  .gm-cozy #gm-guild-ranking{padding:13px!important;border-radius:16px!important}
+  .gm-cozy .gm-cozy-podium{gap:5px;padding:0;margin:12px 0 15px}
+  .gm-cozy .gm-podium-player{padding:7px 4px;gap:3px}
+  .gm-cozy .gm-podium-player strong{font-size:11px}
+  .gm-cozy .gm-podium-avatar{height:52px}
+  .gm-cozy .gm-podium-1 .gm-podium-avatar{height:70px}
+  .gm-cozy #modal .modal{border-radius:16px}
+  .gm-cozy #gm-coupon{width:min(260px,92%);font-size:12px!important}
+}
+@media(max-width:360px){.gm-cozy .brand .gm-version{display:none}.gm-cozy .gm-main-nav{gap:0}.gm-cozy .gm-main-nav a{font-size:11px}.gm-cozy .gm-top-wallet{max-width:80px}.gm-cozy .gm-village{height:185px}}
+@media(prefers-reduced-motion:reduce){.gm-cozy .gm-hero-sprite,.gm-cozy .profile-avatar .pixel-character,.gm-cozy #modal .mafia-player-slot svg{animation:none!important}}
