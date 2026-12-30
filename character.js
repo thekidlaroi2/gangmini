@@ -1,12 +1,12 @@
 
 /* =========================================
    GANGMINI CHARACTER SYSTEM
-   Fixed Coordinate + Color Customize
+   Hair Styles + Color Customize
 ========================================= */
 
 window.GangminiCharacter = (() => {
   const ROOT = "./assets/characters/";
-  const VERSION = "?v=gangmini-color-1";
+  const VERSION = "?v=gangmini-hair-2";
   const SIZE = 2048;
 
   const defaults = {
@@ -43,56 +43,52 @@ window.GangminiCharacter = (() => {
     "#30394f"
   ];
 
-  const imageCache = new Map();
-  const colorCache = new Map();
+  const images = new Map();
+  const tints = new Map();
 
   function safeColor(value, fallback, palette) {
     const color = String(value || "").toLowerCase();
-    return palette.includes(color) ? color : fallback;
+
+    return palette.includes(color)
+      ? color
+      : fallback;
   }
 
-  function hexToRGB(hex) {
-    return {
-      r: parseInt(hex.slice(1, 3), 16),
-      g: parseInt(hex.slice(3, 5), 16),
-      b: parseInt(hex.slice(5, 7), 16)
-    };
-  }
+  const clamp = value =>
+    Math.max(0, Math.min(255, Math.round(value)));
 
-  function clamp(value) {
-    return Math.max(0, Math.min(255, Math.round(value)));
-  }
-
-  function brightness(r, g, b) {
-    return r * 0.299 + g * 0.587 + b * 0.114;
-  }
+  /* =================================
+     이미지 불러오기
+  ================================= */
 
   function loadImage(file) {
-    if (imageCache.has(file)) {
-      return imageCache.get(file);
+    if (!images.has(file)) {
+      const promise = new Promise((resolve, reject) => {
+        const img = new Image();
+
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+
+        img.src = ROOT + file + VERSION;
+      });
+
+      images.set(file, promise);
+
+      promise.catch(() => images.delete(file));
     }
 
-    const promise = new Promise((resolve, reject) => {
-      const img = new Image();
-
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-
-      img.src = ROOT + file + VERSION;
-    });
-
-    imageCache.set(file, promise);
-
-    promise.catch(() => imageCache.delete(file));
-
-    return promise;
+    return images.get(file);
   }
 
-  function recolorImage(file, color, type) {
-    const key = `${file}:${color}:${type}`;
+  /* =================================
+     이미지 컬러 변경
+  ================================= */
 
-    if (colorCache.has(key)) {
-      return colorCache.get(key);
+  function recolor(file, color, type) {
+    const key = file + ":" + color + ":" + type;
+
+    if (tints.has(key)) {
+      return tints.get(key);
     }
 
     const promise = loadImage(file).then(img => {
@@ -109,91 +105,89 @@ window.GangminiCharacter = (() => {
 
       ctx.drawImage(img, 0, 0, SIZE, SIZE);
 
-      const imageData = ctx.getImageData(
+      const data = ctx.getImageData(
         0, 0, SIZE, SIZE
       );
 
-      const pixels = imageData.data;
-      const target = hexToRGB(color);
+      const px = data.data;
+
+      const target = [1, 3, 5].map(i =>
+        parseInt(color.slice(i, i + 2), 16)
+      );
 
       const reference = type === "hair"
         ? 62
         : 160;
 
-      for (let i = 0; i < pixels.length; i += 4) {
-        const r = pixels[i];
-        const g = pixels[i + 1];
-        const b = pixels[i + 2];
-        const a = pixels[i + 3];
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+        const a = px[i + 3];
 
-        if (a === 0) continue;
+        if (!a) continue;
 
-        // 보라색 계열만 변경한다.
-        // 피부색과 다른 색상의 디테일은 유지한다.
-        const isPurple =
-          b >= r + 4 &&
-          b >= g + 6;
+        // 피부색은 유지하고 보라색만 변경
+        if (b < r + 4 || b < g + 6) {
+          continue;
+        }
 
-        if (!isPurple) continue;
+        const light =
+          r * 0.299 +
+          g * 0.587 +
+          b * 0.114;
 
-        const light = brightness(r, g, b);
-
-        // 어두운 외곽선은 유지
+        // 어두운 외곽선 유지
         if (light < 32) continue;
 
-        if (light <= reference) {
-          const shade = light / reference;
-
-          pixels[i] = clamp(target.r * shade);
-          pixels[i + 1] = clamp(target.g * shade);
-          pixels[i + 2] = clamp(target.b * shade);
-        } else {
-          const highlight = Math.min(
-            1,
-            (light - reference) / (255 - reference)
-          );
-
-          pixels[i] = clamp(
-            target.r + (255 - target.r) * highlight
-          );
-
-          pixels[i + 1] = clamp(
-            target.g + (255 - target.g) * highlight
-          );
-
-          pixels[i + 2] = clamp(
-            target.b + (255 - target.b) * highlight
+        for (let c = 0; c < 3; c++) {
+          px[i + c] = clamp(
+            light <= reference
+              ? target[c] * light / reference
+              : target[c] +
+                (255 - target[c]) *
+                Math.min(
+                  1,
+                  (light - reference) /
+                  (255 - reference)
+                )
           );
         }
       }
 
-      ctx.putImageData(imageData, 0, 0);
+      ctx.putImageData(data, 0, 0);
 
       return canvas.toDataURL("image/png");
     });
 
-    colorCache.set(key, promise);
+    tints.set(key, promise);
 
-    promise.catch(() => colorCache.delete(key));
+    promise.catch(() => tints.delete(key));
 
     return promise;
   }
+
+  /* =================================
+     캐릭터 컬러 적용
+  ================================= */
 
   function applyColors() {
     document
       .querySelectorAll("image[data-gm-color]")
       .forEach(element => {
-        if (element.dataset.gmProcessed === "true") {
+        if (
+          element.dataset.gmProcessed === "true"
+        ) {
           return;
         }
 
         element.dataset.gmProcessed = "true";
 
-        const file = element.dataset.gmFile;
-        const color = element.dataset.gmColor;
-        const type = element.dataset.gmType;
-
-        recolorImage(file, color, type)
+        recolor(
+          element.dataset.gmFile,
+          element.dataset.gmColor,
+          element.dataset.gmType
+        )
           .then(url => {
             if (element.isConnected) {
               element.setAttribute("href", url);
@@ -208,63 +202,89 @@ window.GangminiCharacter = (() => {
       });
   }
 
-  const observer = new MutationObserver(() => {
-    applyColors();
-  });
+  const observer = new MutationObserver(
+    applyColors
+  );
 
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true
   });
 
+  /* =================================
+     캐릭터 레이어 구성
+  ================================= */
+
   function getLayers(avatar) {
-    const hairColor = safeColor(
+    const hair = options.hair.includes(avatar.hair)
+      ? avatar.hair
+      : defaults.hair;
+
+    const hc = safeColor(
       avatar.hairColor,
       defaults.hairColor,
       hairColors
     );
 
-    const outfitColor = safeColor(
+    const oc = safeColor(
       avatar.outfitColor,
       defaults.outfitColor,
       outfitColors
     );
 
     return [
+      // 뒷머리는 몸과 의상 뒤에 위치
+      {
+        file: `hair-back-${hair}-purple.png`,
+        type: "hair",
+        color: hc !== defaults.hairColor
+          ? hc
+          : null
+      },
+
+      // 기본 몸
       {
         file: "base.png"
       },
-      {
-        file: "hair-back-short-purple.png",
-        type: "hair",
-        color: hairColor !== defaults.hairColor
-          ? hairColor
-          : null
-      },
+
+      // 하의와 신발
       {
         file: "bottom.png"
       },
+
+      // 상의
       {
         file: "outfit-hoodie-lavender.png",
         type: "outfit",
-        color: outfitColor !== defaults.outfitColor
-          ? outfitColor
+        color: oc !== defaults.outfitColor
+          ? oc
           : null
       },
+
+      // 얼굴
       {
         file: "face-smile.png"
       },
+
+      // 앞머리
       {
-        file: "hair-front-short-purple.png",
+        file: `hair-front-${hair}-purple.png`,
         type: "hair",
-        color: hairColor !== defaults.hairColor
-          ? hairColor
+        color: hc !== defaults.hairColor
+          ? hc
           : null
       }
     ];
   }
 
-  function render(customAvatar = {}, className = "") {
+  /* =================================
+     캐릭터 렌더링
+  ================================= */
+
+  function render(
+    customAvatar = {},
+    className = ""
+  ) {
     const avatar = {
       ...defaults,
       ...customAvatar
