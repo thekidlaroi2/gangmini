@@ -687,7 +687,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     D.addEventListener('pointerdown',unlock,{capture:true});D.addEventListener('keydown',unlock,{capture:true});
     D.addEventListener('click',e=>{if(e.target.closest('#soundBtn')){enabled=!enabled;levels();}else if(e.target.closest('button:not(:disabled)'))play('click');});
     D.addEventListener('visibilitychange',()=>{if(D.hidden&&ctx)ctx.suspend().catch(()=>{});else if(ctx)ctx.resume().catch(()=>{});});
-    function panel(){if(D.getElementById('gm-audio-settings'))return;const b=D.createElement('button');b.id='gm-audio-settings';b.type='button';b.textContent='⚙ 사운드';b.style.cssText='position:fixed;bottom:12px;right:12px;z-index:1000';D.body.append(b);b.onclick=()=>{unlock();const d=D.createElement('dialog');d.style.cssText='background:#211824;color:#fff;border:1px solid #67546c;border-radius:16px;padding:24px;min-width:260px';d.innerHTML='<h3>사운드 설정</h3><p>배경음악 <input type="range" min="0" max="100" data-key="bgm"></p><p>효과음 <input type="range" min="0" max="100" data-key="sfx"></p><p><label><input type="checkbox" data-key="chat"> 채팅 알림음</label></p><button type="button">닫기</button>';D.body.append(d);for(const el of d.querySelectorAll('input')){const k=el.dataset.key;if(k==='chat')el.checked=settings[k];else el.value=settings[k];el.oninput=()=>{settings[k]=k==='chat'?el.checked:Number(el.value);levels();try{localStorage.setItem('gmAudioSettings',JSON.stringify(settings));}catch{}};}d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();};}
+    function panel(){if(D.getElementById('gm-audio-settings'))return;const b=D.createElement('button');b.id='gm-audio-settings';b.type='button';b.textContent='사운드 설정';b.style.cssText='position:fixed;bottom:12px;right:12px;z-index:1000';D.body.append(b);b.onclick=()=>{unlock();const d=D.createElement('dialog');d.style.cssText='background:#211824;color:#fff;border:1px solid #67546c;border-radius:16px;padding:24px;min-width:260px';d.innerHTML='<h3>사운드 설정</h3><p>배경음악 <input type="range" min="0" max="100" data-key="bgm"></p><p>효과음 <input type="range" min="0" max="100" data-key="sfx"></p><p><label><input type="checkbox" data-key="chat"> 채팅 알림음</label></p><button type="button" class="gm-audio-confirm">확인</button>';D.body.append(d);for(const el of d.querySelectorAll('input')){const k=el.dataset.key;if(k==='chat')el.checked=settings[k];else el.value=settings[k];el.oninput=()=>{settings[k]=k==='chat'?el.checked:Number(el.value);levels();try{localStorage.setItem('gmAudioSettings',JSON.stringify(settings));}catch{}};}d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();};}
     return {phase,tick,play,panel,chat:()=>{if(settings.chat)play('chat');}};
   })();
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1091,24 +1091,27 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     b.disabled=starting||!ready;
   }
   function polishHomepage(){
-    const headings=[...D.querySelectorAll('h2,h3,h4')];
+    const headings=[...D.querySelectorAll('h2,h3,h4,h5,strong')];
     const find=t=>headings.find(h=>h.textContent.replace(/\s/g,'')===t);
     const mafia=find('마피아');
-    if(mafia){
-      let card=mafia.parentElement;
-      while(card&&card!==D.body){
-        const grid=card.parentElement;
-        if(grid&&[...grid.children].some(c=>c!==card&&/주사위/.test(c.textContent)&&/COMING SOON/i.test(c.textContent))){
-          const others=[...grid.children].filter(c=>c!==card&&/COMING SOON/i.test(c.textContent));
-          if(others.length){const placeholder=others[0];placeholder.removeAttribute('id');placeholder.removeAttribute('data-game');placeholder.removeAttribute('onclick');placeholder.onclick=null;placeholder.setAttribute('aria-disabled','true');placeholder.style.pointerEvents='none';placeholder.innerHTML='<div style="font-size:28px;margin-bottom:18px">🔒</div><small style="color:#a99aa8">NEXT GAME</small><h3>준비중...</h3><p>새로운 게임을 준비하고 있습니다.</p><small>COMING SOON</small>';others.slice(1).forEach(c=>c.remove());grid.dataset.gmArena='true';}
-          break;
-        }card=grid;
+    const names=['주사위','랜덤뽑기','초성퀴즈','끝말잇기','숫자맞히기','카드뒤집기','가위바위보'];
+    const norm=t=>t.replace(/\s/g,'');
+    const dice=headings.find(h=>norm(h.textContent)==='주사위');
+    if(mafia&&dice){
+      let card=mafia;
+      while(card.parentElement&&!card.parentElement.contains(dice))card=card.parentElement;
+      const grid=card.parentElement;
+      if(grid&&grid!==D.body){
+        const others=[...grid.children].filter(c=>c!==card&&[...c.querySelectorAll('h2,h3,h4,h5,strong')].some(h=>names.includes(norm(h.textContent))));
+        if(others.length){
+          const placeholder=D.createElement('div');placeholder.className=others[0].className;placeholder.setAttribute('aria-disabled','true');placeholder.style.pointerEvents='none';placeholder.innerHTML='<div style="font-size:28px;margin-bottom:18px">🔒</div><small>NEXT GAME</small><h3>준비중...</h3><p>새로운 게임을 준비하고 있습니다.</p><small>COMING SOON</small>';others[0].before(placeholder);others.forEach(c=>c.remove());grid.dataset.gmArena='true';
+        }
       }
     }
     const chat=headings.find(h=>h.textContent.replace(/\s/g,'').includes('전체채팅'));
     const online=headings.find(h=>h.textContent.replace(/\s/g,'').includes('접속중인길드원'));
     if(chat&&online){let a=chat;while(a.parentElement&&!a.parentElement.contains(online))a=a.parentElement;const parent=a.parentElement;if(parent&&parent!==D.body){let b=online;while(b.parentElement&&b.parentElement!==parent)b=b.parentElement;if(b!==a&&b.parentElement===parent){parent.dataset.gmLounge='true';a.dataset.gmLoungeChat='true';b.dataset.gmLoungeOnline='true';}}}
-    if(!D.getElementById('gm-home-polish')){const style=D.createElement('style');style.id='gm-home-polish';style.textContent=`[data-gm-arena]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}[data-gm-lounge]{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,3fr)!important;gap:12px!important}[data-gm-lounge-chat],[data-gm-lounge-online]{min-width:0!important;width:auto!important;max-width:none!important;grid-column:auto!important}@media(max-width:640px){[data-gm-lounge]{grid-template-columns:minmax(0,1fr)!important}[data-gm-arena]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}`;D.head.append(style);}
+    if(!D.getElementById('gm-home-polish')){const style=D.createElement('style');style.id='gm-home-polish';style.textContent=`#gm-audio-settings, .gm-audio-confirm, #gm-coupon button{background:#a51e3c!important;color:#fff!important;border:1px solid #b83250!important;border-radius:8px!important;padding:9px 14px!important;font-weight:700!important;white-space:nowrap!important;opacity:1!important;-webkit-text-fill-color:#fff!important;font-size:13px!important} [data-gm-arena]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}[data-gm-lounge]{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,3fr)!important;gap:12px!important}[data-gm-lounge-chat],[data-gm-lounge-online]{min-width:0!important;width:auto!important;max-width:none!important;grid-column:auto!important}@media(max-width:640px){[data-gm-lounge]{grid-template-columns:minmax(0,1fr)!important}[data-gm-arena]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}`;D.head.append(style);}
   }
   function installCoupon(){
     if(D.getElementById("gm-coupon"))return;
