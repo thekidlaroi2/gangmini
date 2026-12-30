@@ -292,6 +292,16 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     return buildMatch(current.meta,s,current.public.revision+1,now);
   }
   const style=`
+    #gm-online-dialog .gmp-verdict-overlay{position:absolute;inset:0;z-index:100;display:grid;place-items:center;background:#09060dcc;padding:16px}
+    #gm-online-dialog .gmp-verdict-card{width:min(420px,100%);max-height:100%;overflow:auto;background:#21192a;border:1px solid #a77ac9;border-radius:20px;padding:22px;display:grid;gap:14px;text-align:center;box-shadow:0 20px 70px #000b}
+    #gm-online-dialog .gmp-verdict-card .gmp-avatar{width:100px;height:100px;margin:auto;overflow:hidden}
+    #gm-online-dialog .gmp-verdict-card .gmp-avatar>*{max-width:100%;max-height:100%}
+    #gm-online-dialog .gmp-verdict-clock{font-size:38px;font-weight:900;color:#ffbd76}
+    #gm-online-dialog .gmp-verdict-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #gm-online-dialog .gmp-verdict-buttons button{min-height:65px;font-size:18px;color:white}
+    #gm-online-dialog .gmp-verdict-buttons .gmp-verdict-yes{background:#a72b43;border-color:#e87588}
+    #gm-online-dialog .gmp-verdict-buttons .gmp-verdict-no{background:#205747;border-color:#73c6a8}
+
     #gm-online-launch{border:1px solid #66527b;border-radius:15px;padding:15px;margin:14px 0;background:#21192c;text-align:left;color:#f6edf6}
     #gm-online-launch h3{margin:0 0 6px;color:#dec3ff;font-size:17px}
     #gm-online-launch p{margin:0 0 12px;color:#beafce;font-size:13px;line-height:1.6}
@@ -702,6 +712,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(!active?.pub)return;
     const remaining=Math.max(0,Math.ceil((active.pub.deadline-now())/1000));
     const a=active;
+    const vc=dialog?.querySelector("#gm-verdict-clock");if(vc)vc.textContent=remaining+"초";
     const e=dialog?.querySelector("#gm-online-clock");
     if(e)e.textContent=!connected?"재연결 중":a.pub.phase==="ended"?"완료":isHost()&&a.hostError?"방장 연결 오류":isHost()&&!a.hostReady?"방장 데이터 연결 중":isHost()&&a.pending?"단계 진행 중…":remaining?remaining+"초":isHost()&&a.advanceError?"진행 재시도 중":"방장 진행 대기";
     if(connected&&isHost()&&a.hostReady&&!a.pending&&a.pub.phase!=="ended"&&remaining===0&&Date.now()>=(a.nextRetry||0))advance(false);
@@ -719,13 +730,13 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const hint=publicChat?(dead?"생존자 채팅은 읽기만 가능해.":defense?(pub.nomineeUid===uid?"최후의 반론 · 지금 너만 발언할 수 있어.":"최후의 반론 · 지목된 사람만 발언할 수 있어."):verdict?"찬반 투표 중 · 채팅은 읽기만 가능해.":night?"밤에는 생존자 채팅을 읽기만 할 수 있어.":"생존자 채팅 · 낮과 투표 중에 대화할 수 있어."):"사망자끼리만 대화할 수 있어.";
     dialog.setAttribute("data-mode","live");viewport();
     dialog.innerHTML=`<div class="gmp-wrap gmp-live">
-      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <header class="gmp-head"><div><span class="gmp-label">GANGMINI · 실시간 멀티플레이 · V3.2 · 방 ${esc(a.id)}</span><h2>마피아 8인 게임</h2></div><button class="gmp-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="gmp-status ${esc(pub.phase)}"><div class="gmp-status-left"><span class="gmp-label">${pub.day}일 차</span><h3>${phaseNames[pub.phase]}</h3><span class="gmp-role-note">${r.icon} ${r.name} · ${dead?"탈락":"생존"}</span></div><span class="gmp-clock" id="gm-online-clock"></span></div>
       ${ended?`<div class="gmp-end"><h3>${pub.winner==="mafia"?"마피아 팀 승리":pub.winner==="citizen"?"시민 팀 승리":"무승부"}</h3><p>보상 없음 · 테스트 모드</p></div>`:""}
       <div class="gmp-controls">
        <div class="gmp-actionbar"><p>${esc(instructions)}</p><div class="gmp-actions">
         ${!ended&&own.alive&&(night||vote)&&hasTarget?`<strong>${submitted!==undefined?"✓ 제출 완료 · ":""}${esc(targetName||(submitted==="skip"?"기권":players.find(([,p])=>String(p.id)===submitted)?.[1].name)||"선택 없음")}</strong><button data-action="submit-target" type="button" class="gmp-primary" ${targetName&&connected?"":"disabled"}>선택 확정</button><button type="button" data-action="skip" ${connected?"":"disabled"}>기권</button>`:""}
-        ${verdict&&own.alive&&pub.nomineeUid!==uid&&eligible("yes")?`<button type="button" class="gmp-verdict-yes" data-action="verdict" data-choice="yes" aria-pressed="${submitted==="yes"}" ${connected?"":"disabled"}>찬성 (처형)</button><button type="button" class="gmp-verdict-no" data-action="verdict" data-choice="no" aria-pressed="${submitted==="no"}" ${connected?"":"disabled"}>반대 (생존)</button>${submitted?'<strong>✓ 제출 완료</strong>':""}`:""}
+
         ${isHost()&&!ended?`<button type="button" data-action="advance" ${connected?"":"disabled"}>${night?"밤 결과 확인":vote?"투표 결과 확인":defense?"반론 종료":verdict?"찬반 결과 확인":"투표 시작"}</button>`:""}
        </div></div>
        <nav class="gmp-mobile-tabs" aria-label="게임 화면">${["board","chat","info"].map((key,i)=>`<button type="button" data-action="view" data-view="${key}" aria-pressed="${a.mobile===key}">${["게임판",dead?"사망자 채팅":"채팅","내 정보"][i]}</button>`).join("")}</nav>
@@ -744,7 +755,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
          <div class="gmp-chat-log" id="gm-online-messages" role="log" aria-live="polite">${logMarkup()}</div>
          <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
       </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">나가기 / 나중에 재접속</button></div>
-    </div>`;
+    </div>${verdict?`<section class="gmp-verdict-overlay" role="group" aria-label="최종 찬반 투표"><div class="gmp-verdict-card"><span class="gmp-label">FINAL VOTE</span><h2>최종 찬반 투표</h2><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div><div class="gmp-avatar">${safeAvatar(nominee?.avatar)}</div><h3>${esc(nominee?.name||"지목된 플레이어")}</h3><p>이 플레이어를 처형하시겠습니까?</p>${own.alive&&pub.nomineeUid!==uid&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" class="gmp-verdict-yes" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 처형</button><button type="button" class="gmp-verdict-no" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 생존</button></div><p>${submitted?"✓ "+(submitted==="yes"?"찬성":"반대")+" 제출 완료":"한 번만 투표할 수 있어."}</p>`:`<p>${dead?"관전 중":"반론 대상자는 투표할 수 없어."}</p>`}<small>시간이 끝나면 결과가 공개돼.</small></div></section>`:""}`;
     const log=dialog.querySelector("#gm-online-messages");if(log)log.scrollTop=log.scrollHeight;
     if(focus&&writable){const input=dialog.querySelector("textarea[data-chat-input]");if(input?.offsetParent!==null){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}}
     clock();
@@ -776,10 +787,12 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   async function submitTarget(target){
     const a=active;if(!a||!connected||a.submitting||!me()?.alive||!["night","vote","verdict"].includes(a.pub.phase))return;
     if(target!=="skip"&&!eligible(target))return;
+    if(a.pub.phase==="verdict"&&(a.submission||now()>=a.pub.deadline||!["yes","no"].includes(target)))return;
     const rev=a.pub.revKey;
     a.submitting=true;
     try{
       await set(ref(db,path(a.id)+"/inputs/"+rev+"/"+uid),{target});
+      if(active===a&&a.pub.revKey===rev){a.submission={target};render();}
     }catch(err){
       console.error("GANGMINI 능력 제출 오류",err);
       if(active===a){
@@ -842,6 +855,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(active!==a||!a.pub||!a.view||a.pub.revision!==a.view.revision||!me())return;
     if(a.revision!==a.pub.revision){
       a.revision=a.pub.revision;wirePhase(a);
+      if(me().alive&&a.pub.phase==="defense")a.channel="public";
       a.mobile=me().alive?(["day","defense","verdict"].includes(a.pub.phase)?"chat":"board"):"chat";
     }
     if(!me().alive&&!a.ghostOff){
