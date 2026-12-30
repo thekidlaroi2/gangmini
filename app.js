@@ -1174,29 +1174,73 @@ function forestLimit(x,y) {
   const a=edges[i-1],b=edges[i],t=(y-a[0])/(b[0]-a[0]);
   return {x:forestClamp(x,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t),y};
 }
+// Drive the gait from the movement loop, not a CSS animation or a database update.
 function forestAvatar(n,av){
   const sprite=n.firstElementChild;
   sprite.innerHTML=pixelCharacter(av);
+  n._forestRig=null;
+  n._gait=0;
   const svg=sprite.querySelector('svg');
   if(!svg)return;
-  // Rig the existing layered avatar at the lower legs. Long robes and dresses
-  // keep their silhouette intact instead of splitting the fabric in half.
-  if(['robe','dress','trench'].includes(av.outfit))return;
   const ns='http://www.w3.org/2000/svg', id='gm-forest-rig-'+(++forestSpriteSeq);
   const make=(name,attrs={})=>{const el=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
-  const source=make('g',{id});
-  for(const child of [...svg.children])source.append(child);
-  const defs=make('defs');defs.append(source);
-  const clip=(suffix,x,y,w,h)=>{const el=make('clipPath',{id:id+suffix,clipPathUnits:'userSpaceOnUse'});el.append(make('rect',{x,y,width:w,height:h}));defs.append(el);};
-  clip('-upper',0,0,2048,1585);
-  clip('-left',0,1545,1024,503);
-  clip('-right',1024,1545,1024,503);
-  svg.append(defs);
-  const use=(cls,suffix)=>{const el=make('use',{href:'#'+id,class:cls});if(suffix)el.setAttribute('clip-path','url(#'+id+suffix+')');return el;};
-  svg.append(use('forest-rig-idle'));
-  const walk=make('g',{class:'forest-rig-walk'});
-  walk.append(use('forest-leg forest-leg-left','-left'),use('forest-leg forest-leg-right','-right'),use('forest-upper','-upper'));
-  svg.append(walk);svg.classList.add('forest-rig');
+  const art=make('g',{id});
+  for(const child of [...svg.children])art.append(child);
+  const defs=make('defs');defs.append(art);
+  const use=()=>make('use',{href:'#'+id});
+  const body=make('g');
+  const idle=use();body.append(idle);
+  const fullLength=['robe','dress','trench','sailor','armor'].includes(av.outfit);
+  let steps=null,left=null,right=null,hip=1615;
+  if(!fullLength){
+    const slice=(suffix,x,y,w,h)=>{
+      const clip=make('clipPath',{id:id+suffix,clipPathUnits:'userSpaceOnUse'});
+      clip.append(make('rect',{x,y,width:w,height:h}));defs.append(clip);
+      // Clip before transforming, so the entire visible leg travels with its pose.
+      const outer=make('g'),inner=make('g',{'clip-path':'url(#'+id+suffix+')'});
+      inner.append(use());outer.append(inner);return outer;
+    };
+    steps=make('g',{display:'none'});
+    left=slice('-left',0,hip,1024,2048-hip);
+    right=slice('-right',1024,hip,1024,2048-hip);
+    const upper=slice('-upper',0,0,2048,hip+48);
+    steps.append(left,right,upper);body.append(steps);
+  }
+  svg.append(defs,body);
+  n._forestRig={body,idle,steps,left,right,hip,active:false};
+}
+function forestAnimate(n,moving,dt){
+  n.classList.toggle('walking',moving);
+  const r=n._forestRig;
+  if(!r)return;
+  if(!moving){
+    if(r.active){
+      r.body.removeAttribute('transform');
+      r.idle.removeAttribute('display');
+      if(r.steps){r.steps.setAttribute('display','none');r.left.removeAttribute('transform');r.right.removeAttribute('transform');}
+      r.active=false;
+    }
+    n._gait=0;
+    return;
+  }
+  if(!r.active){
+    r.active=true;
+    if(r.steps){r.idle.setAttribute('display','none');r.steps.removeAttribute('display');}
+  }
+  n._gait=(n._gait+dt*2.35)%1;
+  // Alternate a raised leg and a planted leg; the actual SVG geometry changes.
+  const phase=n._gait*2*Math.PI, stride=Math.cos(phase);
+  const bounce=24+52*Math.abs(Math.sin(phase));
+  const lean=stride*3.1;
+  r.body.setAttribute('transform','translate(0 '+(-bounce).toFixed(1)+') rotate('+lean.toFixed(2)+' 1024 1790)');
+  if(r.steps){
+    const leg=(node,x,v)=>{
+      const lift=Math.max(0,v),extend=1-.44*lift;
+      const swing=v*13;
+      node.setAttribute('transform','translate('+x+' '+r.hip+') rotate('+swing.toFixed(2)+') scale(1 '+extend.toFixed(3)+') translate('+(-x)+' '+(-r.hip)+')');
+    };
+    leg(r.left,900,stride);leg(r.right,1148,-stride);
+  }
 }
 function forestRender(presence,profiles){
   if(!forestActors)return;
@@ -1272,14 +1316,14 @@ function forestFrame(t){
       if(moving){Object.assign(forestPos,next);if(Math.abs(dx)>.01)forestPos.dir=dx<0?-1:1;forestDirty=true;forestPaint(local,forestPos);}
       else if(forestTarget)forestTarget=null;
     }
-    if(local)local.classList.toggle('walking',moving);
+    if(local)forestAnimate(local,moving,dt);
     for(const [key,n] of forestNodes){
       if(key===window.guildFirebase.uid)continue;
       const a=n._display,b=n._target;if(!a||!b)continue;
       const dist=Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
       const f=dist<.07?1:Math.min(1,dt*13);
       a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f;a.dir=b.dir;
-      n.classList.toggle('walking',dist>.12);
+      forestAnimate(n,dist>.12,dt);
       forestPaint(n,a);
     }
     if(forestDirty&&!forestPending&&t-forestSent>180){

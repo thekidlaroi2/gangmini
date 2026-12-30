@@ -2059,7 +2059,6 @@ body.gm-cozy {
 .gm-cozy #gm-room-return button{background:#7653af!important;border-color:#67459e!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
 .gm-cozy #gm-room-return button[data-return="home"]{background:#eee5f8!important;color:#63478b!important;-webkit-text-fill-color:#63478b!important;border-color:#d9c5e8!important}
 .gm-cozy #gm-room-return .gm-return-error{color:#b14464!important}
-.gm-cozy #gm-coupon{margin:10px max(4%,calc((100% - 1160px)/2)) 4px auto!important;width:min(300px,92%);max-width:none!important;padding:9px 13px!important;background:#fffdfa!important;border:1px solid #e7d9eb!important;border-radius:11px!important;color:#695479!important;box-shadow:0 2px 0 #ebe1ed;font-weight:700}
 .gm-cozy #gm-coupon summary{color:#6b5380;cursor:pointer}
 .gm-cozy #gm-coupon input{background:#fffdfa!important;color:#463353!important;border-color:#d9c8e9!important}
 .gm-cozy #gm-coupon [role="status"]{color:#735995!important}
@@ -2147,7 +2146,6 @@ body.gm-cozy {
   .gm-cozy .gm-podium-avatar{height:52px}
   .gm-cozy .gm-podium-1 .gm-podium-avatar{height:70px}
   .gm-cozy #modal .modal{border-radius:16px}
-  .gm-cozy #gm-coupon{width:min(260px,92%);font-size:12px!important}
 }
 @media(max-width:360px){.gm-cozy .brand .gm-version{display:none}.gm-cozy .gm-main-nav{gap:0}.gm-cozy .gm-main-nav a{font-size:11px}.gm-cozy .gm-top-wallet{max-width:80px}.gm-cozy .gm-village{height:185px}}
 @media(prefers-reduced-motion:reduce){.gm-cozy .gm-hero-sprite,.gm-cozy .profile-avatar .pixel-character,.gm-cozy #modal .mafia-player-slot svg{animation:none!important}}
@@ -2214,20 +2212,100 @@ body.gm-cozy {
 #forestMap .forest-actor::before{content:'';position:absolute;bottom:16%;left:50%;width:39%;height:8%;border-radius:50%;background:#1c291b45;transform:translateX(-50%);z-index:-1}
 #forestMap .forest-name{max-width:min(170px,180%);white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.2;box-shadow:0 1px 3px #172b1955}
 #forestMap .forest-sprite{animation:none!important;transform:scaleX(var(--face,1));transform-origin:50% 95%}
-#forestMap .forest-sprite svg{transform-origin:50% 90%;animation:forestBreath74 2.1s ease-in-out infinite}
-#forestMap .forest-actor.walking .forest-sprite svg{animation:forestStride74 .28s linear infinite}
-#forestMap .forest-rig-walk{display:none}
-#forestMap .walking .forest-rig-idle{display:none}
-#forestMap .walking .forest-rig-walk{display:inline}
-#forestMap .forest-leg{transform-box:view-box;transform-origin:50% 76%}
-#forestMap .walking .forest-leg-left{animation:forestStep74 .46s ease-in-out infinite}
-#forestMap .walking .forest-leg-right{animation:forestStep74 .46s ease-in-out -.23s infinite}
-@keyframes forestBreath74{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.985)}}
-@keyframes forestStride74{0%,100%{transform:translateY(0) rotate(-1.3deg)}50%{transform:translateY(-3px) rotate(1.3deg)}}
-@keyframes forestStep74{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-20px) scaleY(.86)}}
+/* v7.5: SVG pose attributes are updated by forestFrame; do not override them. */
+#forestMap .forest-sprite svg,#forestMap .forest-actor.walking .forest-sprite svg{animation:none!important;transform:none!important}
 #forestChat{width:min(330px,55%)}
 @media(max-width:760px){.gm-cozy #lounge .forest-layout{grid-template-columns:minmax(0,1fr)}.gm-cozy #lounge .forest-layout #forestMap{height:auto;aspect-ratio:1672/941}.gm-cozy #lounge .forest-members{max-height:230px}.gm-cozy #lounge #chatMemberList{max-height:185px}}
 @media(max-width:600px){.gm-cozy #forestMap .forest-actor{width:clamp(43px,12%,70px)}#forestMap .forest-caption{font-size:10px;padding:4px 6px}#forestChat{width:min(270px,82%)}#forestChat h3{font-size:10px;padding:3px 5px}.gm-cozy #forestChat .chat-input-area{padding:3px}.gm-cozy #forestChat .chat-input-area input{min-height:25px;padding:4px}.gm-cozy #forestChat .chat-input-area button{min-height:25px;padding:4px 7px}}
-@media(prefers-reduced-motion:reduce){#forestMap .forest-sprite svg,#forestMap .walking .forest-leg{animation:none!important}#forestMap .walking .forest-rig-idle{display:inline}#forestMap .walking .forest-rig-walk{display:none}}
+
 
 @media(min-width:761px){.gm-cozy #lounge .forest-members{position:relative;min-height:0;align-self:stretch;box-sizing:border-box}.gm-cozy #lounge .forest-members #chatMemberList{position:absolute;top:46px;bottom:0;left:0;right:0;max-height:none;overflow:auto}}
+
+
+/* v7.6: cozy navigation cards and a compact reward-code popover */
+.gm-cozy .topbar{
+  display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);
+  grid-template-areas:"brand actions" "nav nav";
+  align-items:center;column-gap:14px;row-gap:11px;
+  padding:10px max(3%,calc((100% - 1160px)/2)) 13px;
+  overflow:visible;
+}
+.gm-cozy .topbar .brand{grid-area:brand;justify-self:start}
+.gm-cozy .topbar .top-actions{grid-area:actions;justify-self:end;min-width:0;max-width:100%;gap:7px;flex-wrap:nowrap}
+.gm-cozy .topbar .gm-main-nav{
+  grid-area:nav;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;align-items:stretch;min-width:0;padding:0;border:0;
+}
+.gm-cozy .topbar .gm-main-nav a{
+  --nav-bg:#f0e5fc;--nav-ink:#624191;--nav-border:#cdb5e5;--nav-shadow:#dac6eb;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  min-width:0;min-height:56px;padding:8px 10px;
+  font-family:'Jua','Noto Sans KR','Malgun Gothic',sans-serif;font-weight:400;
+  font-size:clamp(19px,2.1vw,25px);line-height:1.15;letter-spacing:-.35px;
+  text-decoration:none;color:var(--nav-ink);background:var(--nav-bg);
+  border:1.5px solid var(--nav-border);border-radius:15px;
+  box-shadow:0 3px 0 var(--nav-shadow);white-space:nowrap;
+  transition:transform .15s,box-shadow .15s,filter .15s;
+}
+.gm-cozy .topbar .gm-main-nav a.gm-nav-game{--nav-bg:#eee5fa;--nav-ink:#654593;--nav-border:#cbb4e5;--nav-shadow:#d8c5eb}
+.gm-cozy .topbar .gm-main-nav a.gm-nav-character{--nav-bg:#ffe9f0;--nav-ink:#9d4a70;--nav-border:#e8bacb;--nav-shadow:#f0cbd8}
+.gm-cozy .topbar .gm-main-nav a.gm-nav-shop{--nav-bg:#fff1d3;--nav-ink:#916221;--nav-border:#e9ce96;--nav-shadow:#efdbaf}
+.gm-cozy .topbar .gm-main-nav a.gm-nav-lounge{--nav-bg:#e4f2df;--nav-ink:#38674a;--nav-border:#b1d2a5;--nav-shadow:#c8dfbd}
+.gm-cozy .topbar .gm-nav-icon{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:25px;line-height:1;flex:none}
+.gm-cozy .topbar .gm-main-nav a:hover{transform:translateY(-2px);background:var(--nav-bg);color:var(--nav-ink);filter:saturate(1.17);box-shadow:0 5px 0 var(--nav-shadow)}
+.gm-cozy .topbar .gm-main-nav a:active{transform:translateY(2px);box-shadow:0 1px 0 var(--nav-shadow)}
+.gm-cozy .topbar #gm-account-open{
+  background:#fffdfa;border:1px solid #ded3e8;color:#5f4a77;
+  border-radius:10px;padding:8px 11px;font:700 12px 'Noto Sans KR',sans-serif;
+  box-shadow:0 2px 0 #e8deed;cursor:pointer;white-space:nowrap;
+}
+.gm-cozy .topbar #gm-coupon{position:relative;flex:none;margin:0;padding:0;font-size:12px;font-weight:800;white-space:nowrap;color:#825426}
+.gm-cozy .topbar #gm-coupon summary{
+  display:flex;align-items:center;justify-content:center;gap:4px;list-style:none;
+  background:#fff1d7;border:1px solid #e9d3ab;border-radius:10px;
+  color:#825426;padding:7px 9px;min-height:32px;cursor:pointer;box-shadow:0 2px 0 #ecdcbf;
+}
+.gm-cozy .topbar #gm-coupon summary::-webkit-details-marker{display:none}
+.gm-cozy .topbar #gm-coupon summary:focus-visible{outline:3px solid #936fc9;outline-offset:3px}
+.gm-cozy .topbar #gm-coupon[open] summary{background:#ffe6b6}
+.gm-cozy .topbar #gm-coupon .gm-coupon-popover{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(296px,calc(100vw - 24px));
+  background:#fffdfa;border:1px solid #ddc9e8;border-radius:15px;
+  padding:14px;box-shadow:0 8px 26px #46325230;color:#574363;white-space:normal;
+}
+.gm-cozy .topbar #gm-coupon .gm-coupon-popover>label{
+  display:block;margin-bottom:10px;font-family:'Jua','Noto Sans KR',sans-serif;font-size:19px;font-weight:400;
+}
+.gm-cozy .topbar #gm-coupon form{display:flex;gap:6px;align-items:center;margin:0}
+.gm-cozy .topbar #gm-coupon input{flex:1;min-width:0;width:100%;padding:9px 10px;font:13px 'Noto Sans KR',sans-serif}
+.gm-cozy .topbar #gm-coupon button{flex:none;padding:8px 12px!important;min-height:36px}
+.gm-cozy .topbar #gm-coupon [role="status"]{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.gm-cozy .topbar #gm-coupon [role="status"]:not(:empty){margin-top:9px}
+.gm-cozy .topbar .gm-top-level{display:inline-flex;flex:none}
+.gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge){scroll-margin-top:145px}
+@media(max-width:700px){
+  .gm-cozy .topbar{
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"brand" "actions" "nav";
+    row-gap:8px;padding:7px 3% 11px;
+  }
+  .gm-cozy .topbar .top-actions{justify-self:stretch;justify-content:space-between;gap:5px}
+  .gm-cozy .topbar #gm-coupon .gm-coupon-popover{left:0;right:auto}
+  .gm-cozy .topbar .gm-main-nav{gap:7px}
+  .gm-cozy .topbar .gm-main-nav a{font-size:clamp(15px,3vw,20px);gap:3px;min-height:55px;flex-direction:column;padding:6px 2px;border-radius:12px}
+  .gm-cozy .topbar .gm-nav-icon{font-size:20px}
+  .gm-cozy :is(#games,#gm-profile,#gm-shop-panel,#gm-guild-ranking,#lounge){scroll-margin-top:178px}
+}
+@media(max-width:420px){
+  .gm-cozy .topbar .top-actions{gap:4px}
+  .gm-cozy .topbar #gm-coupon summary{padding:6px;font-size:11px;gap:3px;min-height:30px}
+  .gm-cozy .topbar #gm-coupon .gm-coupon-extra{display:none}
+  .gm-cozy .topbar .gm-top-stat{padding:5px;font-size:10px;gap:3px}
+  .gm-cozy .topbar .gm-top-wallet{min-width:0;max-width:68px}
+  .gm-cozy .topbar .gm-top-coin{width:16px;height:16px;flex:none;font-size:9px}
+  .gm-cozy .topbar #soundBtn{max-width:64px;font-size:10px;white-space:normal;padding:5px;line-height:1.2}
+  .gm-cozy .topbar #gm-account-open{font-size:10px;padding:6px}
+  .gm-cozy .topbar .gm-main-nav a{font-size:14px;letter-spacing:-.45px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gm-cozy .topbar .gm-main-nav a{transition:none}
+}

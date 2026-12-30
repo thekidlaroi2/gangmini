@@ -1736,8 +1736,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
   function installCoupon(){
     if(D.getElementById("gm-coupon"))return;
     const panel=D.createElement("details");panel.id="gm-coupon";
-    panel.style.cssText="margin:12px auto;max-width:440px;padding:10px 14px;border:1px solid #49364b;border-radius:12px;background:#201824;color:#f6edf2;font-size:13px";
-    panel.innerHTML='<summary style="cursor:pointer">🎁 보상 코드 입력</summary><form style="display:flex;gap:6px;margin-top:10px"><input aria-label="보상 코드" placeholder="코드 입력" maxlength="40" style="min-width:0;flex:1;padding:8px;border-radius:6px;background:#17111c;color:white;border:1px solid #49364b"><button type="submit" style="padding:8px 12px;border-radius:6px;background:#a51e3c;color:#fff;border:1px solid #b83250;font-weight:700;white-space:nowrap">입력</button></form><div role="status" style="margin-top:6px"></div>';
+    panel.innerHTML='<summary aria-label="보상 코드 입력"><span aria-hidden="true">🎁</span><span>보상 코드<span class="gm-coupon-extra"> 입력</span></span></summary><div class="gm-coupon-popover"><label for="gm-coupon-input">보상 코드 입력</label><form><input id="gm-coupon-input" aria-label="보상 코드" placeholder="코드 입력" maxlength="40" autocomplete="off"><button type="submit">입력</button></form><div role="status" aria-live="polite"></div></div>';
     const form=panel.querySelector("form"),input=panel.querySelector("input"),button=panel.querySelector("button"),status=panel.querySelector('[role="status"]');
     form.addEventListener("submit",async ev=>{
       ev.preventDefault();if(button.disabled)return;
@@ -1754,7 +1753,16 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
       }catch(err){status.textContent="등록 실패: "+(err.code||err.message);}
       finally{button.disabled=false;}
     });
-    const header=D.querySelector(".topbar");if(header)header.after(panel);else D.body.prepend(panel);
+    const actions=D.querySelector(".topbar .top-actions");
+    const level=actions?.querySelector(".gm-top-level");
+    if(level)level.before(panel);
+    else if(actions)actions.prepend(panel);
+    else D.body.prepend(panel);
+    const summary=panel.querySelector("summary");
+    // Opening the code field never changes the header layout.
+    D.addEventListener("pointerdown",ev=>{if(panel.open&&!panel.contains(ev.target))panel.open=false;});
+    panel.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&panel.open){ev.preventDefault();panel.open=false;summary.focus();}});
+    panel.addEventListener("toggle",()=>{if(panel.open)input.focus({preventScroll:true});});
   }
   // A saved room is a membership, not permission to open stale game data.
   async function leaveWaitingRoom(id){
