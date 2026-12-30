@@ -1063,6 +1063,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan();});}
   function scan(){
     if(!db||!uid)return;
+    polishHomepage();
     const home=D.querySelector(".mafia-home");
     if(home&&!home.querySelector("#gm-online-resume")){
       const b=D.createElement("button");b.type="button";b.id="gm-online-resume";b.className="secondary";b.textContent="진행 중인 실시간 게임 재접속";
@@ -1089,11 +1090,31 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(b.textContent!==label)b.textContent=label;
     b.disabled=starting||!ready;
   }
+  function polishHomepage(){
+    const headings=[...D.querySelectorAll('h2,h3,h4')];
+    const find=t=>headings.find(h=>h.textContent.replace(/\s/g,'')===t);
+    const mafia=find('마피아');
+    if(mafia){
+      let card=mafia.parentElement;
+      while(card&&card!==D.body){
+        const grid=card.parentElement;
+        if(grid&&[...grid.children].some(c=>c!==card&&/주사위/.test(c.textContent)&&/COMING SOON/i.test(c.textContent))){
+          const others=[...grid.children].filter(c=>c!==card&&/COMING SOON/i.test(c.textContent));
+          if(others.length){const placeholder=others[0];placeholder.removeAttribute('id');placeholder.removeAttribute('data-game');placeholder.removeAttribute('onclick');placeholder.onclick=null;placeholder.setAttribute('aria-disabled','true');placeholder.style.pointerEvents='none';placeholder.innerHTML='<div style="font-size:28px;margin-bottom:18px">🔒</div><small style="color:#a99aa8">NEXT GAME</small><h3>준비중...</h3><p>새로운 게임을 준비하고 있습니다.</p><small>COMING SOON</small>';others.slice(1).forEach(c=>c.remove());grid.dataset.gmArena='true';}
+          break;
+        }card=grid;
+      }
+    }
+    const chat=headings.find(h=>h.textContent.replace(/\s/g,'').includes('전체채팅'));
+    const online=headings.find(h=>h.textContent.replace(/\s/g,'').includes('접속중인길드원'));
+    if(chat&&online){let a=chat;while(a.parentElement&&!a.parentElement.contains(online))a=a.parentElement;const parent=a.parentElement;if(parent&&parent!==D.body){let b=online;while(b.parentElement&&b.parentElement!==parent)b=b.parentElement;if(b!==a&&b.parentElement===parent){parent.dataset.gmLounge='true';a.dataset.gmLoungeChat='true';b.dataset.gmLoungeOnline='true';}}}
+    if(!D.getElementById('gm-home-polish')){const style=D.createElement('style');style.id='gm-home-polish';style.textContent=`[data-gm-arena]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}[data-gm-lounge]{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,3fr)!important;gap:12px!important}[data-gm-lounge-chat],[data-gm-lounge-online]{min-width:0!important;width:auto!important;max-width:none!important;grid-column:auto!important}@media(max-width:640px){[data-gm-lounge]{grid-template-columns:minmax(0,1fr)!important}[data-gm-arena]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}`;D.head.append(style);}
+  }
   function installCoupon(){
     if(D.getElementById("gm-coupon"))return;
     const panel=D.createElement("details");panel.id="gm-coupon";
     panel.style.cssText="margin:12px auto;max-width:440px;padding:10px 14px;border:1px solid #49364b;border-radius:12px;background:#201824;color:#f6edf2;font-size:13px";
-    panel.innerHTML='<summary style="cursor:pointer">🎁 보상 코드 입력</summary><form style="display:flex;gap:6px;margin-top:10px"><input aria-label="보상 코드" placeholder="코드 입력" maxlength="40" style="min-width:0;flex:1;padding:8px;border-radius:6px;background:#17111c;color:white;border:1px solid #49364b"><button type="submit" style="padding:8px 12px;border-radius:6px">등록</button></form><div role="status" style="margin-top:6px"></div>';
+    panel.innerHTML='<summary style="cursor:pointer">🎁 보상 코드 입력</summary><form style="display:flex;gap:6px;margin-top:10px"><input aria-label="보상 코드" placeholder="코드 입력" maxlength="40" style="min-width:0;flex:1;padding:8px;border-radius:6px;background:#17111c;color:white;border:1px solid #49364b"><button type="submit" style="padding:8px 12px;border-radius:6px;background:#a51e3c;color:#fff;border:1px solid #b83250;font-weight:700;white-space:nowrap">입력</button></form><div role="status" style="margin-top:6px"></div>';
     const form=panel.querySelector("form"),input=panel.querySelector("input"),button=panel.querySelector("button"),status=panel.querySelector('[role="status"]');
     form.addEventListener("submit",async ev=>{
       ev.preventDefault();if(button.disabled)return;
