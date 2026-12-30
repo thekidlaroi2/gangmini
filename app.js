@@ -5,15 +5,18 @@ const modal = $("#modal");
 const gameBody = $("#gameBody");
 const modalTitle = $("#modalTitle");
 
-let sound = true;
 let player = localStorage.getItem("guildPlayer") || "플레이어";
+let sound = true;
 let firebaseConnected = false;
-let activeGameId = null;
-let currentWhisperUid = null;
+
+let currentRoomId = null;
+let roomUnsubscribe = null;
+let roomsUnsubscribe = null;
 let lobbyUnsubscribe = null;
-let gameUnsubscribe = null;
+let presenceUnsubscribe = null;
+let profilesUnsubscribe = null;
 let whisperUnsubscribe = null;
-let chatInitialized = false;
+let currentWhisperUid = null;
 
 const avatarDefaults = {
   hair: "short",
@@ -30,95 +33,22 @@ let avatar = {
   ...JSON.parse(localStorage.getItem("guildAvatar") || "{}")
 };
 
-const mafiaRoles = {
-  mafia: {
-    name: "마피아",
-    emoji: "🔪",
-    team: "mafia",
-    description: "밤마다 시민 한 명을 제거합니다."
-  },
-  police: {
-    name: "경찰",
-    emoji: "🕵️",
-    team: "citizen",
-    description: "밤마다 한 명의 정체를 조사합니다."
-  },
-  doctor: {
-    name: "의사",
-    emoji: "💉",
-    team: "citizen",
-    description: "밤마다 한 명을 보호합니다."
-  },
-  spy: {
-    name: "스파이",
-    emoji: "🎭",
-    team: "mafia",
-    description: "마피아 진영에 속합니다."
-  },
-  soldier: {
-    name: "군인",
-    emoji: "🛡️",
-    team: "citizen",
-    description: "마피아의 첫 공격을 한 번 버팁니다."
-  },
-  politician: {
-    name: "정치인",
-    emoji: "⚖️",
-    team: "citizen",
-    description: "투표에서 두 표의 영향력을 가집니다."
-  },
-  reporter: {
-    name: "기자",
-    emoji: "📰",
-    team: "citizen",
-    description: "밤마다 한 명을 취재합니다."
-  },
-  medium: {
-    name: "영매",
-    emoji: "🔮",
-    team: "citizen",
-    description: "죽은 플레이어의 정체를 확인합니다."
-  }
-};
-
-const gameChatNames = {
-  mafia: "🎭 마피아 게임 채팅"
-};
+if ($("#playerName")) {
+  $("#playerName").value = player;
+}
 
 /* =========================
    공통 기능
 ========================= */
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
-}
-
-function saveAvatar() {
-  localStorage.setItem("guildAvatar", JSON.stringify(avatar));
-
-  if (window.guildFirebase) {
-    window.guildFirebase.saveProfile({
-      nickname: player,
-      avatar
-    }).catch(error => console.error("아바타 저장 실패:", error));
-  }
-}
-
-function closeGame() {
-  if (gameUnsubscribe) {
-    gameUnsubscribe();
-    gameUnsubscribe = null;
-  }
-
-  activeGameId = null;
-  modal.classList.remove("open");
-  modal.setAttribute("aria-hidden", "true");
 }
 
 function openGame(name) {
@@ -128,12 +58,19 @@ function openGame(name) {
   modal.setAttribute("aria-hidden", "false");
 }
 
-function ui(html) {
-  gameBody.innerHTML = `<div class="game-ui">${html}</div>`;
-
-  if (activeGameId) {
-    startGameChat(activeGameId);
+function closeGame() {
+  if (roomUnsubscribe) {
+    roomUnsubscribe();
+    roomUnsubscribe = null;
   }
+
+  if (roomsUnsubscribe) {
+    roomsUnsubscribe();
+    roomsUnsubscribe = null;
+  }
+
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
 }
 
 $("#closeModal").onclick = closeGame;
@@ -144,11 +81,15 @@ modal.onclick = event => {
 
 $("#soundBtn").onclick = () => {
   sound = !sound;
-  $("#soundBtn").textContent = sound ? "♫ 사운드" : "♪ 사운드 OFF";
+  $("#soundBtn").textContent = sound
+    ? "♫ 사운드"
+    : "♪ 사운드 OFF";
 };
 
 $("#saveName").onclick = async () => {
-  player = $("#playerName").value.trim() || "플레이어";
+  const newName = $("#playerName").value.trim().slice(0, 12);
+
+  player = newName || "플레이어";
   $("#playerName").value = player;
 
   localStorage.setItem("guildPlayer", player);
@@ -156,9 +97,14 @@ $("#saveName").onclick = async () => {
   if (window.guildFirebase) {
     try {
       await window.guildFirebase.updateNickname(player);
-      await window.guildFirebase.saveProfile({ nickname: player, avatar });
+      await window.guildFirebase.saveProfile({
+        nickname: player,
+        avatar
+      });
     } catch (error) {
-      console.error("닉네임 저장 오류:", error);
+      console.error(error);
+      alert("닉네임 저장 중 오류가 발생했어.");
+      return;
     }
   }
 
@@ -170,20 +116,20 @@ $("#saveName").onclick = async () => {
    픽셀 캐릭터
 ========================= */
 
-function pixelCharacter() {
-  const hair = avatar.hairColor || "#49305f";
-  const outfit = avatar.outfitColor || "#9b7cff";
+function pixelCharacter(customAvatar = avatar) {
+  const hair = customAvatar.hairColor || "#49305f";
+  const outfit = customAvatar.outfitColor || "#9b7cff";
 
   let hairShape = "";
 
-  if (avatar.hair === "short") {
+  if (customAvatar.hair === "short") {
     hairShape = `
       <rect x="28" y="12" width="40" height="8" fill="${hair}"/>
       <rect x="20" y="20" width="56" height="12" fill="${hair}"/>
       <rect x="16" y="28" width="8" height="16" fill="${hair}"/>
       <rect x="72" y="28" width="8" height="16" fill="${hair}"/>
     `;
-  } else if (avatar.hair === "long") {
+  } else if (customAvatar.hair === "long") {
     hairShape = `
       <rect x="28" y="12" width="40" height="8" fill="${hair}"/>
       <rect x="20" y="20" width="56" height="16" fill="${hair}"/>
@@ -196,6 +142,7 @@ function pixelCharacter() {
       <rect x="16" y="20" width="64" height="16" fill="${hair}"/>
       <rect x="16" y="28" width="8" height="24" fill="${hair}"/>
       <rect x="72" y="28" width="8" height="24" fill="${hair}"/>
+      <rect x="32" y="28" width="16" height="8" fill="${hair}"/>
     `;
   }
 
@@ -211,6 +158,8 @@ function pixelCharacter() {
       <rect x="32" y="44" width="8" height="12" fill="#29243a"/>
       <rect x="56" y="44" width="8" height="12" fill="#29243a"/>
       <rect x="40" y="60" width="16" height="4" fill="#bd667d"/>
+      <rect x="24" y="56" width="8" height="4" fill="#f19aab"/>
+      <rect x="64" y="56" width="8" height="4" fill="#f19aab"/>
     `,
     calm: `
       <rect x="32" y="48" width="8" height="4" fill="#29243a"/>
@@ -239,14 +188,14 @@ function pixelCharacter() {
 
   let hatShape = "";
 
-  if (avatar.hat === "cap") {
+  if (customAvatar.hat === "cap") {
     hatShape = `
       <rect x="20" y="12" width="56" height="8" fill="#e6c46a"/>
       <rect x="16" y="20" width="64" height="5" fill="#e6c46a"/>
     `;
   }
 
-  if (avatar.hat === "crown") {
+  if (customAvatar.hat === "crown") {
     hatShape = `
       <rect x="28" y="4" width="40" height="8" fill="#f3c85c"/>
       <rect x="28" y="0" width="8" height="8" fill="#f3c85c"/>
@@ -257,15 +206,17 @@ function pixelCharacter() {
 
   let glassesShape = "";
 
-  if (avatar.glasses === "round") {
+  if (customAvatar.glasses === "round") {
     glassesShape = `
-      <rect x="24" y="40" width="20" height="16" fill="none" stroke="#28243a" stroke-width="3"/>
-      <rect x="52" y="40" width="20" height="16" fill="none" stroke="#28243a" stroke-width="3"/>
+      <rect x="24" y="40" width="20" height="16"
+        fill="none" stroke="#28243a" stroke-width="3"/>
+      <rect x="52" y="40" width="20" height="16"
+        fill="none" stroke="#28243a" stroke-width="3"/>
       <rect x="44" y="46" width="8" height="3" fill="#28243a"/>
     `;
   }
 
-  if (avatar.glasses === "black") {
+  if (customAvatar.glasses === "black") {
     glassesShape = `
       <rect x="24" y="42" width="20" height="10" fill="#29243a"/>
       <rect x="52" y="42" width="20" height="10" fill="#29243a"/>
@@ -274,15 +225,17 @@ function pixelCharacter() {
   }
 
   return `
-    <svg class="pixel-character" viewBox="0 0 96 140"
-      xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+    <svg class="pixel-character"
+      viewBox="0 0 96 140"
+      xmlns="http://www.w3.org/2000/svg"
+      shape-rendering="crispEdges">
       <rect x="24" y="20" width="48" height="52" fill="#f2c7a5"/>
       ${hairShape}
-      ${faces[avatar.face] || faces.smile}
+      ${faces[customAvatar.face] || faces.smile}
       ${glassesShape}
       ${hatShape}
       <rect x="16" y="80" width="64" height="8" fill="#f2c7a5"/>
-      ${outfits[avatar.outfit] || outfits.hoodie}
+      ${outfits[customAvatar.outfit] || outfits.hoodie}
       <rect x="32" y="120" width="12" height="12" fill="#d6d8e8"/>
       <rect x="52" y="120" width="12" height="12" fill="#d6d8e8"/>
       <rect x="28" y="132" width="20" height="4" fill="#34344c"/>
@@ -291,9 +244,18 @@ function pixelCharacter() {
   `;
 }
 
-/* =========================
-   대시보드
-========================= */
+function saveAvatar() {
+  localStorage.setItem("guildAvatar", JSON.stringify(avatar));
+
+  if (window.guildFirebase) {
+    window.guildFirebase.saveProfile({
+      nickname: player,
+      avatar
+    }).catch(console.error);
+  }
+
+  renderDashboard();
+}
 
 function renderDashboard() {
   let dashboard = document.querySelector(".guild-dashboard");
@@ -334,13 +296,13 @@ function renderDashboard() {
       <h3>표정</h3>
       <div class="avatar-options">
         <button data-type="face" data-value="smile">😊</button>
-        <button data-type="face" data-value="cute">🥺</button>
+        <button data-type="face" data-value="cute">🥰</button>
         <button data-type="face" data-value="calm">😐</button>
       </div>
 
       <h3>의상</h3>
       <div class="avatar-options">
-        <button data-type="outfit" data-value="hoodie">후드티</button>
+        <button data-type="outfit" data-value="hoodie">후드</button>
         <button data-type="outfit" data-value="shirt">셔츠</button>
         <button data-type="outfit" data-value="sweater">니트</button>
       </div>
@@ -348,10 +310,10 @@ function renderDashboard() {
       <h3>의상 컬러</h3>
       <div class="avatar-options">
         <button data-type="outfitColor" data-value="#9b7cff">🟣</button>
-        <button data-type="outfitColor" data-value="#54e4ef">🔵</button>
-        <button data-type="outfitColor" data-value="#ff82bd">🩷</button>
-        <button data-type="outfitColor" data-value="#6be0ad">🟢</button>
-        <button data-type="outfitColor" data-value="#f1c76b">🟡</button>
+        <button data-type="outfitColor" data-value="#4c9ed0">🔵</button>
+        <button data-type="outfitColor" data-value="#e16c83">🩷</button>
+        <button data-type="outfitColor" data-value="#62bd91">🟢</button>
+        <button data-type="outfitColor" data-value="#30394f">⚫</button>
       </div>
 
       <h3>모자</h3>
@@ -367,503 +329,557 @@ function renderDashboard() {
         <button data-type="glasses" data-value="round">동그란 안경</button>
         <button data-type="glasses" data-value="black">선글라스</button>
       </div>
-
-      <button class="avatar-edit-button" id="saveAvatar">캐릭터 저장하기 ✨</button>
-    </div>
-
-    <div class="guild-panel">
-      <h3 id="onlineHeading">🟢 ONLINE MEMBERS</h3>
-      <div class="member-list" id="memberList">
-        <div class="dashboard-empty">접속자 목록을 연결하는 중이야.</div>
-      </div>
-    </div>
-
-    <div class="guild-panel">
-      <h3>🏆 GUILD RANKING</h3>
-      <div class="ranking-list" id="rankingList">
-        <div class="dashboard-empty">랭킹 시스템 준비 중!</div>
-      </div>
     </div>
   `;
 
   dashboard.querySelectorAll("[data-type]").forEach(button => {
-    const type = button.dataset.type;
-    const value = button.dataset.value;
-
-    if (avatar[type] === value) button.classList.add("active");
-
     button.onclick = () => {
-      avatar[type] = value;
+      avatar[button.dataset.type] = button.dataset.value;
       saveAvatar();
-      renderDashboard();
     };
   });
-
-  $("#saveAvatar").onclick = async () => {
-    saveAvatar();
-
-    if (window.guildFirebase) {
-      try {
-        await window.guildFirebase.saveProfile({ nickname: player, avatar });
-      } catch (error) {
-        console.error(error);
-        alert("온라인 저장에 실패했어.");
-        return;
-      }
-    }
-
-    alert("캐릭터 저장 완료! 🎉");
-  };
 }
 
-renderDashboard();
-
 /* =========================
-   마피아 게임
+   채팅
 ========================= */
 
-const games = {
-  mafia() {
-    activeGameId = "mafia";
-    openGame("🎭 GUILD MAFIA");
-
-    ui(`
-      <div class="game-status">
-        8인 전용 심리 추리 게임
-      </div>
-
-      <div class="room-card">
-        <h3>🎭 마피아 방 만들기</h3>
-        <p>방 이름을 정하고 길드원을 초대해 보세요.</p>
-
-        <input id="mafiaRoomName" maxlength="20"
-          placeholder="방 이름 입력">
-
-        <div class="game-actions">
-          <button id="createMafiaRoom">방 만들기</button>
-        </div>
-      </div>
-
-      <div class="room-card">
-        <h3>🔑 방 코드로 입장</h3>
-        <input id="mafiaJoinCode" maxlength="8"
-          placeholder="방 코드 입력">
-
-        <div class="game-actions">
-          <button id="joinMafiaRoom">입장하기</button>
-        </div>
-      </div>
-
-      <div class="game-status" id="mafiaMessage">
-        방 기능을 준비하고 있습니다.
-      </div>
-
-      <h3>등장 직업</h3>
-      <div class="role-list">
-        ${Object.values(mafiaRoles).map(role => `
-          <div class="role-card">
-            <div style="font-size:28px">${role.emoji}</div>
-            <b>${role.name}</b>
-            <p style="font-size:12px;color:#b9aab8">
-              ${role.description}
-            </p>
-          </div>
-        `).join("")}
-      </div>
-    `);
-
-    $("#createMafiaRoom").onclick = () => {
-      const name = $("#mafiaRoomName").value.trim();
-
-      if (!name) {
-        $("#mafiaMessage").textContent = "방 이름을 입력해 줘.";
-        return;
-      }
-
-      $("#mafiaMessage").textContent =
-        "아직 실시간 방 서버가 연결되지 않았어. 다음 단계에서 연결할게.";
-    };
-
-    $("#joinMafiaRoom").onclick = () => {
-      const code = $("#mafiaJoinCode").value.trim().toUpperCase();
-
-      $("#mafiaMessage").textContent = code
-        ? "실시간 방 입장 기능은 다음 단계에서 연결할게."
-        : "방 코드를 입력해 줘.";
-    };
-  }
-};
-
-document.querySelectorAll("[data-game]").forEach(button => {
-  button.onclick = () => {
-    const gameId = button.dataset.game;
-    if (games[gameId]) games[gameId]();
-  };
-});
-
-/* =========================
-   채팅 메시지 출력
-========================= */
-
-function renderChatMessages(container, messages, myUid) {
+function renderMessages(container, messages) {
   if (!container) return;
 
-  container.innerHTML = "";
-
-  const entries = Object.entries(messages || {})
-    .sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
+  const entries = Object.entries(messages || {});
 
   if (!entries.length) {
     container.innerHTML = `
       <div class="chat-welcome">
         <span>💬</span>
-        <b>첫 번째 메시지를 남겨보세요!</b>
-        <small>길드원들과 대화를 시작해 봐.</small>
+        <b>아직 메시지가 없어.</b>
       </div>
     `;
     return;
   }
 
-  entries.forEach(([id, message]) => {
-    if (!message) return;
-
-    const mine = message.uid === myUid;
-    const item = document.createElement("div");
-    item.className = "chat-message" + (mine ? " mine" : "");
-
-    const avatarBox = document.createElement("div");
-    avatarBox.className = "chat-message-avatar";
-    avatarBox.textContent = "🐣";
-
-    const content = document.createElement("div");
-    content.className = "chat-message-content";
-
-    const name = document.createElement("span");
-    name.className = "chat-message-name";
-    name.textContent = message.nickname || "플레이어";
-
-    const bubble = document.createElement("div");
-    bubble.className = "chat-message-bubble";
-    bubble.textContent = message.text || "";
-
-    const time = document.createElement("span");
-    time.className = "chat-message-time";
-
-    const date = message.createdAt ? new Date(message.createdAt) : new Date();
-
-    time.textContent = date.toLocaleTimeString("ko-KR", {
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-
-    content.append(name, bubble, time);
-    item.append(avatarBox, content);
-    container.append(item);
-  });
+  container.innerHTML = entries.map(([id, message]) => `
+    <div class="chat-message">
+      <div class="chat-message-meta">
+        <b>${escapeHTML(message.nickname || "플레이어")}</b>
+      </div>
+      <div class="chat-message-text">${escapeHTML(message.text || "")}</div>
+    </div>
+  `).join("");
 
   container.scrollTop = container.scrollHeight;
 }
 
-/* =========================
-   전체 채팅
-========================= */
+function startLobbyChat() {
+  if (!window.guildFirebase || lobbyUnsubscribe) return;
 
-function setupLobbyChat(firebase) {
-  const form = $("#lobbyChatForm");
+  lobbyUnsubscribe = window.guildFirebase.listenLobbyChat(messages => {
+    renderMessages($("#lobbyMessages"), messages);
+  });
+}
+
+$("#lobbyChatForm").onsubmit = async event => {
+  event.preventDefault();
+
   const input = $("#lobbyChatInput");
-  const messages = $("#lobbyMessages");
+  const message = input.value.trim();
 
-  if (!form || !input || !messages) return;
+  if (!message || !window.guildFirebase) return;
 
-  if (lobbyUnsubscribe) lobbyUnsubscribe();
-
-  lobbyUnsubscribe = firebase.listenLobbyChat(data => {
-    renderChatMessages(messages, data, firebase.uid);
-  });
-
-  form.onsubmit = async event => {
-    event.preventDefault();
-
-    const text = input.value.trim();
-    if (!text) return;
-
-    try {
-      await firebase.sendLobbyMessage(text);
-      input.value = "";
-    } catch (error) {
-      console.error("전체 채팅 전송 실패:", error);
-      alert("메시지를 보내지 못했어.");
-    }
-  };
-}
-
-/* =========================
-   게임 채팅
-========================= */
-
-function startGameChat(gameId) {
-  const firebase = window.guildFirebase;
-  if (!firebase || !gameId) return;
-
-  const messages = $("#gameChatMessages");
-  const title = $("#gameChatTitle");
-
-  if (!messages) return;
-
-  if (gameUnsubscribe) {
-    gameUnsubscribe();
-    gameUnsubscribe = null;
+  try {
+    await window.guildFirebase.sendLobbyMessage(message);
+    input.value = "";
+  } catch (error) {
+    console.error(error);
+    alert("메시지를 보내지 못했어.");
   }
+};
 
-  if (title) {
-    title.textContent = gameChatNames[gameId] || "게임 채팅";
-  }
-
-  gameUnsubscribe = firebase.listenGameChat(gameId, data => {
-    renderChatMessages(messages, data, firebase.uid);
-  });
-
-  const form = $("#gameChatForm");
-  const input = $("#gameChatInput");
-
-  if (!form || !input) return;
-
-  form.onsubmit = async event => {
-    event.preventDefault();
-
-    const text = input.value.trim();
-    if (!text) return;
-
-    try {
-      await firebase.sendGameMessage(gameId, text);
-      input.value = "";
-    } catch (error) {
-      console.error("게임 채팅 전송 실패:", error);
-      alert("게임 채팅 전송에 실패했어.");
-    }
-  };
-}
-
-/* =========================
-   온라인 길드원 목록
-========================= */
-
-function setupChatMembers(firebase) {
+function renderMembers(presence, profiles = {}) {
   const list = $("#chatMemberList");
-  const count = $("#chatOnlineCount");
-
   if (!list) return;
 
-  firebase.listenPresence(users => {
-    list.innerHTML = "";
-
-    const onlineUsers = Object.entries(users || {})
-      .filter(([id, user]) => user && user.online && id !== firebase.uid);
-
-    if (count) count.textContent = onlineUsers.length;
-
-    if (!onlineUsers.length) {
-      list.innerHTML = `<div class="chat-empty">다른 접속자가 아직 없어.</div>`;
-      return;
-    }
-
-    onlineUsers.forEach(([uid, user]) => {
-      const button = document.createElement("button");
-      button.className = "chat-member-item";
-      button.type = "button";
-
-      const avatarIcon = document.createElement("span");
-      avatarIcon.className = "chat-member-avatar";
-      avatarIcon.textContent = "🐣";
-
-      const name = document.createElement("span");
-      name.className = "chat-member-name";
-      name.textContent = user.nickname || "플레이어";
-
-      button.append(avatarIcon, name);
-
-      button.onclick = () => {
-        openWhisper(firebase, uid, user.nickname || "플레이어");
-      };
-
-      list.append(button);
+  const members = Object.entries(presence || {})
+    .filter(([id, data]) => data && data.online)
+    .sort((a, b) => {
+      if (a[0] === window.guildFirebase?.uid) return -1;
+      if (b[0] === window.guildFirebase?.uid) return 1;
+      return 0;
     });
+
+  $("#chatOnlineCount").textContent = members.length;
+
+  if (!members.length) {
+    list.innerHTML = `<div class="dashboard-empty">접속자가 없어.</div>`;
+    return;
+  }
+
+  list.innerHTML = members.map(([uid, data]) => {
+    const profile = profiles[uid] || {};
+    const memberAvatar = {
+      ...avatarDefaults,
+      ...(profile.avatar || {})
+    };
+
+    return `
+      <div class="chat-member">
+        <div class="member-avatar">
+          ${pixelCharacter(memberAvatar)}
+        </div>
+        <div class="member-info">
+          <b>${escapeHTML(data.nickname || "플레이어")}</b>
+          <small>온라인</small>
+        </div>
+        ${uid !== window.guildFirebase?.uid
+          ? `<button class="whisper-open" data-uid="${escapeHTML(uid)}" data-name="${escapeHTML(data.nickname || "플레이어")}">귓속말</button>`
+          : `<span class="me-label">ME</span>`
+        }
+      </div>
+    `;
+  }).join("");
+
+  list.querySelectorAll(".whisper-open").forEach(button => {
+    button.onclick = () => {
+      openWhisper(button.dataset.uid, button.dataset.name);
+    };
   });
 }
 
-/* =========================
-   귓속말
-========================= */
+function openWhisper(uid, name) {
+  currentWhisperUid = uid;
 
-function openWhisper(firebase, otherUid, nickname) {
-  if (!otherUid || otherUid === firebase.uid) return;
+  $("#whisperSection").hidden = false;
+  $("#whisperTargetName").textContent = name;
 
-  currentWhisperUid = otherUid;
+  if (whisperUnsubscribe) whisperUnsubscribe();
 
-  const section = $("#whisperSection");
-  const target = $("#whisperTargetName");
-  const messages = $("#whisperMessages");
+  whisperUnsubscribe = window.guildFirebase.listenWhisper(uid, messages => {
+    renderMessages($("#whisperMessages"), messages);
+  });
 
-  if (!section || !target || !messages) return;
+  $("#whisperChatInput").focus();
+}
 
-  section.hidden = false;
-  target.textContent = "✉️ " + nickname + " 님과의 비공개 대화";
-
+$("#closeWhisper").onclick = () => {
   if (whisperUnsubscribe) {
     whisperUnsubscribe();
     whisperUnsubscribe = null;
   }
 
-  messages.innerHTML = `
-    <div class="chat-welcome">
-      <span>✉️</span>
-      <b>${escapeHTML(nickname)} 님과 대화 중</b>
-      <small>두 사람만 볼 수 있는 귓속말이야.</small>
+  currentWhisperUid = null;
+  $("#whisperSection").hidden = true;
+};
+
+$("#whisperChatForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const input = $("#whisperChatInput");
+  const message = input.value.trim();
+
+  if (!message || !currentWhisperUid) return;
+
+  try {
+    await window.guildFirebase.sendWhisper(currentWhisperUid, message);
+    input.value = "";
+  } catch (error) {
+    console.error(error);
+    alert("귓속말 전송에 실패했어.");
+  }
+};
+
+/* =========================
+   마피아 게임
+========================= */
+
+function mafiaHome() {
+  if (roomUnsubscribe) {
+    roomUnsubscribe();
+    roomUnsubscribe = null;
+  }
+
+  if (roomsUnsubscribe) {
+    roomsUnsubscribe();
+    roomsUnsubscribe = null;
+  }
+
+  currentRoomId = null;
+
+  openGame("마피아 게임");
+
+  gameBody.innerHTML = `
+    <div class="game-ui mafia-home">
+      <div class="big-emoji">🕵️</div>
+      <p>
+        8명의 플레이어 중 숨어 있는 마피아를 찾아내라.<br>
+        친구를 믿을 것인가, 의심할 것인가?
+      </p>
+
+      <div class="mafia-create-box">
+        <h3>새로운 방 만들기</h3>
+        <p>방을 만들면 자동으로 방장이 돼.</p>
+        <button id="createMafiaRoom">✦ 방 만들기</button>
+      </div>
+
+      <div class="mafia-join-box">
+        <h3>방 코드로 참가하기</h3>
+        <input
+          id="mafiaRoomCode"
+          maxlength="6"
+          placeholder="6자리 방 코드 입력"
+          autocomplete="off"
+        >
+        <button id="joinMafiaRoom">방 참가하기</button>
+      </div>
+
+      <div class="mafia-room-list">
+        <div class="mafia-list-heading">
+          <h3>대기 중인 방</h3>
+          <button class="secondary" id="refreshMafiaRooms">새로고침</button>
+        </div>
+        <div id="mafiaRooms">
+          <p class="hint">방 목록 불러오는 중...</p>
+        </div>
+      </div>
+
+      <p class="hint" id="mafiaNotice">
+        Firebase 연결을 확인하고 있어.
+      </p>
     </div>
   `;
 
-  whisperUnsubscribe = firebase.listenWhisper(otherUid, data => {
-    renderChatMessages(messages, data, firebase.uid);
-  });
+  $("#createMafiaRoom").onclick = createRoom;
+  $("#joinMafiaRoom").onclick = joinRoom;
 
-  section.scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#mafiaRoomCode").oninput = event => {
+    event.target.value = event.target.value
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+  };
+
+  $("#refreshMafiaRooms").onclick = loadRooms;
+
+  if (window.guildFirebase) {
+    loadRooms();
+  } else {
+    $("#mafiaNotice").textContent = "Firebase 연결 대기 중...";
+  }
 }
 
-const whisperForm = $("#whisperChatForm");
+async function createRoom() {
+  if (!window.guildFirebase) {
+    alert("Firebase 연결을 기다려 줘.");
+    return;
+  }
 
-if (whisperForm) {
-  whisperForm.onsubmit = async event => {
-    event.preventDefault();
+  const button = $("#createMafiaRoom");
+  button.disabled = true;
+  button.textContent = "방 만드는 중...";
 
-    const firebase = window.guildFirebase;
-    const input = $("#whisperChatInput");
+  try {
+    const roomId = await window.guildFirebase.createMafiaRoom();
+    enterRoom(roomId);
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "방 생성에 실패했어.");
+    button.disabled = false;
+    button.textContent = "✦ 방 만들기";
+  }
+}
 
-    if (!firebase || !currentWhisperUid || !input) return;
+async function joinRoom() {
+  if (!window.guildFirebase) {
+    alert("Firebase 연결을 기다려 줘.");
+    return;
+  }
 
-    const text = input.value.trim();
-    if (!text) return;
+  const roomId = $("#mafiaRoomCode").value.trim();
 
+  if (roomId.length !== 6) {
+    alert("6자리 방 코드를 입력해 줘.");
+    return;
+  }
+
+  try {
+    const joinedId = await window.guildFirebase.joinMafiaRoom(roomId);
+    enterRoom(joinedId);
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "방 참가에 실패했어.");
+  }
+}
+
+function loadRooms() {
+  if (!window.guildFirebase) return;
+
+  if (roomsUnsubscribe) {
+    roomsUnsubscribe();
+    roomsUnsubscribe = null;
+  }
+
+  $("#mafiaRooms").innerHTML = `<p class="hint">방 목록 불러오는 중...</p>`;
+
+  roomsUnsubscribe = window.guildFirebase.listenMafiaRooms(rooms => {
+    renderRoomList(rooms);
+  });
+}
+
+function renderRoomList(rooms) {
+  const container = $("#mafiaRooms");
+  if (!container) return;
+
+  if (!rooms.length) {
+    container.innerHTML = `
+      <p class="hint">현재 대기 중인 방이 없어. 첫 번째 방을 만들어 봐!</p>
+    `;
+    return;
+  }
+
+  container.innerHTML = rooms.map(room => {
+    const players = Object.values(room.players || {});
+    const full = players.length >= 8;
+
+    return `
+      <div class="mafia-room-item">
+        <div>
+          <b>${escapeHTML(room.hostNickname || "플레이어")}의 방</b>
+          <small>방 코드 ${escapeHTML(room.roomId)}</small>
+          <small>${players.length}/8명 참가</small>
+        </div>
+        <button
+          class="room-join-button"
+          data-room="${escapeHTML(room.roomId)}"
+          ${full ? "disabled" : ""}
+        >
+          ${full ? "가득 참" : "참가"}
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-room]").forEach(button => {
+    button.onclick = async () => {
+      try {
+        const roomId = await window.guildFirebase.joinMafiaRoom(
+          button.dataset.room
+        );
+        enterRoom(roomId);
+      } catch (error) {
+        alert(error.message || "방 참가에 실패했어.");
+      }
+    };
+  });
+}
+
+function enterRoom(roomId) {
+  if (roomUnsubscribe) {
+    roomUnsubscribe();
+    roomUnsubscribe = null;
+  }
+
+  if (roomsUnsubscribe) {
+    roomsUnsubscribe();
+    roomsUnsubscribe = null;
+  }
+
+  currentRoomId = roomId;
+
+  renderWaitingRoom(null);
+
+  roomUnsubscribe = window.guildFirebase.listenMafiaRoom(
+    roomId,
+    room => {
+      if (!room) {
+        alert("방이 삭제되었어.");
+        mafiaHome();
+        return;
+      }
+
+      renderWaitingRoom(room);
+    }
+  );
+}
+
+function renderWaitingRoom(room) {
+  if (!currentRoomId) return;
+
+  if (!room) {
+    gameBody.innerHTML = `
+      <div class="game-ui">
+        <div class="big-emoji">⏳</div>
+        <p>대기실 연결 중...</p>
+      </div>
+    `;
+    return;
+  }
+
+  const players = Object.values(room.players || {});
+  const isHost = room.hostUid === window.guildFirebase.uid;
+  const myPlayer = room.players?.[window.guildFirebase.uid];
+
+  gameBody.innerHTML = `
+    <div class="game-ui mafia-waiting-room">
+      <div class="mafia-room-header">
+        <span class="eyebrow">MAFIA PRIVATE ROOM</span>
+        <h3>게임 대기실</h3>
+        <p>친구들에게 방 코드를 공유해 줘.</p>
+      </div>
+
+      <div class="mafia-room-code">
+        <small>ROOM CODE</small>
+        <strong>${escapeHTML(room.roomId)}</strong>
+        <button id="copyMafiaCode" class="secondary">코드 복사</button>
+      </div>
+
+      <div class="mafia-player-count">
+        참가 인원 <b>${players.length}</b> / 8
+      </div>
+
+      <div class="mafia-player-grid">
+        ${Array.from({ length: 8 }, (_, index) => {
+          const member = players[index];
+
+          if (!member) {
+            return `
+              <div class="mafia-player-slot empty">
+                <span>＋</span>
+                <small>참가 대기 중</small>
+              </div>
+            `;
+          }
+
+          const host = member.uid === room.hostUid;
+
+          return `
+            <div class="mafia-player-slot">
+              <div class="mafia-player-avatar">🧸</div>
+              <b>${escapeHTML(member.nickname || "플레이어")}</b>
+              ${host ? `<small class="host-label">👑 방장</small>` : ""}
+              <small class="${member.ready ? "ready-label" : "not-ready-label"}">
+                ${member.ready ? "준비 완료" : "준비 중"}
+              </small>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="mafia-waiting-actions">
+        <button id="toggleMafiaReady">
+          ${myPlayer?.ready ? "준비 취소" : "준비 완료"}
+        </button>
+        <button id="leaveMafiaRoom" class="secondary">방 나가기</button>
+      </div>
+
+      <div class="mafia-waiting-message">
+        ${isHost
+          ? "👑 방장입니다. 모든 플레이어가 참가하고 준비할 때까지 기다려 주세요."
+          : "방장이 게임을 시작할 때까지 기다려 주세요."
+        }
+      </div>
+
+      <p class="hint">
+        현재는 대기실 기능을 테스트하는 단계야.
+        게임 시작과 직업 배정은 다음 단계에서 연결할게.
+      </p>
+    </div>
+  `;
+
+  $("#copyMafiaCode").onclick = async () => {
     try {
-      await firebase.sendWhisper(currentWhisperUid, text);
-      input.value = "";
-    } catch (error) {
-      console.error("귓속말 전송 실패:", error);
-      alert("귓속말 전송에 실패했어.");
+      await navigator.clipboard.writeText(room.roomId);
+      $("#copyMafiaCode").textContent = "복사 완료!";
+    } catch {
+      alert("방 코드: " + room.roomId);
     }
   };
-}
 
-const closeWhisperButton = $("#closeWhisper");
-
-if (closeWhisperButton) {
-  closeWhisperButton.onclick = () => {
-    if (whisperUnsubscribe) {
-      whisperUnsubscribe();
-      whisperUnsubscribe = null;
+  $("#toggleMafiaReady").onclick = async () => {
+    try {
+      await window.guildFirebase.setMafiaReady(
+        currentRoomId,
+        !myPlayer?.ready
+      );
+    } catch (error) {
+      alert(error.message || "준비 상태 변경 실패");
     }
+  };
 
-    currentWhisperUid = null;
+  $("#leaveMafiaRoom").onclick = async () => {
+    if (!confirm("정말 방에서 나갈까?")) return;
 
-    const section = $("#whisperSection");
-    if (section) section.hidden = true;
+    try {
+      await window.guildFirebase.leaveMafiaRoom(currentRoomId);
+
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+
+      currentRoomId = null;
+      mafiaHome();
+    } catch (error) {
+      alert(error.message || "방 나가기 실패");
+    }
   };
 }
 
 /* =========================
-   채팅 초기화
+   게임 버튼
 ========================= */
 
-function setupChat(firebase) {
-  if (!firebase || chatInitialized) return;
-
-  chatInitialized = true;
-  setupLobbyChat(firebase);
-  setupChatMembers(firebase);
-
-  console.log("GUILD MAFIA 채팅 연결 성공!");
-}
+document.querySelectorAll("[data-game]").forEach(button => {
+  button.onclick = () => {
+    if (button.dataset.game === "mafia") {
+      mafiaHome();
+    }
+  };
+});
 
 /* =========================
    Firebase 연결
 ========================= */
 
 function connectGuildFirebase() {
-  const firebase = window.guildFirebase;
-
-  if (!firebase || firebaseConnected) return;
+  if (firebaseConnected || !window.guildFirebase) return;
 
   firebaseConnected = true;
 
-  console.log("GUILD MAFIA Firebase 연결 성공!");
+  console.log("GUILD PLAY 연결 완료");
 
-  firebase.getMyProfile().then(profile => {
-    if (!profile) return;
+  startLobbyChat();
 
-    if (profile.nickname) {
-      player = profile.nickname;
-      localStorage.setItem("guildPlayer", player);
+  if (presenceUnsubscribe) presenceUnsubscribe();
+  if (profilesUnsubscribe) profilesUnsubscribe();
 
-      if ($("#playerName")) {
-        $("#playerName").value = player;
-      }
-    }
+  let currentPresence = {};
+  let currentProfiles = {};
 
-    if (profile.avatar) {
+  presenceUnsubscribe = window.guildFirebase.listenPresence(data => {
+    currentPresence = data;
+    renderMembers(currentPresence, currentProfiles);
+  });
+
+  profilesUnsubscribe = window.guildFirebase.listenProfiles(data => {
+    currentProfiles = data;
+    renderMembers(currentPresence, currentProfiles);
+  });
+
+  window.guildFirebase.getMyProfile().then(profile => {
+    if (profile?.avatar) {
       avatar = {
         ...avatarDefaults,
         ...profile.avatar
       };
 
       localStorage.setItem("guildAvatar", JSON.stringify(avatar));
+      renderDashboard();
     }
+  }).catch(console.error);
 
-    renderDashboard();
-  }).catch(error => {
-    console.error("프로필 불러오기 실패:", error);
-  });
-
-  firebase.listenPresence(users => {
-    const list = $("#memberList");
-    if (!list) return;
-
-    const onlineUsers = Object.values(users || {})
-      .filter(user => user && user.online);
-
-    list.innerHTML = "";
-
-    const heading = $("#onlineHeading");
-
-    if (heading) {
-      heading.textContent = `🟢 ONLINE MEMBERS (${onlineUsers.length})`;
-    }
-
-    if (!onlineUsers.length) {
-      list.innerHTML = `
-        <div class="dashboard-empty">아직 접속 중인 길드원이 없어.</div>
-      `;
-      return;
-    }
-
-    onlineUsers.forEach(user => {
-      const item = document.createElement("div");
-      item.className = "member-item";
-
-      const status = document.createElement("span");
-      status.className = "member-status";
-
-      const name = document.createElement("span");
-      name.className = "member-name";
-      name.textContent = user.nickname || "플레이어";
-
-      const state = document.createElement("small");
-      state.textContent = "ONLINE";
-
-      item.append(status, name, state);
-      list.append(item);
-    });
-  });
-
-  setupChat(firebase);
+  if (currentRoomId) {
+    enterRoom(currentRoomId);
+  }
 }
 
 window.addEventListener("guild-firebase-ready", connectGuildFirebase);
@@ -871,3 +887,7 @@ window.addEventListener("guild-firebase-ready", connectGuildFirebase);
 if (window.guildFirebase) {
   connectGuildFirebase();
 }
+
+renderDashboard();
+
+console.log("GUILD PLAY MAFIA 준비 완료");
