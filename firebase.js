@@ -381,6 +381,166 @@ const AVATAR_CATALOG = Object.freeze([
     "rarity": "희귀",
     "color": "#6baaff",
     "type": "avatar"
+  },
+  {
+    "id": "hair_mohawk",
+    "slot": "hair",
+    "value": "mohawk",
+    "name": "스파이크 모히칸",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_undercut",
+    "slot": "hair",
+    "value": "undercut",
+    "name": "비대칭 언더컷",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_braids",
+    "slot": "hair",
+    "value": "braids",
+    "name": "더블 브레이드",
+    "price": 450,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_locs",
+    "slot": "hair",
+    "value": "locs",
+    "name": "비즈 드레드락",
+    "price": 500,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_trench",
+    "slot": "outfit",
+    "value": "trench",
+    "name": "클래식 트렌치코트",
+    "price": 450,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_sailor",
+    "slot": "outfit",
+    "value": "sailor",
+    "name": "마린 세일러 룩",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_overalls",
+    "slot": "outfit",
+    "value": "overalls",
+    "name": "데님 멜빵바지",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_astronaut",
+    "slot": "outfit",
+    "value": "astronaut",
+    "name": "우주 탐사복",
+    "price": 650,
+    "rarity": "영웅",
+    "color": "#c891ff",
+    "type": "avatar"
+  },
+  {
+    "id": "face_wink",
+    "slot": "face",
+    "value": "wink",
+    "name": "윙크",
+    "price": 150,
+    "rarity": "일반",
+    "color": "#c4c5ce",
+    "type": "avatar"
+  },
+  {
+    "id": "face_sleepy",
+    "slot": "face",
+    "value": "sleepy",
+    "name": "졸린 눈",
+    "price": 200,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "face_teary",
+    "slot": "face",
+    "value": "teary",
+    "name": "울먹이는 눈",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "face_tongue",
+    "slot": "face",
+    "value": "tongue",
+    "name": "메롱",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hat_beret",
+    "slot": "hat",
+    "value": "beret",
+    "name": "와인 베레모",
+    "price": 200,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hat_witch",
+    "slot": "hat",
+    "value": "witch",
+    "name": "별빛 마녀 모자",
+    "price": 500,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hat_rabbit",
+    "slot": "hat",
+    "value": "rabbit",
+    "name": "토끼 귀 머리띠",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hat_headphones",
+    "slot": "hat",
+    "value": "headphones",
+    "name": "레트로 헤드폰",
+    "price": 400,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
   }
 ].map(item => Object.freeze(item)));
 const SHOP_ITEM_IDS = AVATAR_CATALOG.map(item => item.id);
@@ -416,7 +576,7 @@ function economyBuy(state, id) {
 }
 
 function normalizeItems(state) {
-  return {...state, ownedItems: Object.fromEntries(SHOP_ITEM_IDS.map(id => [id,state.ownedItems?.[id] === true]))};
+  return {...state, ownedItems: {...state.ownedItems, ...Object.fromEntries(SHOP_ITEM_IDS.map(id => [id,state.ownedItems?.[id] === true]))}};
 }
 function economyBuyAvatar(state,id) {
   const item = AVATAR_CATALOG.find(entry => entry.id === id);
