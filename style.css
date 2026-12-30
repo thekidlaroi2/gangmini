@@ -1730,3 +1730,25 @@ footer span:last-child {
     image-rendering: pixelated;
   }
 }
+
+
+/* GANGMINI PIXEL CHARACTER */
+
+.gangmini-sprite {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.gangmini-sprite-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+}
