@@ -111,6 +111,279 @@ const TITLE_CATALOG = Object.freeze([
   Object.freeze({ id: "minigame_master", name: "미니게임 강자", rarity: "영웅", price: 800, color: "#c891ff" }),
   Object.freeze({ id: "legend_pending", name: "준비중...", rarity: "전설", price: null, color: "#ffcf63", locked: true })
 ]);
+const AVATAR_CATALOG = Object.freeze([
+  {
+    "id": "hair_crop",
+    "slot": "hair",
+    "value": "crop",
+    "name": "숏 크롭",
+    "price": 150,
+    "rarity": "일반",
+    "color": "#c4c5ce",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_bob",
+    "slot": "hair",
+    "value": "bob",
+    "name": "보브 컷",
+    "price": 200,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_pony",
+    "slot": "hair",
+    "value": "pony",
+    "name": "하이 포니테일",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_twin",
+    "slot": "hair",
+    "value": "twin",
+    "name": "트윈테일",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_wolf",
+    "slot": "hair",
+    "value": "wolf",
+    "name": "울프 / 샤기 컷",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_straight",
+    "slot": "hair",
+    "value": "straight",
+    "name": "롱 스트레이트",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_buns",
+    "slot": "hair",
+    "value": "buns",
+    "name": "더블 번",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_pomade",
+    "slot": "hair",
+    "value": "pomade",
+    "name": "업스타일 / 포마드",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_afro",
+    "slot": "hair",
+    "value": "afro",
+    "name": "곱슬 / 아프로 펌",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_beanie",
+    "slot": "hair",
+    "value": "beanie",
+    "name": "비니 덮개형",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "hair_silver",
+    "slot": "hair",
+    "value": "silver",
+    "name": "실버 레이어드",
+    "price": 500,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_tee",
+    "slot": "outfit",
+    "value": "tee",
+    "name": "베이직 티셔츠 & 청바지",
+    "price": 150,
+    "rarity": "일반",
+    "color": "#c4c5ce",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_zip",
+    "slot": "outfit",
+    "value": "zip",
+    "name": "후디 집업",
+    "price": 200,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_school",
+    "slot": "outfit",
+    "value": "school",
+    "name": "교복 / 블레이저 세트",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_robe",
+    "slot": "outfit",
+    "value": "robe",
+    "name": "판타지 로브 / 튜닉",
+    "price": 600,
+    "rarity": "영웅",
+    "color": "#c891ff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_armor",
+    "slot": "outfit",
+    "value": "armor",
+    "name": "경량 플레이트 아머",
+    "price": 650,
+    "rarity": "영웅",
+    "color": "#c891ff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_leather",
+    "slot": "outfit",
+    "value": "leather",
+    "name": "레더 재킷 & 부츠",
+    "price": 450,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_track",
+    "slot": "outfit",
+    "value": "track",
+    "name": "트레이닝복 / 저지",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_work",
+    "slot": "outfit",
+    "value": "work",
+    "name": "앞치마 / 워크웨어",
+    "price": 300,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_suit",
+    "slot": "outfit",
+    "value": "suit",
+    "name": "정장 / 수트",
+    "price": 700,
+    "rarity": "영웅",
+    "color": "#c891ff",
+    "type": "avatar"
+  },
+  {
+    "id": "outfit_dress",
+    "slot": "outfit",
+    "value": "dress",
+    "name": "원피스 / 드레스",
+    "price": 500,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "face_focus",
+    "slot": "face",
+    "value": "focus",
+    "name": "초집중 / 전투 눈빛",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "face_shock",
+    "slot": "face",
+    "value": "shock",
+    "name": "당황 / 벙찜",
+    "price": 250,
+    "rarity": "고급",
+    "color": "#76d49b",
+    "type": "avatar"
+  },
+  {
+    "id": "face_rage",
+    "slot": "face",
+    "value": "rage",
+    "name": "극대노 / 도발",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "face_ko",
+    "slot": "face",
+    "value": "ko",
+    "name": "기절 / 탈진",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  },
+  {
+    "id": "face_glow",
+    "slot": "face",
+    "value": "glow",
+    "name": "마력의 눈동자",
+    "price": 600,
+    "rarity": "영웅",
+    "color": "#c891ff",
+    "type": "avatar"
+  },
+  {
+    "id": "hat_cat",
+    "slot": "hat",
+    "value": "cat",
+    "name": "고양이 귀",
+    "price": 350,
+    "rarity": "희귀",
+    "color": "#6baaff",
+    "type": "avatar"
+  }
+].map(item => Object.freeze(item)));
+const SHOP_ITEM_IDS = AVATAR_CATALOG.map(item => item.id);
 const SHOP_TITLE_IDS = TITLE_CATALOG.filter(item => !item.locked).map(item => item.id);
 const SHOP_START_COINS = 300;
 const SHOP_DAILY_COINS = 100;
@@ -126,6 +399,7 @@ function newEconomy() {
   return {
     coins: SHOP_START_COINS,
     ownedTitles: Object.fromEntries(SHOP_TITLE_IDS.map(id => [id, false])),
+    ownedItems: Object.fromEntries(SHOP_ITEM_IDS.map(id => [id, false])),
     equippedTitle: "none",
     lastClaimDay: -1,
     streak: 0
@@ -141,6 +415,14 @@ function economyBuy(state, id) {
     ownedTitles: { ...state.ownedTitles, [id]: true } };
 }
 
+function normalizeItems(state) {
+  return {...state, ownedItems: Object.fromEntries(SHOP_ITEM_IDS.map(id => [id,state.ownedItems?.[id] === true]))};
+}
+function economyBuyAvatar(state,id) {
+  const item = AVATAR_CATALOG.find(entry => entry.id === id);
+  if (!item || !state || !Number.isSafeInteger(state.coins) || state.coins < item.price || state.ownedItems?.[id] === true) return;
+  return {...normalizeItems(state),coins:state.coins-item.price,ownedItems:{...normalizeItems(state).ownedItems,[id]:true}};
+}
 function economyEquip(state, id) {
   if (!state || (id !== "none" && (!SHOP_TITLE_IDS.includes(id) ||
       state.ownedTitles?.[id] !== true))) return;
@@ -425,9 +707,9 @@ onAuthStateChanged(auth, async user => {
     // Lazy initialization: economy access failures never interrupt chat/login.
     async function ensureMyEconomy() {
       const snapshot = await get(myEconomy);
-      if (snapshot.exists()) return snapshot.val();
+      if (snapshot.exists() && SHOP_ITEM_IDS.every(id => typeof snapshot.val().ownedItems?.[id] === "boolean")) return snapshot.val();
       const result = await runTransaction(myEconomy,
-        state => state === null ? newEconomy() : undefined,
+        state => state === null ? newEconomy() : normalizeItems(state),
         { applyLocally: false });
       const data = result.snapshot.val();
       if (!data) throw new Error("코인 지갑을 초기화할 수 없습니다.");
@@ -445,6 +727,14 @@ onAuthStateChanged(auth, async user => {
         if (latest?.ownedTitles?.[id] === true) throw new Error("이미 보유한 칭호입니다.");
         throw new Error("코인이 부족하거나 구매할 수 없습니다.");
       }
+      return result.snapshot.val();
+    }
+
+    async function buyAvatarItem(id) {
+      if (!SHOP_ITEM_IDS.includes(id)) throw new Error("구매할 수 없는 아이템입니다.");
+      await ensureMyEconomy();
+      const result = await runTransaction(myEconomy,state => economyBuyAvatar(state,id), {applyLocally:false});
+      if (!result.committed) throw new Error(result.snapshot.val()?.ownedItems?.[id] ? "이미 보유한 아이템입니다." : "코인이 부족합니다.");
       return result.snapshot.val();
     }
 
@@ -489,6 +779,8 @@ onAuthStateChanged(auth, async user => {
       
       /* 상점 / 지갑 / 칭호 API */
       titleCatalog: TITLE_CATALOG,
+      avatarCatalog: AVATAR_CATALOG,
+      buyAvatarItem,
       getMyEconomy: ensureMyEconomy,
       listenMyEconomy,
       buyTitle,

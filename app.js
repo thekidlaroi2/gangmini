@@ -278,6 +278,24 @@ function saveAvatar() {
   renderDashboard();
 }
 
+window.GangminiAvatarShop = {
+  getAvatar: () => ({...avatar}),
+  async equipItem(id, remove = false) {
+    const fb = window.guildFirebase;
+    const item = fb?.avatarCatalog?.find(i => i.id === id);
+    if (!item) throw new Error("아이템을 찾지 못했어.");
+    const wallet = await fb.getMyEconomy();
+    if (!wallet.ownedItems?.[id]) throw new Error("구매한 아이템만 장착할 수 있어.");
+    if (remove && avatar[item.slot] !== item.value) return wallet;
+    const next = {...avatar,[item.slot]:remove ? avatarDefaults[item.slot] : item.value};
+    await fb.saveProfile({nickname:player,avatar:next});
+    avatar = next;
+    localStorage.setItem("guildAvatar",JSON.stringify(avatar));
+    renderDashboard();
+    return wallet;
+  }
+};
+
 /* =================================
    아바타 설정
 ================================= */
@@ -323,6 +341,7 @@ function renderDashboard() {
         <div>
           <span class="profile-label">AVATAR CUSTOMIZE</span>
           <h3>나만의 캐릭터 만들기</h3>
+          <p>상점에서 구매한 파츠는 인벤토리에서 장착할 수 있어.</p>
         </div>
       </div>
 
