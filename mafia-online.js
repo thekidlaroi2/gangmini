@@ -660,20 +660,20 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
 
   // Local procedural audio: no downloads or external audio assets.
   const audio=(()=>{
-    let ctx,bgm,fx,mode='',step=0,timer,lastTick='',enabled=true;
+    let ctx,bgm,fx,mode='lobby',step=0,timer,lastTick='',enabled=true;
     const defaults={bgm:40,sfx:70,chat:true};let settings={...defaults};
     try{settings={...defaults,...JSON.parse(localStorage.getItem('gmAudioSettings')||'{}')};}catch{}
-    function levels(){if(ctx){bgm.gain.value=enabled?settings.bgm/100*.22:0;fx.gain.value=enabled?settings.sfx/100*.35:0;}}
-    function unlock(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();bgm=ctx.createGain();fx=ctx.createGain();bgm.connect(ctx.destination);fx.connect(ctx.destination);levels();timer=setInterval(beat,300);}if(ctx.state==='suspended')ctx.resume().catch(()=>{});}catch{}}
+    function levels(){if(ctx){bgm.gain.value=enabled?settings.bgm/100*.85:0;fx.gain.value=enabled?settings.sfx/100*.8:0;}}
+    async function unlock(){try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();bgm=ctx.createGain();fx=ctx.createGain();bgm.connect(ctx.destination);fx.connect(ctx.destination);levels();timer=setInterval(beat,300);}if(ctx.state!=="running")await ctx.resume();return ctx.state==="running";}catch(err){console.error("GANGMINI audio:",err);return false;}}
     function tone(hz,dur=.18,vol=.12,type='sine',delay=0,bus=fx){if(!ctx||ctx.state!=='running'||!enabled)return;const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+.03);}
     function play(kind){const notes={click:[440,660],ready:[523,659,784],intro:[110,165,220],day:[330,440,660],night:[196,130,98],vote:[220,220,294],defense:[165,147],verdict:[110,110,165],tick:[880],death:[82,55],win:[392,523,659,784],lose:[330,262,196],chat:[660],join:[523,784]};(notes[kind]||notes.click).forEach((n,i)=>tone(n,kind==='tick'?.09:.32,.19,'triangle',i*.12));}
-    function beat(){if(!ctx||D.hidden)return;const i=step++;if(mode==='lobby'){const a=[262,330,392,523,392,330,294,392];if(i%2===0)tone(a[Math.floor(i/2)%a.length],.55,.16,'triangle',0,bgm);if(i%8===0)tone(131,.9,.15,'sine',0,bgm);}else if(['night','day','vote','defense','verdict','intro'].includes(mode)){const fast=mode==='verdict'||mode==='vote';if(i%(fast?2:4)===0){tone(mode==='day'?110:55,.48,.22,'sine',0,bgm);tone(mode==='day'?110:55,.23,.13,'sine',.17,bgm);}if(i%8===0)tone(mode==='day'?165:82.4,1.8,.09,'triangle',0,bgm);}}
+    function beat(){if(!ctx||ctx.state!=='running'||D.hidden)return;const i=step++;if(mode==='lobby'){const a=[262,330,392,523,392,330,294,392];if(i%2===0)tone(a[Math.floor(i/2)%a.length],.55,.16,'triangle',0,bgm);if(i%8===0)tone(131,.9,.15,'sine',0,bgm);}else if(['night','day','vote','defense','verdict','intro'].includes(mode)){const fast=mode==='verdict'||mode==='vote';if(i%(fast?2:4)===0){tone(mode==='day'?110:55,.48,.22,'sine',0,bgm);tone(mode==='day'?110:55,.23,.13,'sine',.17,bgm);}if(i%8===0)tone(mode==='day'?165:82.4,1.8,.09,'triangle',0,bgm);}}
     function phase(m){if(mode===m)return;mode=m;step=0;lastTick='';if(m!=='lobby'&&m!=='ended')play(m);}
     function tick(rev,n){const k=rev+':'+n;if(n>0&&n<=5&&k!==lastTick){lastTick=k;play('tick');}}
     D.addEventListener('pointerdown',unlock,{capture:true});D.addEventListener('keydown',unlock,{capture:true});
-    D.addEventListener('click',e=>{if(e.target.closest('#soundBtn')){enabled=!enabled;levels();}else if(e.target.closest('button:not(:disabled)'))play('click');});
+    D.addEventListener('click',async e=>{const target=e.target; if(!(target instanceof Element))return; if(target.closest('#soundBtn')){enabled=!enabled;levels();const b=D.getElementById('gm-audio-settings');if(b)b.textContent=enabled?'♫ 사운드 ON':'♫ 사운드 OFF';}else if(target.closest('button:not(:disabled)')){if(await unlock())play('click');}});
     D.addEventListener('visibilitychange',()=>{if(D.hidden&&ctx)ctx.suspend().catch(()=>{});else if(ctx)ctx.resume().catch(()=>{});});
-    function panel(){if(D.getElementById('gm-audio-settings'))return;const b=D.createElement('button');b.id='gm-audio-settings';b.type='button';b.textContent='⚙ 사운드';b.style.cssText='position:fixed;bottom:12px;right:12px;z-index:1000';D.body.append(b);b.onclick=()=>{unlock();const d=D.createElement('dialog');d.style.cssText='background:#211824;color:#fff;border:1px solid #67546c;border-radius:16px;padding:24px;min-width:260px';d.innerHTML='<h3>사운드 설정</h3><p>배경음악 <input type="range" min="0" max="100" data-key="bgm"></p><p>효과음 <input type="range" min="0" max="100" data-key="sfx"></p><p><label><input type="checkbox" data-key="chat"> 채팅 알림음</label></p><button type="button">닫기</button>';D.body.append(d);for(const el of d.querySelectorAll('input')){const k=el.dataset.key;if(k==='chat')el.checked=settings[k];else el.value=settings[k];el.oninput=()=>{settings[k]=k==='chat'?el.checked:Number(el.value);levels();try{localStorage.setItem('gmAudioSettings',JSON.stringify(settings));}catch{}};}d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();};}
+    function panel(){if(D.getElementById('gm-audio-settings'))return;const b=D.createElement('button');b.id='gm-audio-settings';b.type='button';b.textContent='♫ 사운드 ON';b.style.cssText='position:fixed;bottom:12px;right:12px;z-index:1000';D.body.append(b);b.onclick=()=>{unlock();const d=D.createElement('dialog');d.style.cssText='background:#211824;color:#fff;border:1px solid #67546c;border-radius:16px;padding:24px;min-width:260px';d.innerHTML='<h3>사운드 설정</h3><p>배경음악 <input type="range" min="0" max="100" data-key="bgm"></p><p>효과음 <input type="range" min="0" max="100" data-key="sfx"></p><p><label><input type="checkbox" data-key="chat"> 채팅 알림음</label></p><p><button type="button" data-test>소리 테스트</button></p><p data-status></p><button type="button" data-close>닫기</button>';D.body.append(d);for(const el of d.querySelectorAll('input')){const k=el.dataset.key;if(k==='chat')el.checked=settings[k];else el.value=settings[k];el.oninput=()=>{settings[k]=k==='chat'?el.checked:Number(el.value);levels();try{localStorage.setItem('gmAudioSettings',JSON.stringify(settings));}catch{}};}d.querySelector('[data-test]').onclick=async()=>{enabled=true;levels();b.textContent='♫ 사운드 ON';const ok=await unlock();d.querySelector('[data-status]').textContent=ok?'재생 활성화됨 · 볼륨과 음소거를 확인하세요.':'오디오 재생 실패 · 브라우저 설정을 확인하세요.';if(ok){[440,554,659].forEach((n,i)=>tone(n,.4,.3,'triangle',i*.2,ctx.destination));}};d.querySelector('[data-close]').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();};}
     return {phase,tick,play,panel,chat:()=>{if(settings.chat)play('chat');}};
   })();
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -972,7 +972,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
   }
   function boot(){
     if(db||!root.guildFirebase?.uid)return;
-    audio.panel();audio.phase("lobby");
+    audio.phase("lobby");
     db=getDatabase(getApp());uid=root.guildFirebase.uid;installStyle();
     onValue(ref(db,".info/serverTimeOffset"),snap=>{offset=Number(snap.val())||0;});
     onValue(ref(db,".info/connected"),snap=>{connected=Boolean(snap.val());if(active)render();});
@@ -981,5 +981,6 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const id=saved();if(id.length===6){get(ref(db,path(id)+"/public")).then(s=>{if(s.exists()&&s.val().phase!=="ended")openMatch(id).catch(console.error);}).catch(()=>{});}
   }
   D.addEventListener("visibilitychange",()=>{if(!D.hidden)clock();});
+  if(D.body)audio.panel();else D.addEventListener("DOMContentLoaded",()=>audio.panel(),{once:true});
   root.addEventListener("guild-firebase-ready",boot);if(root.guildFirebase?.uid)boot();
 })();
