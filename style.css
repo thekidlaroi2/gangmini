@@ -1642,21 +1642,22 @@ footer span:last-child {
     scroll-behavior: auto !important;
   }
 }
-/* 마피아 대기실 캐릭터 크기 조정 */
-.mafia-player-avatar {
-  width: 65px !important;
-  height: 85px !important;
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  margin: 0 auto 8px;
-}
+/* PC 마피아 대기실 캐릭터 크기 */
+@media (min-width: 851px) {
+  .mafia-player-avatar {
+    width: 65px !important;
+    height: 85px !important;
+    overflow: hidden;
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto 8px;
+  }
 
-.mafia-player-avatar .pixel-character {
-  width: 48px !important;
-  height: 70px !important;
-  max-width: 48px !important;
-  max-height: 70px !important;
-  display: block;
+  .mafia-player-avatar .pixel-character {
+    width: 48px !important;
+    height: 70px !important;
+    max-width: 48px !important;
+    max-height: 70px !important;
+  }
 }
