@@ -1,4 +1,4 @@
-/* GANGMINI | 8인 마피아 연습 모드 v4
+/* GANGMINI | 8인 마피아 연습 모드 v5
    독립형 로컬 테스트. Firebase, 코인, 랭킹, 실제 대기실에 쓰지 않습니다. */
 (function (root) {
   "use strict";
@@ -32,9 +32,9 @@
   const player = (s,id) => s.players.find(p=>p.id===id);
   const living = s => s.players.filter(p=>p.alive);
   const own = s => player(s,0);
-  const say = (s,text) => s.publicLog.push({day:s.day,text});
+  const say = (s,text,event="notice") => s.publicLog.push({day:s.day,text,event});
   const deadCount = s => s.players.filter(p=>!p.alive).length;
-  const deadSay = (s,text) => s.deadLog.push({day:s.day,text});
+  const deadSay = (s,text) => s.deadLog.push({day:s.day,text,event:"ghost"});
   function chatSay(s,p,text,channel) {
     const row={day:s.day,from:p.id,name:p.name,text};
     (channel==="dead"?s.deadLog:s.publicLog).push(row);
@@ -70,7 +70,7 @@
       id:i,name:i===0?String(nickname).slice(0,12)||"플레이어":names[i-1],
       role,alive:true,shieldUsed:false,reportUsed:false,known:{},avatar:i===0?{...avatar}:{...skins[i-1]}
     })),rng};
-    say(s,"첫 번째 밤이 시작됐어. 각 직업이 능력을 사용할 차례야.");
+    say(s,"첫 번째 밤이 시작됐어. 각 직업이 능력을 사용할 차례야.","night");
     secret(s,own(s),"내 직업: "+ROLES[first].name+" · "+ROLES[first].help);
     return s;
   }
@@ -89,7 +89,7 @@
     else if (evil>=good) s.winner="mafia";
     if (s.winner) {
       s.phase="ended";
-      say(s,s.winner==="mafia"?"마피아 팀 승리!":"시민 팀 승리!");
+      say(s,s.winner==="mafia"?"마피아 팀 승리!":"시민 팀 승리!","result");
       return true;
     }
     return false;
@@ -123,7 +123,7 @@
   function eliminate(s,p,reason) {
     if(!p||!p.alive)return;
     p.alive=false;
-    say(s,p.name+" "+reason+" 탈락했어.");
+    say(s,p.name+" · "+reason+" 탈락했어.","death");
     dbg(s,p.name+" ("+ROLES[p.role].name+") 탈락");
     deadSay(s,p.name+"이(가) 사망자 채팅에 입장했어.");
     if(p.id!==0)chatSay(s,p,"탈락했네... 남은 사람들을 지켜보자.","dead");
@@ -163,21 +163,21 @@
     if(mafia) {
       const t=mafia.target;
       if(doctor?.target.id===t.id) {
-        say(s,"의사의 보호로 밤 공격이 실패했어.");
+        say(s,"의사의 보호로 밤 공격이 실패했어.","guard");
         secret(s,doctor.actor,t.name+"을(를) 구했어!");
       } else if(t.role==="soldier" && !t.shieldUsed) {
         t.shieldUsed=true;
-        say(s,"누군가 밤 공격을 버텼어.");
+        say(s,"누군가 밤 공격을 버텼어.","guard");
         secret(s,t,"군인의 방어 능력이 발동했어. 다음 공격에는 버틸 수 없어.");
       } else eliminate(s,t,"밤 공격으로");
-    } else say(s,"이번 밤에는 공격이 없었어.");
+    } else say(s,"이번 밤에는 공격이 없었어.","night");
     if(reporter) {
       reporter.actor.reportUsed=true;
       for(const p of s.players)p.known[reporter.target.id]=reporter.target.role;
-      say(s,"기자의 보도: "+reporter.target.name+"의 직업은 "+ROLES[reporter.target.role].name+"!");
+      say(s,"기자의 보도: "+reporter.target.name+"의 직업은 "+ROLES[reporter.target.role].name+"!","report");
     }
     if(!checkWin(s)) {
-      s.phase="day"; say(s,s.day+"일 차 낮이 밝았어. 토론할 시간이야.");
+      s.phase="day"; say(s,"낮이 밝았어. 토론할 시간이야.","day");
       npcTalk(s);
     }
     return true;
@@ -194,7 +194,7 @@
   }
   function startVote(s) {
     if(s.phase!=="day")return false;
-    s.phase="vote"; say(s,"투표를 시작해. 최다 득표자는 탈락하고 동점이면 아무도 탈락하지 않아."); return true;
+    s.phase="vote"; say(s,"투표를 시작해. 최다 득표자는 탈락하고 동점이면 아무도 탈락하지 않아.","vote"); return true;
   }
   function resolveVote(s,humanTarget=null,overrides={}) {
     if(s.phase!=="vote")return false;
@@ -211,12 +211,12 @@
     const top=Object.keys(counts).map(Number).filter(id=>counts[id]===max);
     s.ballots=ballots; s.lastVote={day:s.day,counts,eliminated:top.length===1?top[0]:null};
     const tally=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([id,n])=>player(s,Number(id)).name+" "+n+"표").join(" · ");
-    say(s,"투표 결과: "+(tally||"모두 기권"));
+    say(s,"투표 결과: "+(tally||"모두 기권"),"vote");
     if(top.length===1)eliminate(s,player(s,top[0]),"투표로");
-    else say(s,"동점 또는 기권으로 탈락자가 없어.");
+    else say(s,"동점 또는 기권으로 탈락자가 없어.","vote");
     if(checkWin(s))return true;
-    if(s.day>=12){s.winner="draw";s.phase="ended";say(s,"12일 차 종료: 연습 모드 무승부.");return true;}
-    s.day++;s.phase="night";say(s,s.day+"일 차 밤이 시작됐어.");return true;
+    if(s.day>=12){s.winner="draw";s.phase="ended";say(s,"12일 차 종료: 연습 모드 무승부.","result");return true;}
+    s.day++;s.phase="night";say(s,"밤이 시작됐어.","night");return true;
   }
   const engine={ROLES,createGame,targets,resolveNight,startVote,resolveVote,checkWin,legal,own,living,canChat,sendChat};
   if(typeof module!=="undefined"&&module.exports)module.exports=engine;
@@ -450,6 +450,52 @@
     #modal .mafia-waiting-room .mafia-player-avatar{width:min(100%,190px)!important;height:190px!important;max-width:none!important;overflow:visible!important}
     #modal .mafia-waiting-room .mafia-player-avatar .pixel-character{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
     @media(max-width:800px){#modal .mafia-waiting-room .mafia-player-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#modal .mafia-waiting-room .mafia-player-slot{min-height:178px!important;padding:8px!important}#modal .mafia-waiting-room .mafia-player-avatar{width:min(100%,150px)!important;height:150px!important}}
+    /* v5: chat and game notice readability, independent of the site's pixel font */
+    #gm-practice-dialog .gmp-chat-panel,#gm-practice-dialog .gmp-info,#gm-practice-dialog .gmp-actionbar{font-family:system-ui,"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+    #gm-practice-dialog .gmp-live .gmp-chat-panel{gap:8px;padding:10px 12px;background:#211a2a}
+    #gm-practice-dialog .gmp-live .gmp-chat-head h3{font:750 17px/1.4 system-ui,"Noto Sans KR",sans-serif;color:#ffffff}
+    #gm-practice-dialog .gmp-live .gmp-chat-hint{color:#e6d8ef;font-size:13px;line-height:1.45}
+    #gm-practice-dialog .gmp-live .gmp-chat-log{background:#15101c;color:#fff;gap:10px;padding:10px;font-family:system-ui,"Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.55;scrollbar-color:#79678b #211a2a}
+    #gm-practice-dialog .gmp-live .gmp-chat-event{flex:none;display:grid;gap:5px;align-self:stretch;min-width:0;padding:9px 12px;border:1px solid #4d405e;border-left:4px solid #bca5e2;background:#2b2337;border-radius:8px;text-align:left;color:#fff}
+    #gm-practice-dialog .gmp-live .gmp-event-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.3}
+    #gm-practice-dialog .gmp-live .gmp-event-meta b{font-size:13px;font-weight:850;color:#ede0ff}
+    #gm-practice-dialog .gmp-live .gmp-event-meta span{color:#ded2e8;font-size:12px;font-weight:650}
+    #gm-practice-dialog .gmp-live .gmp-chat-event p{margin:0;color:#fff;font-size:16px;font-weight:750;line-height:1.5;overflow-wrap:anywhere}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-night{background:#28304b;border-color:#617ab8;border-left-color:#8aafff}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-night .gmp-event-meta b{color:#c6d8ff}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-day{background:#423521;border-color:#9c7b42;border-left-color:#ffce7b}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-day .gmp-event-meta b{color:#ffe3ac}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-death{background:#44232f;border-color:#a45b70;border-left-color:#ff8ca3}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-death .gmp-event-meta b{color:#ffc0ca}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-report{background:#443526;border-color:#a18247;border-left-color:#ffd47e}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-report .gmp-event-meta b{color:#ffe2a2}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-guard{background:#203c35;border-color:#568f7e;border-left-color:#8fe4b9}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-guard .gmp-event-meta b{color:#b8f5ce}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-vote,#gm-practice-dialog .gmp-live .gmp-chat-event.event-result{background:#38284e;border-color:#9472c8;border-left-color:#d0a7ff}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-vote .gmp-event-meta b,#gm-practice-dialog .gmp-live .gmp-chat-event.event-result .gmp-event-meta b{color:#e8ceff}
+    #gm-practice-dialog .gmp-live .gmp-chat-event.event-ghost{background:#3a283c;border-color:#93668d;border-left-color:#e2a1d5}
+    #gm-practice-dialog .gmp-live .gmp-bubble{flex:none;gap:4px;max-width:94%}
+    #gm-practice-dialog .gmp-live .gmp-bubble b{font-size:14px;font-weight:750;color:#f4eafd;line-height:1.35}
+    #gm-practice-dialog .gmp-live .gmp-bubble p{font-size:16px;font-weight:500;color:#fff;line-height:1.55;padding:8px 12px;background:#3b2e49}
+    #gm-practice-dialog .gmp-live .gmp-bubble.self p{background:#674092;color:#fff}
+    #gm-practice-dialog .gmp-live .gmp-chat-panel[data-channel="dead"] .gmp-bubble p{background:#47354a;color:#fff}
+    #gm-practice-dialog .gmp-live .gmp-chat-panel[data-channel="dead"] .gmp-bubble.self p{background:#724369;color:#fff}
+    #gm-practice-dialog .gmp-live .gmp-chat-empty{color:#eee3f5;font-size:15px;padding:12px;text-align:center}
+    #gm-practice-dialog .gmp-live .gmp-chat-tabs button,#gm-practice-dialog .gmp-live .gmp-chat-head .gmp-expand{color:#fff;font-size:13px;font-weight:750}
+    #gm-practice-dialog .gmp-live .gmp-discuss textarea{font-family:inherit;font-size:16px;line-height:1.5;color:#fff;background:#15101c}
+    #gm-practice-dialog .gmp-live .gmp-discuss textarea::placeholder{color:#bdaec9;opacity:1}
+    #gm-practice-dialog .gmp-live .gmp-discuss button{font-family:inherit;font-size:15px;font-weight:800;color:#fff;background:#7549a5}
+    #gm-practice-dialog .gmp-live .gmp-chat-keyhint{font-size:12px;color:#d7c8e7}
+    #gm-practice-dialog .gmp-live .gmp-info .gmp-log p,#gm-practice-dialog .gmp-live .gmp-info .gmp-votes,#gm-practice-dialog .gmp-live .gmp-info p{color:#f1e6fa;font-size:14px;line-height:1.55}
+    #gm-practice-dialog .gmp-live .gmp-info .gmp-log small{color:#e1cfed;font-size:12px}
+    #gm-practice-dialog .gmp-live .gmp-actionbar p{color:#f2e7fb;font-size:14px;line-height:1.5}
+    @media(max-width:800px){
+      #gm-practice-dialog .gmp-live .gmp-chat-panel{padding:8px;gap:7px}
+      #gm-practice-dialog .gmp-live .gmp-chat-log{gap:9px;padding:8px}
+      #gm-practice-dialog .gmp-live .gmp-chat-event{padding:8px 10px}
+      #gm-practice-dialog .gmp-live .gmp-actionbar p{font-size:12px}
+    }
+
   `;
   function syncViewport(){
     if(!dialog?.style)return;
@@ -506,10 +552,28 @@
     try {return root.GangminiCharacter?.render(p.avatar)||"👤";}catch{return "👤";}
   }
   function logHTML(list) {return list.length?list.map(x=>`<p><small>${x.day}일</small> · ${esc(x.text)}</p>`).join(""):"<p>아직 기록이 없어.</p>";}
+  const eventStyles={
+    notice:{label:"알림",css:"notice"},
+    night:{label:"밤",css:"night"},
+    day:{label:"낮",css:"day"},
+    death:{label:"탈락",css:"death"},
+    report:{label:"기자 보도",css:"report"},
+    guard:{label:"방어",css:"guard"},
+    vote:{label:"투표",css:"vote"},
+    result:{label:"게임 결과",css:"result"},
+    ghost:{label:"사망자",css:"ghost"}
+  };
   function chatLogHTML(list) {
-    return list.length?list.map(x=>x.from===undefined?
-      `<p class="gmp-chat-system">${x.day}일 차 · ${esc(x.text)}</p>`:
-      `<div class="gmp-bubble ${x.from===0?"self":""}"><b>${esc(x.name)}${x.from===0?" · 나":""}</b><p>${esc(x.text)}</p></div>`).join(""):'<p class="gmp-chat-system">아직 메시지가 없어.</p>';
+    if(!list.length)return '<p class="gmp-chat-empty">아직 메시지가 없어.</p>';
+    return list.map(x=>{
+      if(x.from===undefined) {
+        const e=eventStyles[x.event]||eventStyles.notice;
+        let body=x.text;
+        if(x.event==="report")body=body.replace(/^기자의 보도:\s*/,"");
+        return `<article class="gmp-chat-event event-${e.css}"><div class="gmp-event-meta"><b>${e.label}</b><span>${esc(x.day)}일 차</span></div><p>${esc(body)}</p></article>`;
+      }
+      return `<div class="gmp-bubble ${x.from===0?"self":""}"><b>${esc(x.name)}${x.from===0?" · 나":""}</b><p>${esc(x.text)}</p></div>`;
+    }).join("");
   }
   function chatPanel(s,me) {
     const dead=chatChannel==="dead"&&!me.alive;
