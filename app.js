@@ -120,127 +120,197 @@ $("#saveName").onclick = async () => {
 ================================= */
 
 
+
 function pixelCharacter(customAvatar = avatar, className = "") {
   const hair = customAvatar.hairColor || "#49305f";
   const outfit = customAvatar.outfitColor || "#9b7cff";
 
-  const skin = "#f3c9a9";
-  const skinShadow = "#d99c82";
-  const outline = "#292334";
-  const shoe = "#373044";
+  const skin = "#ffe0c5";
+  const skinShadow = "#e9b69d";
+  const outline = "#35283e";
+  const shoe = "#393047";
 
-  const hairBack = {
+  const hairStyles = {
     short: `
-      <rect x="29" y="12" width="38" height="8" fill="${hair}"/>
-      <rect x="21" y="20" width="54" height="12" fill="${hair}"/>
-      <rect x="17" y="28" width="8" height="30" fill="${hair}"/>
-      <rect x="71" y="28" width="8" height="30" fill="${hair}"/>
+      <rect x="23" y="19" width="50" height="28" fill="${hair}"/>
+      <rect x="18" y="27" width="9" height="30" fill="${hair}"/>
+      <rect x="69" y="27" width="9" height="30" fill="${hair}"/>
+      <rect x="27" y="12" width="16" height="13" fill="${hair}"/>
+      <rect x="43" y="8" width="17" height="15" fill="${hair}"/>
+      <rect x="59" y="15" width="12" height="12" fill="${hair}"/>
+      <rect x="25" y="25" width="13" height="17" fill="${hair}"/>
+      <rect x="39" y="30" width="11" height="17" fill="${hair}"/>
+      <rect x="52" y="25" width="12" height="18" fill="${hair}"/>
+      <rect x="31" y="17" width="8" height="4" fill="#ffffff30"/>
+      <rect x="45" y="13" width="9" height="4" fill="#ffffff35"/>
+      <rect x="20" y="45" width="7" height="10" fill="${hair}"/>
+      <rect x="69" y="44" width="7" height="11" fill="${hair}"/>
     `,
     long: `
-      <rect x="29" y="12" width="38" height="8" fill="${hair}"/>
-      <rect x="21" y="20" width="54" height="16" fill="${hair}"/>
-      <rect x="17" y="28" width="10" height="66" fill="${hair}"/>
-      <rect x="69" y="28" width="10" height="66" fill="${hair}"/>
-      <rect x="21" y="76" width="8" height="14" fill="#00000022"/>
-      <rect x="69" y="76" width="8" height="14" fill="#00000022"/>
+      <rect x="22" y="18" width="52" height="29" fill="${hair}"/>
+      <rect x="17" y="28" width="11" height="68" fill="${hair}"/>
+      <rect x="68" y="28" width="11" height="68" fill="${hair}"/>
+      <rect x="22" y="84" width="9" height="12" fill="${hair}"/>
+      <rect x="66" y="84" width="9" height="12" fill="${hair}"/>
+      <rect x="28" y="11" width="17" height="15" fill="${hair}"/>
+      <rect x="45" y="8" width="17" height="17" fill="${hair}"/>
+      <rect x="60" y="16" width="13" height="13" fill="${hair}"/>
+      <rect x="25" y="26" width="14" height="19" fill="${hair}"/>
+      <rect x="40" y="30" width="12" height="17" fill="${hair}"/>
+      <rect x="54" y="25" width="12" height="20" fill="${hair}"/>
+      <rect x="30" y="15" width="8" height="4" fill="#ffffff30"/>
+      <rect x="47" y="12" width="9" height="4" fill="#ffffff35"/>
+      <rect x="19" y="57" width="5" height="23" fill="#00000022"/>
+      <rect x="72" y="58" width="5" height="22" fill="#00000022"/>
     `,
     curly: `
-      <rect x="29" y="12" width="38" height="8" fill="${hair}"/>
-      <rect x="21" y="20" width="54" height="16" fill="${hair}"/>
-      <rect x="17" y="28" width="12" height="24" fill="${hair}"/>
-      <rect x="67" y="28" width="12" height="24" fill="${hair}"/>
-      <rect x="29" y="28" width="16" height="12" fill="${hair}"/>
-      <rect x="49" y="24" width="18" height="12" fill="${hair}"/>
+      <rect x="24" y="18" width="48" height="29" fill="${hair}"/>
+      <rect x="17" y="30" width="12" height="26" fill="${hair}"/>
+      <rect x="67" y="29" width="12" height="27" fill="${hair}"/>
+      <rect x="25" y="10" width="13" height="14" fill="${hair}"/>
+      <rect x="38" y="7" width="17" height="17" fill="${hair}"/>
+      <rect x="55" y="12" width="15" height="14" fill="${hair}"/>
+      <rect x="20" y="22" width="13" height="13" fill="${hair}"/>
+      <rect x="63" y="22" width="13" height="14" fill="${hair}"/>
+      <rect x="28" y="29" width="14" height="17" fill="${hair}"/>
+      <rect x="44" y="25" width="12" height="21" fill="${hair}"/>
+      <rect x="57" y="29" width="11" height="16" fill="${hair}"/>
+      <rect x="30" y="14" width="7" height="4" fill="#ffffff30"/>
+      <rect x="44" y="11" width="9" height="4" fill="#ffffff35"/>
     `
   };
 
-  const face = {
+  const expressions = {
     smile: `
-      <rect x="32" y="49" width="7" height="8" fill="${outline}"/>
-      <rect x="57" y="49" width="7" height="8" fill="${outline}"/>
-      <rect x="34" y="49" width="2" height="2" fill="#ffffff"/>
-      <rect x="59" y="49" width="2" height="2" fill="#ffffff"/>
-      <rect x="43" y="66" width="10" height="3" fill="#bd637b"/>
-      <rect x="41" y="64" width="14" height="3" fill="#bd637b"/>
-      <rect x="26" y="61" width="8" height="4" fill="#ed9ba4"/>
-      <rect x="62" y="61" width="8" height="4" fill="#ed9ba4"/>
+      <!-- 눈썹 -->
+      <rect x="29" y="43" width="12" height="3" fill="${hair}"/>
+      <rect x="55" y="43" width="12" height="3" fill="${hair}"/>
+      <!-- 큰 눈 -->
+      <rect x="30" y="49" width="12" height="13" fill="#33243d"/>
+      <rect x="54" y="49" width="12" height="13" fill="#33243d"/>
+      <rect x="32" y="50" width="8" height="9" fill="#5b477d"/>
+      <rect x="56" y="50" width="8" height="9" fill="#5b477d"/>
+      <rect x="33" y="50" width="4" height="4" fill="#ffffff"/>
+      <rect x="57" y="50" width="4" height="4" fill="#ffffff"/>
+      <rect x="38" y="57" width="3" height="3" fill="#b8a4ff"/>
+      <rect x="62" y="57" width="3" height="3" fill="#b8a4ff"/>
+      <!-- 속눈썹 -->
+      <rect x="28" y="48" width="3" height="4" fill="${outline}"/>
+      <rect x="65" y="48" width="3" height="4" fill="${outline}"/>
+      <!-- 입 -->
+      <rect x="43" y="69" width="10" height="3" fill="#b95e77"/>
+      <rect x="41" y="67" width="3" height="3" fill="#b95e77"/>
+      <rect x="52" y="67" width="3" height="3" fill="#b95e77"/>
+      <!-- 볼터치 -->
+      <rect x="25" y="62" width="9" height="4" fill="#f3a1a7"/>
+      <rect x="62" y="62" width="9" height="4" fill="#f3a1a7"/>
+      <rect x="27" y="61" width="5" height="2" fill="#ffc4c4"/>
+      <rect x="64" y="61" width="5" height="2" fill="#ffc4c4"/>
     `,
     cute: `
-      <rect x="31" y="48" width="9" height="10" fill="${outline}"/>
-      <rect x="56" y="48" width="9" height="10" fill="${outline}"/>
-      <rect x="33" y="48" width="3" height="3" fill="#ffffff"/>
-      <rect x="58" y="48" width="3" height="3" fill="#ffffff"/>
-      <rect x="43" y="65" width="12" height="4" fill="#bd637b"/>
-      <rect x="27" y="60" width="9" height="5" fill="#ed9ba4"/>
-      <rect x="60" y="60" width="9" height="5" fill="#ed9ba4"/>
+      <rect x="29" y="43" width="12" height="3" fill="${hair}"/>
+      <rect x="55" y="43" width="12" height="3" fill="${hair}"/>
+      <rect x="29" y="48" width="14" height="15" fill="#30213c"/>
+      <rect x="53" y="48" width="14" height="15" fill="#30213c"/>
+      <rect x="31" y="49" width="10" height="11" fill="#7054a2"/>
+      <rect x="55" y="49" width="10" height="11" fill="#7054a2"/>
+      <rect x="32" y="49" width="5" height="5" fill="#ffffff"/>
+      <rect x="56" y="49" width="5" height="5" fill="#ffffff"/>
+      <rect x="38" y="58" width="3" height="3" fill="#d9baff"/>
+      <rect x="62" y="58" width="3" height="3" fill="#d9baff"/>
+      <rect x="42" y="68" width="12" height="5" fill="#b95e77"/>
+      <rect x="45" y="67" width="6" height="3" fill="#ffffff"/>
+      <rect x="24" y="61" width="11" height="6" fill="#f29ba8"/>
+      <rect x="61" y="61" width="11" height="6" fill="#f29ba8"/>
     `,
     calm: `
-      <rect x="32" y="51" width="9" height="3" fill="${outline}"/>
-      <rect x="56" y="51" width="9" height="3" fill="${outline}"/>
-      <rect x="43" y="66" width="12" height="3" fill="#bd637b"/>
+      <rect x="29" y="45" width="13" height="3" fill="${hair}"/>
+      <rect x="54" y="45" width="13" height="3" fill="${hair}"/>
+      <rect x="31" y="51" width="11" height="9" fill="#35243e"/>
+      <rect x="54" y="51" width="11" height="9" fill="#35243e"/>
+      <rect x="33" y="51" width="5" height="4" fill="#ffffff"/>
+      <rect x="56" y="51" width="5" height="4" fill="#ffffff"/>
+      <rect x="43" y="69" width="11" height="3" fill="#b95e77"/>
+      <rect x="26" y="62" width="7" height="3" fill="#f3a1a7"/>
+      <rect x="63" y="62" width="7" height="3" fill="#f3a1a7"/>
     `
   };
 
-  const outfits = {
+  const clothes = {
     hoodie: `
-      <rect x="27" y="91" width="42" height="35" fill="${outfit}"/>
-      <rect x="20" y="98" width="10" height="26" fill="${outfit}"/>
-      <rect x="66" y="98" width="10" height="26" fill="${outfit}"/>
-      <rect x="35" y="85" width="26" height="10" fill="${outfit}"/>
-      <rect x="35" y="91" width="26" height="5" fill="#ffffff22"/>
-      <rect x="37" y="106" width="22" height="12" fill="#00000018"/>
-      <rect x="46" y="96" width="4" height="14" fill="#ffffff55"/>
-      <rect x="32" y="121" width="36" height="5" fill="#00000030"/>
+      <rect x="28" y="91" width="40" height="34" fill="${outfit}"/>
+      <rect x="19" y="98" width="12" height="25" fill="${outfit}"/>
+      <rect x="65" y="98" width="12" height="25" fill="${outfit}"/>
+      <rect x="34" y="85" width="28" height="13" fill="${outfit}"/>
+      <rect x="36" y="87" width="24" height="4" fill="#ffffff35"/>
+      <rect x="35" y="98" width="26" height="3" fill="#ffffff25"/>
+      <rect x="38" y="104" width="20" height="13" fill="#00000018"/>
+      <rect x="44" y="94" width="3" height="13" fill="#e9dfff"/>
+      <rect x="51" y="94" width="3" height="13" fill="#e9dfff"/>
+      <rect x="31" y="119" width="34" height="5" fill="#00000028"/>
+      <rect x="21" y="117" width="8" height="7" fill="#f4c7ac"/>
+      <rect x="67" y="117" width="8" height="7" fill="#f4c7ac"/>
     `,
     shirt: `
-      <rect x="27" y="91" width="42" height="35" fill="${outfit}"/>
-      <rect x="20" y="98" width="10" height="26" fill="${outfit}"/>
-      <rect x="66" y="98" width="10" height="26" fill="${outfit}"/>
+      <rect x="28" y="91" width="40" height="34" fill="${outfit}"/>
+      <rect x="19" y="98" width="12" height="25" fill="${outfit}"/>
+      <rect x="65" y="98" width="12" height="25" fill="${outfit}"/>
       <rect x="35" y="85" width="26" height="10" fill="${outfit}"/>
-      <rect x="45" y="91" width="6" height="35" fill="#ffffff55"/>
-      <rect x="38" y="95" width="4" height="4" fill="#ffffff99"/>
-      <rect x="54" y="95" width="4" height="4" fill="#ffffff99"/>
+      <rect x="43" y="91" width="10" height="34" fill="#ffffff55"/>
+      <rect x="46" y="94" width="4" height="4" fill="#ffffff"/>
+      <rect x="46" y="103" width="4" height="4" fill="#ffffff"/>
+      <rect x="46" y="112" width="4" height="4" fill="#ffffff"/>
+      <rect x="31" y="120" width="34" height="4" fill="#00000022"/>
+      <rect x="21" y="117" width="8" height="7" fill="#f4c7ac"/>
+      <rect x="67" y="117" width="8" height="7" fill="#f4c7ac"/>
     `,
     sweater: `
-      <rect x="24" y="91" width="48" height="35" fill="${outfit}"/>
-      <rect x="17" y="98" width="12" height="26" fill="${outfit}"/>
-      <rect x="67" y="98" width="12" height="26" fill="${outfit}"/>
+      <rect x="25" y="91" width="46" height="34" fill="${outfit}"/>
+      <rect x="17" y="98" width="14" height="25" fill="${outfit}"/>
+      <rect x="65" y="98" width="14" height="25" fill="${outfit}"/>
       <rect x="34" y="85" width="28" height="10" fill="${outfit}"/>
-      <rect x="27" y="111" width="42" height="4" fill="#ffffff35"/>
-      <rect x="27" y="120" width="42" height="5" fill="#00000022"/>
+      <rect x="26" y="96" width="44" height="3" fill="#ffffff30"/>
+      <rect x="26" y="104" width="44" height="2" fill="#ffffff20"/>
+      <rect x="26" y="115" width="44" height="3" fill="#00000020"/>
+      <rect x="29" y="120" width="38" height="5" fill="#00000028"/>
+      <rect x="19" y="117" width="9" height="7" fill="#f4c7ac"/>
+      <rect x="68" y="117" width="9" height="7" fill="#f4c7ac"/>
     `
   };
 
-  const hat = {
+  const hats = {
     cap: `
-      <rect x="22" y="12" width="52" height="8" fill="#d9a45b"/>
-      <rect x="18" y="20" width="60" height="7" fill="#d9a45b"/>
-      <rect x="53" y="23" width="25" height="4" fill="#b77a40"/>
-      <rect x="32" y="14" width="20" height="3" fill="#f6d18b"/>
+      <rect x="22" y="13" width="52" height="9" fill="#e8b66b"/>
+      <rect x="18" y="20" width="60" height="7" fill="#d99b4f"/>
+      <rect x="49" y="24" width="29" height="4" fill="#b8793d"/>
+      <rect x="29" y="14" width="20" height="4" fill="#ffe0a1"/>
+      <rect x="39" y="11" width="10" height="3" fill="#fff0c8"/>
     `,
     crown: `
-      <rect x="27" y="5" width="42" height="10" fill="#e9bc50"/>
-      <rect x="27" y="0" width="8" height="8" fill="#e9bc50"/>
-      <rect x="44" y="0" width="8" height="8" fill="#e9bc50"/>
-      <rect x="61" y="0" width="8" height="8" fill="#e9bc50"/>
-      <rect x="34" y="9" width="28" height="3" fill="#fff0a0"/>
+      <rect x="26" y="9" width="44" height="11" fill="#f5cb56"/>
+      <rect x="26" y="2" width="8" height="10" fill="#f5cb56"/>
+      <rect x="44" y="0" width="8" height="12" fill="#ffe58a"/>
+      <rect x="62" y="2" width="8" height="10" fill="#f5cb56"/>
+      <rect x="30" y="12" width="36" height="4" fill="#fff1a6"/>
+      <rect x="39" y="11" width="5" height="5" fill="#ff8b9f"/>
+      <rect x="53" y="11" width="5" height="5" fill="#8edbff"/>
     `
   };
 
   const glasses = {
     round: `
-      <rect x="24" y="44" width="19" height="17" rx="3"
-        fill="none" stroke="${outline}" stroke-width="3"/>
-      <rect x="53" y="44" width="19" height="17" rx="3"
-        fill="none" stroke="${outline}" stroke-width="3"/>
-      <rect x="43" y="49" width="10" height="3" fill="${outline}"/>
+      <rect x="24" y="48" width="19" height="16" fill="none" stroke="${outline}" stroke-width="3"/>
+      <rect x="53" y="48" width="19" height="16" fill="none" stroke="${outline}" stroke-width="3"/>
+      <rect x="43" y="53" width="10" height="3" fill="${outline}"/>
+      <rect x="28" y="50" width="5" height="3" fill="#ffffff99"/>
+      <rect x="57" y="50" width="5" height="3" fill="#ffffff99"/>
     `,
     black: `
-      <rect x="24" y="47" width="20" height="10" fill="${outline}"/>
-      <rect x="52" y="47" width="20" height="10" fill="${outline}"/>
-      <rect x="44" y="49" width="8" height="3" fill="${outline}"/>
-      <rect x="27" y="48" width="6" height="2" fill="#ffffff55"/>
-      <rect x="55" y="48" width="6" height="2" fill="#ffffff55"/>
+      <rect x="25" y="49" width="19" height="11" fill="${outline}"/>
+      <rect x="52" y="49" width="19" height="11" fill="${outline}"/>
+      <rect x="44" y="52" width="8" height="3" fill="${outline}"/>
+      <rect x="28" y="50" width="6" height="3" fill="#ffffff70"/>
+      <rect x="55" y="50" width="6" height="3" fill="#ffffff70"/>
     `
   };
 
@@ -252,64 +322,76 @@ function pixelCharacter(customAvatar = avatar, className = "") {
       shape-rendering="crispEdges"
       aria-label="GANGMINI 픽셀 캐릭터"
     >
-      <!-- Hair behind -->
-      ${hairBack[customAvatar.hair] || hairBack.short}
+      <!-- 그림자 -->
+      <ellipse cx="48" cy="140" rx="25" ry="3" fill="#17121f" opacity=".35"/>
 
-      <!-- Legs -->
-      <rect x="34" y="121" width="11" height="13" fill="#e1c8ad"/>
-      <rect x="51" y="121" width="11" height="13" fill="#e1c8ad"/>
-      <rect x="31" y="132" width="17" height="7" fill="${shoe}"/>
-      <rect x="48" y="132" width="18" height="7" fill="${shoe}"/>
-      <rect x="33" y="133" width="12" height="2" fill="#777187"/>
-      <rect x="50" y="133" width="12" height="2" fill="#777187"/>
+      <!-- 뒷머리 -->
+      ${hairStyles[customAvatar.hair] || hairStyles.short}
 
-      <!-- Body -->
-      <rect x="30" y="82" width="36" height="10" fill="${skin}"/>
-      <rect x="29" y="91" width="38" height="30" fill="${outfit}"/>
+      <!-- 다리 -->
+      <rect x="34" y="119" width="12" height="16" fill="#e8c8ac"/>
+      <rect x="51" y="119" width="12" height="16" fill="#e8c8ac"/>
+      <rect x="32" y="131" width="17" height="8" fill="${shoe}"/>
+      <rect x="49" y="131" width="18" height="8" fill="${shoe}"/>
+      <rect x="34" y="132" width="12" height="3" fill="#ffffff"/>
+      <rect x="51" y="132" width="12" height="3" fill="#ffffff"/>
+      <rect x="31" y="138" width="19" height="2" fill="${outline}"/>
+      <rect x="48" y="138" width="20" height="2" fill="${outline}"/>
 
-      <!-- Arms -->
-      <rect x="19" y="96" width="11" height="22" fill="${skin}"/>
-      <rect x="66" y="96" width="11" height="22" fill="${skin}"/>
-      <rect x="20" y="112" width="9" height="8" fill="${skinShadow}"/>
-      <rect x="67" y="112" width="9" height="8" fill="${skinShadow}"/>
+      <!-- 몸통 -->
+      <rect x="32" y="83" width="32" height="11" fill="${skin}"/>
+      ${clothes[customAvatar.outfit] || clothes.hoodie}
 
-      <!-- Outfit -->
-      ${outfits[customAvatar.outfit] || outfits.hoodie}
+      <!-- 팔 그림자 -->
+      <rect x="18" y="98" width="12" height="24" fill="${outline}"/>
+      <rect x="66" y="98" width="12" height="24" fill="${outline}"/>
+      <rect x="20" y="99" width="9" height="20" fill="${skin}"/>
+      <rect x="67" y="99" width="9" height="20" fill="${skin}"/>
+      <rect x="20" y="115" width="9" height="6" fill="${skinShadow}"/>
+      <rect x="67" y="115" width="9" height="6" fill="${skinShadow}"/>
 
-      <!-- Outfit details -->
-      <rect x="31" y="121" width="34" height="3" fill="#00000025"/>
-      <rect x="31" y="94" width="3" height="20" fill="#ffffff20"/>
-      <rect x="62" y="94" width="3" height="20" fill="#00000020"/>
-
-      <!-- Neck -->
-      <rect x="39" y="76" width="18" height="12" fill="${skin}"/>
+      <!-- 목 -->
+      <rect x="39" y="77" width="18" height="12" fill="${skin}"/>
       <rect x="39" y="84" width="18" height="4" fill="${skinShadow}"/>
 
-      <!-- Face -->
-      <rect x="25" y="25" width="46" height="52" fill="${skin}"/>
-      <rect x="21" y="35" width="5" height="28" fill="${skinShadow}"/>
-      <rect x="70" y="35" width="5" height="28" fill="${skinShadow}"/>
-      <rect x="31" y="30" width="8" height="3" fill="#ffffff40"/>
-      <rect x="57" y="30" width="8" height="3" fill="#ffffff40"/>
-      <rect x="28" y="70" width="40" height="5" fill="${skinShadow}"/>
+      <!-- 얼굴 외곽 -->
+      <rect x="25" y="29" width="46" height="46" fill="${outline}"/>
+      <rect x="22" y="38" width="5" height="26" fill="${outline}"/>
+      <rect x="69" y="38" width="5" height="26" fill="${outline}"/>
 
-      <!-- Hair front -->
-      <rect x="25" y="19" width="46" height="10" fill="${hair}"/>
-      <rect x="21" y="25" width="10" height="19" fill="${hair}"/>
-      <rect x="65" y="25" width="10" height="19" fill="${hair}"/>
-      <rect x="30" y="25" width="13" height="7" fill="#ffffff18"/>
-      <rect x="44" y="20" width="12" height="5" fill="#ffffff25"/>
-      <rect x="31" y="31" width="14" height="8" fill="${hair}"/>
-      <rect x="47" y="29" width="12" height="7" fill="${hair}"/>
+      <!-- 얼굴 -->
+      <rect x="27" y="30" width="42" height="43" fill="${skin}"/>
+      <rect x="23" y="39" width="5" height="22" fill="${skin}"/>
+      <rect x="68" y="39" width="5" height="22" fill="${skin}"/>
+      <rect x="30" y="34" width="7" height="3" fill="#fff4e8"/>
+      <rect x="58" y="34" width="7" height="3" fill="#fff4e8"/>
+      <rect x="29" y="69" width="38" height="5" fill="${skinShadow}"/>
+      <rect x="36" y="72" width="24" height="3" fill="${skinShadow}"/>
 
-      <!-- Face expression -->
-      ${face[customAvatar.face] || face.smile}
+      <!-- 앞머리 -->
+      <rect x="23" y="20" width="50" height="20" fill="${hair}"/>
+      <rect x="20" y="29" width="10" height="19" fill="${hair}"/>
+      <rect x="66" y="28" width="10" height="20" fill="${hair}"/>
+      <rect x="27" y="15" width="15" height="12" fill="${hair}"/>
+      <rect x="41" y="11" width="16" height="15" fill="${hair}"/>
+      <rect x="56" y="16" width="14" height="12" fill="${hair}"/>
+      <rect x="27" y="27" width="12" height="16" fill="${hair}"/>
+      <rect x="40" y="30" width="11" height="17" fill="${hair}"/>
+      <rect x="53" y="26" width="12" height="17" fill="${hair}"/>
+      <rect x="32" y="19" width="8" height="3" fill="#ffffff40"/>
+      <rect x="45" y="15" width="8" height="3" fill="#ffffff45"/>
+      <rect x="59" y="20" width="6" height="3" fill="#ffffff30"/>
+      <rect x="22" y="43" width="6" height="7" fill="${hair}"/>
+      <rect x="68" y="42" width="6" height="8" fill="${hair}"/>
 
-      <!-- Glasses -->
+      <!-- 얼굴 표정 -->
+      ${expressions[customAvatar.face] || expressions.smile}
+
+      <!-- 안경 -->
       ${glasses[customAvatar.glasses] || ""}
 
-      <!-- Hat -->
-      ${hat[customAvatar.hat] || ""}
+      <!-- 모자 -->
+      ${hats[customAvatar.hat] || ""}
     </svg>
   `;
 }
