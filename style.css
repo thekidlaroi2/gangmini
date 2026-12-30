@@ -1661,3 +1661,72 @@ footer span:last-child {
     max-height: 70px !important;
   }
 }
+
+
+/* =========================================
+   GANGMINI MODULAR PIXEL CHARACTER
+   PNG 레이어 공통 스타일
+========================================= */
+
+.gangmini-sprite {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 1px;
+  min-height: 1px;
+  overflow: hidden;
+  isolation: isolate;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gangmini-sprite-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 프로필 및 아바타 미리보기 */
+.profile-avatar .gangmini-sprite,
+.avatar-editor-preview .gangmini-sprite {
+  width: 100%;
+  height: 100%;
+}
+
+/* 멤버 목록 */
+.member-avatar .gangmini-sprite {
+  width: 100%;
+  height: 100%;
+}
+
+/* 마피아 대기실 */
+.mafia-player-avatar .gangmini-sprite {
+  width: 100%;
+  height: 100%;
+}
+
+/* 캐릭터가 들어가는 기존 픽셀 아바타 컨테이너 */
+.profile-avatar,
+.avatar-editor-preview,
+.member-avatar,
+.mafia-player-avatar {
+  position: relative;
+}
+
+/* 작은 화면에서도 레이어 비율 유지 */
+@media (max-width: 600px) {
+  .gangmini-sprite,
+  .gangmini-sprite-layer {
+    image-rendering: pixelated;
+  }
+}
