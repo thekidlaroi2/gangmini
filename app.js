@@ -200,6 +200,7 @@ function closeGame() {
 
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
+  currentRoomId = null;
 }
 
 $("#closeModal").onclick = closeGame;
@@ -807,6 +808,34 @@ function renderRoomList(rooms) {
   });
 }
 
+// Keep the waiting-room membership across browser restarts.
+function gmRememberRoom(roomId) {
+  const uid = window.guildFirebase?.uid;
+  if (!uid) return;
+  try { localStorage.setItem("guildMafiaOnlineRoom:" + uid, roomId); } catch {}
+}
+
+function gmForgetRoom(roomId) {
+  const uid = window.guildFirebase?.uid;
+  if (!uid) return;
+  try {
+    const key = "guildMafiaOnlineRoom:" + uid;
+    if (localStorage.getItem(key) === roomId) localStorage.removeItem(key);
+  } catch {}
+}
+
+// Called by mafia-online.js only after verifying room membership.
+window.gmMafiaLobby = {
+  reopen(roomId) {
+    openGame("마피아");
+    enterRoom(roomId);
+  },
+  close() {
+    closeGame();
+    currentRoomId = null;
+  }
+};
+
 function enterRoom(roomId) {
   if (roomUnsubscribe) {
     roomUnsubscribe();
@@ -819,13 +848,15 @@ function enterRoom(roomId) {
   }
 
   currentRoomId = roomId;
+  gmRememberRoom(roomId);
   renderWaitingRoom(null);
 
   roomUnsubscribe = window.guildFirebase.listenMafiaRoom(
     roomId,
     room => {
-      if (!room) {
-        alert("방이 삭제되었어.");
+      if (!room || !room.players?.[window.guildFirebase.uid]) {
+        gmForgetRoom(roomId);
+        alert("방이 삭제되었거나 더 이상 참가 중이 아니야.");
         mafiaHome();
         return;
       }
@@ -958,7 +989,9 @@ function renderWaitingRoom(room) {
     if (!confirm("정말 방에서 나갈까?")) return;
 
     try {
-      await window.guildFirebase.leaveMafiaRoom(currentRoomId);
+      const leavingId = currentRoomId;
+      await window.guildFirebase.leaveMafiaRoom(leavingId);
+      gmForgetRoom(leavingId);
 
       if (roomUnsubscribe) {
         roomUnsubscribe();
