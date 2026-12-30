@@ -1,123 +1,234 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d1c">
-  <title>GUILD PLAY | 길드 미니게임</title>
+  <meta name="theme-color" content="#100b14">
+
+  <title>GUILD MAFIA | 길드 마피아</title>
+
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
+
   <div class="ambient a1"></div>
   <div class="ambient a2"></div>
 
+  <!-- 상단 메뉴 -->
   <header class="topbar">
+
     <a class="brand" href="#">
-      <span class="brand-mark">G</span>
-      <span>GUILD<span class="accent">PLAY</span>
-        <small>YOUR GUILD. YOUR ARENA.</small>
+      <span class="brand-mark">M</span>
+
+      <span>
+        GUILD<span class="accent">MAFIA</span>
+        <small>TRUST NO ONE.</small>
       </span>
     </a>
+
     <div class="top-actions">
       <span class="live-dot"></span>
-      <span>PLAY ARENA</span>
+      <span>MAFIA SERVER</span>
       <button class="ghost" id="soundBtn">♫ 사운드</button>
     </div>
+
   </header>
 
   <main>
+
+    <!-- 메인 화면 -->
     <section class="hero">
+
       <div class="hero-copy">
-        <div class="eyebrow"><span></span> GUILD MEMBERS ONLY</div>
-        <h1>오늘의 승부,<br><em>여기서 시작.</em></h1>
-        <p>길드원들과 함께 즐기는 미니게임 아레나.<br>운과 센스, 그리고 한 끗 차이의 승부를 펼쳐봐!</p>
-        <div class="hero-buttons">
-          <a class="primary" href="#games">게임 시작하기 <b>↗</b></a>
-          <span class="hero-note">8 MINI GAMES · ONE ARENA</span>
+
+        <div class="eyebrow">
+          <span></span> GUILD MAFIA
         </div>
+
+        <h1>
+          아무도 믿지 마.<br>
+          <em>마피아를 찾아라.</em>
+        </h1>
+
+        <p>
+          평범한 길드원들 사이에 숨어든 마피아.<br>
+          거짓말과 추리, 심리전으로 승리하라.
+        </p>
+
+        <div class="hero-buttons">
+          <a class="primary" href="#games">
+            게임 시작하기 <b>↗</b>
+          </a>
+
+          <span class="hero-note">
+            8 PLAYERS · MAFIA
+          </span>
+        </div>
+
       </div>
 
-      <div class="hero-art" aria-label="게임 아레나 장식">
+      <div class="hero-art">
+
         <div class="orbit orbit1"></div>
         <div class="orbit orbit2"></div>
+
         <div class="crystal">✦</div>
-        <div class="float-card fc1">🎲 <b>LUCK</b></div>
-        <div class="float-card fc2">⚡ <b>DUEL</b></div>
-        <div class="hero-core">
-          <span>G</span>
-          <small>LET'S PLAY</small>
+
+        <div class="float-card fc1">
+          🔪 <b>MAFIA</b>
         </div>
+
+        <div class="float-card fc2">
+          🕵️ <b>POLICE</b>
+        </div>
+
+        <div class="hero-core">
+          <span>🎭</span>
+          <small>MAFIA GAME</small>
+        </div>
+
         <div class="spark s1">✧</div>
         <div class="spark s2">✦</div>
+
       </div>
+
     </section>
 
+    <!-- 플레이어 정보 -->
     <section class="stats">
-      <div><strong>08</strong><span>MINI GAMES</span></div>
-      <div><strong>∞</strong><span>FUN MOMENTS</span></div>
-      <div><strong>1:1</strong><span>DUEL MODE</span></div>
+
+      <div>
+        <strong>08</strong>
+        <span>MAX PLAYERS</span>
+      </div>
+
+      <div>
+        <strong>08</strong>
+        <span>ROLES</span>
+      </div>
+
+      <div>
+        <strong>LIVE</strong>
+        <span>MULTIPLAYER</span>
+      </div>
 
       <div class="nickname">
-        <label for="playerName">플레이어 닉네임</label>
-        <input id="playerName" maxlength="12" placeholder="닉네임 입력">
-        <button id="saveName">저장</button>
+
+        <label for="playerName">
+          플레이어 닉네임
+        </label>
+
+        <input
+          id="playerName"
+          maxlength="12"
+          placeholder="닉네임 입력"
+        >
+
+        <button id="saveName">
+          저장
+        </button>
+
       </div>
+
     </section>
 
-    <!-- 전체 채팅 및 귓속말 -->
+    <!-- 길드 라운지 -->
     <section class="guild-chat-section" id="guildChat">
+
       <div class="section-heading">
+
         <div>
-          <div class="eyebrow">GUILD COMMUNICATION</div>
+          <div class="eyebrow">
+            GUILD COMMUNICATION
+          </div>
+
           <h2>길드 <em>라운지</em></h2>
         </div>
-        <span class="section-count">LIVE CHAT <b>ONLINE</b></span>
+
+        <span class="section-count">
+          LIVE CHAT <b>ONLINE</b>
+        </span>
+
       </div>
 
       <div class="guild-chat-layout">
 
-        <!-- 채팅 메뉴 -->
         <aside class="chat-sidebar">
-          <div class="chat-sidebar-title">CHAT ROOMS</div>
 
-          <button class="chat-room-tab active"
-            data-chat-type="lobby">
+          <div class="chat-sidebar-title">
+            CHAT ROOMS
+          </div>
+
+          <button
+            class="chat-room-tab active"
+            data-chat-type="lobby"
+          >
             <span>🌐</span>
             <span>전체 채팅</span>
           </button>
 
           <div class="chat-sidebar-title member-heading">
+
             ONLINE MEMBERS
+
             <span id="chatOnlineCount">0</span>
+
           </div>
 
-          <div id="chatMemberList" class="chat-member-list">
-            <div class="chat-empty">접속자를 불러오는 중...</div>
+          <div
+            id="chatMemberList"
+            class="chat-member-list"
+          >
+
+            <div class="chat-empty">
+              접속자를 불러오는 중...
+            </div>
+
           </div>
+
         </aside>
 
-        <!-- 채팅 본문 -->
         <div class="chat-main">
+
           <div class="chat-header">
+
             <div>
-              <strong id="chatRoomTitle">🌐 전체 채팅</strong>
-              <small id="chatRoomDescription">모든 길드원이 함께 대화하는 공간</small>
+
+              <strong id="chatRoomTitle">
+                🌐 전체 채팅
+              </strong>
+
+              <small id="chatRoomDescription">
+                모든 길드원이 함께 대화하는 공간
+              </small>
+
             </div>
+
             <span class="chat-live-status">
               <i></i> LIVE
             </span>
+
           </div>
 
           <div class="chat-messages" id="lobbyMessages">
+
             <div class="chat-welcome">
+
               <span>💬</span>
-              <b>GUILD PLAY에 오신 걸 환영합니다!</b>
-              <small>길드원들과 자유롭게 대화를 나눠보세요.</small>
+
+              <b>GUILD MAFIA에 오신 걸 환영합니다!</b>
+
+              <small>
+                길드원들과 자유롭게 대화를 나눠보세요.
+              </small>
+
             </div>
+
           </div>
 
           <form class="chat-input-area" id="lobbyChatForm">
+
             <input
               id="lobbyChatInput"
               type="text"
@@ -125,37 +236,75 @@
               placeholder="메시지를 입력하세요..."
               autocomplete="off"
             >
-            <button type="submit" aria-label="메시지 보내기">➤</button>
+
+            <button type="submit">➤</button>
+
           </form>
+
         </div>
 
       </div>
+
     </section>
 
-    <!-- 귓속말 창 -->
-    <section class="whisper-section" id="whisperSection" hidden>
+    <!-- 귓속말 -->
+    <section
+      class="whisper-section"
+      id="whisperSection"
+      hidden
+    >
+
       <div class="whisper-header">
+
         <div>
-          <div class="eyebrow">PRIVATE MESSAGE</div>
+
+          <div class="eyebrow">
+            PRIVATE MESSAGE
+          </div>
+
           <h2>1대1 <em>귓속말</em></h2>
+
         </div>
-        <button id="closeWhisper">닫기 ×</button>
+
+        <button id="closeWhisper">
+          닫기 ×
+        </button>
+
       </div>
 
       <div class="whisper-chat">
-        <div class="whisper-user" id="whisperTargetName">
+
+        <div
+          class="whisper-user"
+          id="whisperTargetName"
+        >
           대화 상대
         </div>
 
-        <div class="whisper-messages" id="whisperMessages">
+        <div
+          class="whisper-messages"
+          id="whisperMessages"
+        >
+
           <div class="chat-welcome">
+
             <span>✉️</span>
+
             <b>비공개 대화</b>
-            <small>두 사람만 볼 수 있는 공간입니다.</small>
+
+            <small>
+              두 사람만 볼 수 있는 공간입니다.
+            </small>
+
           </div>
+
         </div>
 
-        <form class="chat-input-area" id="whisperChatForm">
+        <form
+          class="chat-input-area"
+          id="whisperChatForm"
+        >
+
           <input
             id="whisperChatInput"
             type="text"
@@ -163,144 +312,179 @@
             placeholder="귓속말을 입력하세요..."
             autocomplete="off"
           >
-          <button type="submit" aria-label="귓속말 보내기">➤</button>
+
+          <button type="submit">➤</button>
+
         </form>
+
       </div>
+
     </section>
 
+    <!-- 마피아 게임 -->
     <section id="games" class="games-section">
+
       <div class="section-heading">
+
         <div>
-          <div class="eyebrow">CHOOSE YOUR GAME</div>
-          <h2>게임 <em>아레나</em></h2>
+
+          <div class="eyebrow">
+            MAFIA GAME
+          </div>
+
+          <h2>마피아 <em>게임</em></h2>
+
         </div>
-        <span class="section-count">SELECT MODE <b>08</b></span>
+
+        <span class="section-count">
+          GAME MODE <b>01</b>
+        </span>
+
       </div>
 
       <div class="game-grid">
-        <button class="game-card purple" data-game="dice">
-          <span class="game-icon">🎲</span>
-          <span class="game-tag">LUCK · SOLO</span>
-          <b>주사위 게임</b>
-          <small>주사위를 굴려 오늘의 운을 시험해 봐.</small>
-          <i>PLAY NOW ↗</i>
+
+        <button
+          class="game-card red"
+          data-game="mafia"
+        >
+
+          <span class="game-icon">🎭</span>
+
+          <span class="game-tag">
+            MULTIPLAYER · 8 PLAYERS
+          </span>
+
+          <b>길드 마피아</b>
+
+          <small>
+            직업을 숨기고 마피아를 찾아내는 심리전.
+          </small>
+
+          <i>게임 입장 ↗</i>
+
         </button>
 
-        <button class="game-card orange" data-game="draw">
-          <span class="game-icon">🎯</span>
-          <span class="game-tag">RANDOM · PARTY</span>
-          <b>랜덤 뽑기</b>
-          <small>이름을 넣고 오늘의 주인공을 뽑아봐.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card blue" data-game="quiz">
-          <span class="game-icon">🧠</span>
-          <span class="game-tag">BRAIN · QUIZ</span>
-          <b>초성 퀴즈</b>
-          <small>초성만 보고 정답을 맞혀봐.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card green" data-game="word">
-          <span class="game-icon">💬</span>
-          <span class="game-tag">WORD · CHAIN</span>
-          <b>끝말잇기</b>
-          <small>단어를 이어가며 오래 살아남기.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card pink" data-game="number">
-          <span class="game-icon">🔢</span>
-          <span class="game-tag">LOGIC · SOLO</span>
-          <b>숫자 맞히기</b>
-          <small>숨겨진 숫자를 추리해서 찾아내자.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card cyan" data-game="memory">
-          <span class="game-icon">🃏</span>
-          <span class="game-tag">MEMORY · SOLO</span>
-          <b>카드 뒤집기</b>
-          <small>같은 그림의 짝을 모두 찾아봐.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card red" data-game="rps">
-          <span class="game-icon">✊</span>
-          <span class="game-tag">VS CPU · QUICK</span>
-          <b>가위바위보</b>
-          <small>컴퓨터를 상대로 연승에 도전!</small>
-          <i>PLAY NOW ↗</i>
-        </button>
-
-        <button class="game-card gold" data-game="duel">
-          <span class="game-icon">⚔️</span>
-          <span class="game-tag">REALTIME · 1 VS 1</span>
-          <b>실시간 1대1 대결</b>
-          <small>방 코드를 공유하고 친구와 승부해.</small>
-          <i>PLAY NOW ↗</i>
-        </button>
       </div>
+
     </section>
 
+    <!-- 직업 소개 -->
     <section class="notice">
-      <span>✦</span>
+
+      <span>🎴</span>
+
       <div>
-        <b>길드 아레나는 계속 업데이트됩니다.</b>
-        <small>친구들과 링크를 공유하고 함께 플레이해 보세요.</small>
+
+        <b>등장 직업</b>
+
+        <small>
+          마피아 · 경찰 · 의사 · 스파이 · 군인 · 정치인 · 기자 · 영매
+        </small>
+
       </div>
-      <span class="notice-right">GUILD PLAY / 2026</span>
+
     </section>
+
   </main>
 
   <footer>
-    GUILD<span class="accent">PLAY</span>
-    <span>© 2026 · MADE FOR THE GUILD</span>
+
+    GUILD<span class="accent">MAFIA</span>
+
+    <span>
+      © 2026 · MADE FOR THE GUILD
+    </span>
+
   </footer>
 
   <!-- 게임 모달 -->
-  <div class="modal-backdrop" id="modal" aria-hidden="true">
+  <div
+    class="modal-backdrop"
+    id="modal"
+    aria-hidden="true"
+  >
+
     <section class="modal">
-      <button class="close" id="closeModal">×</button>
-      <div class="modal-kicker">GUILD PLAY / GAME MODE</div>
-      <h2 id="modalTitle">게임</h2>
+
+      <button class="close" id="closeModal">
+        ×
+      </button>
+
+      <div class="modal-kicker">
+        GUILD MAFIA / GAME ROOM
+      </div>
+
+      <h2 id="modalTitle">
+        길드 마피아
+      </h2>
 
       <div id="gameBody"></div>
 
-      <!-- 게임별 채팅 -->
+      <!-- 게임 채팅 -->
       <div class="game-chat-panel" id="gameChatPanel">
+
         <div class="game-chat-heading">
+
           <div>
-            <div class="eyebrow">GAME ROOM CHAT</div>
-            <strong id="gameChatTitle">게임 채팅</strong>
+
+            <div class="eyebrow">
+              GAME ROOM CHAT
+            </div>
+
+            <strong id="gameChatTitle">
+              게임 채팅
+            </strong>
+
           </div>
-          <span class="chat-live-status"><i></i> LIVE</span>
+
+          <span class="chat-live-status">
+            <i></i> LIVE
+          </span>
+
         </div>
 
-        <div class="game-chat-messages" id="gameChatMessages">
+        <div
+          class="game-chat-messages"
+          id="gameChatMessages"
+        >
+
           <div class="chat-welcome">
+
             <span>💬</span>
-            <b>게임 채팅방</b>
-            <small>이 게임을 즐기는 길드원들과 대화해 보세요.</small>
+
+            <b>마피아 게임 채팅</b>
+
+            <small>
+              게임 참가자들과 대화하세요.
+            </small>
+
           </div>
+
         </div>
 
         <form class="chat-input-area" id="gameChatForm">
+
           <input
             id="gameChatInput"
             type="text"
             maxlength="300"
-            placeholder="게임 채팅에 메시지 입력..."
+            placeholder="메시지 입력..."
             autocomplete="off"
           >
-          <button type="submit" aria-label="메시지 보내기">➤</button>
+
+          <button type="submit">➤</button>
+
         </form>
+
       </div>
+
     </section>
+
   </div>
 
   <script type="module" src="app.js"></script>
   <script type="module" src="firebase.js"></script>
+
 </body>
 </html>
