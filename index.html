@@ -15,7 +15,7 @@
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v5.3</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v5.4</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games">게임</a>
@@ -34,7 +34,7 @@
     <section class="hero">
       <div class="hero-copy">
         <h1>오늘도 길드원들과<br><em>즐거운 한 판!</em></h1>
-        <p>함께 놀고, 나만의 캐릭터를 꾸며 봐.<br>우리 길드만의 작은 놀이터, 갱미니.</p>
+        <p>함께 놀고, 나만의 캐릭터를 꾸며 봐.<br>우리 길드만의 작은 놀이터, 강미니.</p>
         <div class="hero-buttons">
           <a class="primary" href="#games" id="gm-hero-play">마피아 게임 입장 <b aria-hidden="true">→</b></a>
           <a class="gm-hero-secondary" href="#lounge">길드 채팅</a>
@@ -74,12 +74,12 @@
     <section class="games-section" id="games">
       <div class="section-heading">
         <h2>함께 <em>게임하기</em></h2>
-        <span class="section-count">8인 실시간 플레이</span>
+        <span class="section-count">5~12인 실시간 플레이</span>
       </div>
       <div class="game-grid">
         <button class="game-card available" data-game="mafia">
           <span class="game-icon" aria-hidden="true">🕵️</span>
-          <span class="game-tag">8인 추리 게임</span>
+          <span class="game-tag">5~12인 추리 게임</span>
           <b>마피아</b>
           <small>친구들 사이에 숨은 마피아를 찾아 봐.</small>
           <i>입장하기 →</i>
@@ -177,14 +177,14 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=8"></script>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="firebase.js?v=9"></script>
+<script type="module" src="app.js?v=9"></script>
 <script src="shop.js?v=7" defer></script>
 <script src="mafia-test.js?v=8.1" defer></script>
-<script type="module" src="mafia-online.js?v=5.2"></script>
+<script type="module" src="mafia-online.js?v=5.4"></script>
 
 <script>
-/* v5.3: presentation only. Existing gameplay, wallet and Firebase modules stay unchanged. */
+/* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
 (() => {
   const $ = s => document.querySelector(s);
   const character = window.GangminiCharacter;
@@ -213,7 +213,7 @@
     if (level) setText($("#gm-top-level-value"), level.textContent.trim());
     if (coins) setText($("#gm-top-coins"), coins.textContent.trim().replace(/^C\s*/, "") || "—");
     const game = $('.game-grid [data-game="mafia"]');
-    if(game){setText(game.querySelector(".game-tag"), "8인 추리 게임");setText(game.querySelector("small"),"친구들 사이에 숨은 마피아를 찾아 봐.");setText(game.querySelector("i"),"입장하기 →");}
+    if(game){setText(game.querySelector(".game-tag"), "5~12인 추리 게임");setText(game.querySelector("small"),"친구들 사이에 숨은 마피아를 찾아 봐.");setText(game.querySelector("i"),"입장하기 →");}
     const soon=$('.game-grid [data-game="coming-soon"]');
     if(soon){setText(soon.querySelector(".game-icon"),"🌱");setText(soon.querySelector("b"),"준비 중");setText(soon.querySelector("small"),"또 다른 재미를 준비하고 있어.");}
     const ranking = $("#gm-guild-ranking");
