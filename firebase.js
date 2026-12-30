@@ -3,7 +3,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebas
 
 import {
   getDatabase,
-  ref,
+  ref as rawRef,
+  refFromURL,
   set,
   update,
   get,
@@ -20,6 +21,7 @@ import {
 import {
   getAuth,
   signInAnonymously,
+  EmailAuthProvider, GoogleAuthProvider, linkWithCredential, linkWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
@@ -41,6 +43,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+const ref = (database,path) => path?.startsWith(".info/") ? refFromURL(database, firebaseConfig.databaseURL + "/" + path) : rawRef(database,path);
+let serverOffset = 0;
+onValue(ref(db,".info/serverTimeOffset"), snap => { serverOffset = Number(snap.val()) || 0; }, console.error);
 
 window.guildFirebase = null;
 
@@ -598,12 +603,12 @@ function economyClaim(state, day) {
 
 /* ===== ANONYMOUS LOGIN ===== */
 
-signInAnonymously(auth).catch(error => {
-  console.error("Firebase 로그인 오류:", error);
-});
+
 
 onAuthStateChanged(auth, async user => {
-  if (!user) return;
+  if (!user) { signInAnonymously(auth).catch(console.error); return; }
+  if (window.guildFirebase?.uid === user.uid) return;
+  if (window.guildFirebase) { location.reload(); return; }
 
   const uid = user.uid;
   let nickname = cleanNickname(
@@ -624,6 +629,11 @@ onAuthStateChanged(auth, async user => {
       lastSeen: serverTimestamp()
     });
 
+    let lastActivity=Date.now(), lastWrite=0, offline=false;
+    const touch=()=>{lastActivity=Date.now();if(offline||lastActivity-lastWrite>30000){offline=false;lastWrite=lastActivity;update(myPresence,{nickname,online:true,lastSeen:serverTimestamp()}).catch(console.error);}};
+    for(const event of ["pointerdown","keydown","touchstart","scroll"]) window.addEventListener(event,touch,{passive:true});
+    setInterval(()=>{if(!offline&&Date.now()-lastActivity>=3600000){offline=true;update(myPresence,{online:false}).catch(console.error);}},15000);
+    onValue(ref(db,".info/connected"),snap=>{if(snap.val()){onDisconnect(myPresence).remove().then(()=>update(myPresence,{nickname,online:!offline,lastSeen:serverTimestamp()})).catch(console.error);}});
     /* 기존 프로필 확인 */
     const profileSnapshot = await get(myProfile);
 
@@ -754,7 +764,7 @@ onAuthStateChanged(auth, async user => {
       if(first.kicked?.[uid])throw Error("방장에 의해 퇴장된 방에는 다시 들어갈 수 없어.");
       if(first.players?.[uid])return roomId;
       const token=crypto.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now();
-      const serverOffset=Number((await get(ref(db,".info/serverTimeOffset"))).val())||0;
+      
       let locked=false;
       // A tab that closes during a join releases its gate after 15 seconds.
       for(let attempt=0;attempt<8&&!locked;attempt++){
@@ -778,9 +788,14 @@ onAuthStateChanged(auth, async user => {
       }
     }
 
+    function roomExpired(room,presence,now){return room?.status==="waiting"&&Object.values(room.players||{}).every(p=>now-Math.max(Number(p.joinedAt)||0,Number(room.createdAt)||0,Number(presence[p.uid]?.lastSeen)||0)>=1800000);}
+    let cachedPresence={};
+    onValue(ref(db,"presence"),snap=>{cachedPresence=snap.val()||{};},console.error);
+    async function sweepIdleRooms(){const rooms=(await get(ref(db,"mafiaRooms"))).val()||{};for(const [id,room] of Object.entries(rooms)){if(!/^[A-Z0-9]{6}$/.test(id)||!roomExpired(room,cachedPresence,Date.now()+serverOffset))continue;await runTransaction(ref(db,"mafiaRooms/"+id),r=>roomExpired(r,cachedPresence,Date.now()+serverOffset)?null:undefined,{applyLocally:false}).catch(console.error);}}
+    setInterval(()=>sweepIdleRooms().catch(console.error),60000);
     function listenMafiaRooms(callback) {
       return onValue(ref(db,"mafiaRooms"),snapshot=>{
-        const waiting=Object.values(snapshot.val()||{}).filter(room=>room?.status==="waiting"&&room.roomId&&Object.keys(room.players||{}).length>0).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+        const waiting=Object.values(snapshot.val()||{}).filter(room=>room?.status==="waiting"&&room.roomId&&Object.keys(room.players||{}).length>0&&!roomExpired(room,cachedPresence,Date.now()+serverOffset)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
         callback(waiting);
       },error=>console.error("마피아 방 목록 오류:",error));
     }
@@ -891,7 +906,7 @@ onAuthStateChanged(auth, async user => {
 
     async function claimDailyCoins() {
       await ensureMyEconomy();
-      const offset = (await get(ref(db, ".info/serverTimeOffset"))).val() || 0;
+      const offset = serverOffset;
       const day = shopDay(Date.now() + offset);
       const result = await runTransaction(myEconomy,
         state => economyClaim(state, day), { applyLocally: false });
@@ -918,7 +933,15 @@ onAuthStateChanged(auth, async user => {
 
     window.guildFirebase = {
       uid,
-      
+      account: () => ({anonymous:auth.currentUser?.isAnonymous,email:auth.currentUser?.email}),
+      async accountAction(mode,email,password){
+        if(mode==="register") await linkWithCredential(auth.currentUser,EmailAuthProvider.credential(email,password));
+        else if(mode==="googleLink") await linkWithPopup(auth.currentUser,new GoogleAuthProvider());
+        else if(mode==="googleLogin") await signInWithPopup(auth,new GoogleAuthProvider());
+        else if(mode==="login") await signInWithEmailAndPassword(auth,email,password);
+        else if(mode==="logout") {await remove(myPresence).catch(()=>{});await signOut(auth);}
+        location.reload();
+      },
       /* 상점 / 지갑 / 칭호 API */
       titleCatalog: TITLE_CATALOG,
       avatarCatalog: AVATAR_CATALOG,

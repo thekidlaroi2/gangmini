@@ -1,0 +1,5 @@
+GANGMINI 업데이트 설치 안내
+기존 저장소 파일을 이 ZIP의 파일로 덮어쓰고 mafia-test.js를 삭제한 뒤 main에 push하면 기존 GitHub Actions가 배포합니다.
+Firebase Authentication > Sign-in method에서 Email/Password 및 Google을 활성화하고 Authorized domains에 실제 GitHub Pages 호스트를 등록하세요. 익명 로그인도 유지하세요. 계정 연동은 현재 UID를 유지하지만 기존 계정 로그인은 별도 UID이며 데이터 병합은 하지 않습니다.
+대기실 스티커는 기존 방 채팅 경로를 사용합니다. Firebase 실제 규칙과 브라우저 실시간 테스트는 수행하지 못했습니다.
+30분 정리는 접속한 클라이언트가 1분마다 시도합니다. 모든 브라우저가 닫혀 있으면 실행되지 않으며, 기존 DB 규칙이 다른 사람의 방 삭제를 막으면 삭제되지 않습니다. 정확한 서버 자동 삭제는 신뢰된 예약 백엔드와 규칙 검토가 필요합니다. 현재 규칙을 완화하지 않았습니다. 활동은 사이트 전체 입력 기준입니다.

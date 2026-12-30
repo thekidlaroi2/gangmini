@@ -1,9 +1,10 @@
 /* GANGMINI · 실시간 마피아 V5.4 — 5~12인 실시간 마피아 */
 import { getApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue, query, limitToLast, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 (function(){
 "use strict";
+  const ref=(database,path)=>path?.startsWith(".info/")?refFromURL(database,"https://gangmini-53dfd-default-rtdb.asia-southeast1.firebasedatabase.app/"+path):rawRef(database,path);
   const MIN_PLAYERS = 5, MAX_PLAYERS = 12;
   // Non-mafia special roles are unique because the existing engine resolves one action per role.
   const ROLE_COUNTS = Object.freeze({
@@ -1048,7 +1049,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const channel=s.channel,log=s.el.querySelector(".gm-wc-log");
     if(!log)return;
     const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
-    const messages=Object.entries(s.messages[channel]||{}).filter(([,m])=>m&&typeof m.text==="string")
+    const messages=Object.entries(s.messages[channel]||{}).filter(([,m])=>m&&typeof m.text==="string"&&!/^\[GM-STICKER:\d+\]$/.test(m.text))
       .sort(([a,x],[b,y])=>(Number(x.createdAt)||0)-(Number(y.createdAt)||0)||a.localeCompare(b));
     let markup;
     if(channel==="whisper")markup='<div class="gm-wc-empty">귓속말을 보낼 다른 참가자가 없어.</div>';
@@ -1096,6 +1097,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     if(waitingChat!==s)return;
     const previous=s.messages[channel]||{};
     const fresh=s.loaded[channel]?Object.entries(next).filter(([k,m])=>!previous[k]&&m?.uid!==uid).length:0;
+    if(channel==="room") for(const [key,m] of Object.entries(next)) if(!previous[key]&&m?.text?.startsWith("[GM-STICKER:")&&now()-Number(m.createdAt)<3500) showSticker(s,m);
     s.messages[channel]=next;s.loaded[channel]=true;s.errors[channel]="";
     if(channel===s.channel){paintWaitingLog(s);if(fresh)audio.chat();}
     else if(fresh)s.unread[channel]+=fresh;
@@ -1201,12 +1203,16 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
       if(next!==s.channel)selectWaitingChannel(s,next);
     }
   }
+  const stickerWords=["레디해요!","한 판 더!","빨리 와요","잠깐만!","안녕하세요","잘 부탁해!","수고했어♡","ㅋㅋㅋㅋ","미안해요ㅠ","너무해!","좋아 좋아!","나 잘하지?","두근두근","졸려요 Zz","헉?!","안녕~"];
+  let stickerLast=0;
+  function showSticker(s,m){const i=Number(m.text.match(/^\[GM-STICKER:(\d+)\]$/)?.[1]);if(!stickerWords[i]||!s.room.players?.[m.uid])return;const slot=[...s.mount?.querySelectorAll("[data-sticker-uid]")||[]].find(x=>x.dataset.stickerUid===m.uid);if(!slot)return;slot.querySelector(".gm-sticker-bubble")?.remove();const b=D.createElement("span");b.className="gm-sticker-bubble gm-sticker-"+(i%4);b.textContent=stickerWords[i];slot.append(b);setTimeout(()=>b.remove(),3000);}
+  function stickerPanel(s){if(s.el.querySelector(".gm-sticker-panel"))return;const panel=D.createElement("details");panel.className="gm-sticker-panel";panel.innerHTML='<summary>✦ 감정표현 스티커</summary><div>'+stickerWords.map((w,i)=>`<button type="button" class="gm-sticker-${i%4}" data-sticker="${i}">${esc(w)}</button>`).join("")+'</div>';panel.addEventListener("click",async e=>{const b=e.target.closest("[data-sticker]");if(!b||now()-stickerLast<2000||!connected||!canUseWaitingChat(s.room))return;stickerLast=now();try{await set(push(ref(db,s.roomPath)),{uid,nickname:String(s.room.players[uid]?.nickname||"플레이어"),text:"[GM-STICKER:"+b.dataset.sticker+"]",createdAt:serverTimestamp()});}catch(err){console.error(err);alert("스티커 전송 실패");}});s.el.append(panel);}
   function syncWaitingChat(container,room){
     if(!container||!canUseWaitingChat(room)){disposeWaitingChat();return;}
     installWaitingChatStyle();
     const roomPath=waitingRoomPath(room);
     if(waitingChat&&waitingChat.roomPath!==roomPath)disposeWaitingChat();
-    const s=waitingChat||createWaitingChat(room);s.room=room;syncWaitingWhispers(s);
+    const s=waitingChat||createWaitingChat(room);s.room=room;syncWaitingWhispers(s);stickerPanel(s);
     if(s.mount!==container||!s.el.isConnected){
       s.mount?.classList.remove("gm-waiting-chat-enabled");
       s.mount=container;container.classList.add("gm-waiting-chat-enabled");container.append(s.el);
@@ -1292,7 +1298,7 @@ import { getDatabase, ref, get, set, update, push, onValue, query, limitToLast, 
     const people=Object.entries(room.players),ready=people.filter(([,p])=>p.ready).length;
     a.replayProfileSignature=replayAvatarSignature(a);
     audio.phase("lobby");dialog.setAttribute("data-mode","waiting");
-    dialog.innerHTML=`<div class="gmp-wrap gmp-live gm-replay-waiting"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/${people.length} · 최대 12명</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(replayAvatar(a,k,p))}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${levelText(k)?levelText(k)+" · ":""}${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div>${room.hostUid===uid&&k!==uid&&room.status==="waiting"?`<button type="button" class="gm-room-danger" data-action="replay-kick" data-uid="${esc(k)}">강퇴</button>`:""}</div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${allReady(people.map(([,p])=>p))&&!starting&&a.rewardDone&&["waiting","starting"].includes(room.status)?"":"disabled"}>${esc(starting?"게임 시작 중…":room.status==="starting"?"시작 복구 / 다시 시도":startLabel(people.map(([,p])=>p),"게임 다시 시작"))}</button>`:""}<button type="button" data-action="result-open">직업 결과 다시 보기</button><button type="button" data-action="replay-leave">방 나가기</button>${room.hostUid===uid&&room.status==="waiting"?'<button type="button" class="gm-room-danger" data-action="replay-delete">방 삭제</button>':""}</div></div>`;
+    dialog.innerHTML=`<div class="gmp-wrap gmp-live gm-replay-waiting"><header class="gmp-head"><div><span class="gmp-label">GANGMINI · 방 ${esc(a.id)}</span><h2>다시 시작 대기실</h2></div><button type="button" data-action="close">×</button></header><div class="gmp-status"><h3>준비 ${ready}/${people.length} · 최대 12명</h3><p>${esc(a.rewardStatus||"보상 확인 중")}</p></div><div class="gmp-players">${people.map(([k,p])=>`<div data-sticker-uid="${esc(k)}" class="gmp-person ${p.ready?"gm-ready":""}"><div class="gmp-avatar">${safeAvatar(replayAvatar(a,k,p))}</div><div class="gmp-personinfo"><b>${esc(p.nickname||"플레이어")}${k===uid?" (나)":""}</b><small>${levelText(k)?levelText(k)+" · ":""}${k===room.hostUid?"방장 · ":""}${p.ready?"✓ 준비 완료":"대기 중"}</small></div>${room.hostUid===uid&&k!==uid&&room.status==="waiting"?`<button type="button" class="gm-room-danger" data-action="replay-kick" data-uid="${esc(k)}">강퇴</button>`:""}</div>`).join("")}</div><div class="gmp-actions"><button type="button" data-action="replay-ready" ${a.rewardDone&&room.status==="waiting"?"":"disabled"}>${room.players[uid].ready?"준비 취소":"준비"}</button>${!a.rewardDone?'<button type="button" data-action="replay-reward">보상 다시 확인</button>':""}${room.hostUid===uid?`<button type="button" data-action="replay-start" ${allReady(people.map(([,p])=>p))&&!starting&&a.rewardDone&&["waiting","starting"].includes(room.status)?"":"disabled"}>${esc(starting?"게임 시작 중…":room.status==="starting"?"시작 복구 / 다시 시도":startLabel(people.map(([,p])=>p),"게임 다시 시작"))}</button>`:""}<button type="button" data-action="result-open">직업 결과 다시 보기</button><button type="button" data-action="replay-leave">방 나가기</button>${room.hostUid===uid&&room.status==="waiting"?'<button type="button" class="gm-room-danger" data-action="replay-delete">방 삭제</button>':""}</div></div>`;
     syncWaitingChat(dialog.querySelector(".gm-replay-waiting"),room);
     if(a.showResult)dialog.insertAdjacentHTML("beforeend",finalRoleMarkup(a));
   }

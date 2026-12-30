@@ -549,7 +549,7 @@ function renderMembers(presence, profiles = {}) {
   if (!list) return;
 
   const members = Object.entries(presence || {})
-    .filter(([id, data]) => data && data.online)
+    .filter(([id, data]) => data && data.online && Date.now()-Number(data.lastSeen||0)<3600000)
     .sort((a, b) => {
       if (a[0] === window.guildFirebase?.uid) return -1;
       if (b[0] === window.guildFirebase?.uid) return 1;
@@ -966,7 +966,7 @@ function renderWaitingRoom(room) {
           const memberAvatar = getRoomPlayerAvatar(member);
 
           return `
-            <div class="mafia-player-slot">
+            <div class="mafia-player-slot" data-sticker-uid="${escapeHTML(member.uid)}">
               <div class="mafia-player-avatar">
                 ${pixelCharacter(memberAvatar)}
               </div>
@@ -1130,3 +1130,5 @@ renderDashboard();
 renderGamePortal();
 
 console.log("GANGMINI 준비 완료");
+
+setInterval(()=>renderMembers(currentPresence,currentProfiles),30000);

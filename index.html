@@ -8,7 +8,7 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=5.3">
+  <link rel="stylesheet" href="style.css?v=6.0">
 </head>
 
 <body class="gm-cozy">
@@ -177,11 +177,10 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=9"></script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="firebase.js?v=6.0"></script>
+<script type="module" src="app.js?v=6.0"></script>
 <script src="shop.js?v=7" defer></script>
-<script src="mafia-test.js?v=8.1" defer></script>
-<script type="module" src="mafia-online.js?v=5.4"></script>
+<script type="module" src="mafia-online.js?v=6.0"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
@@ -248,5 +247,7 @@
   update();
 })();
 </script>
-</body>
+<script>
+window.addEventListener('guild-firebase-ready',()=>{const b=document.createElement('button');b.textContent='계정 연동 / 로그인';b.className='secondary';document.querySelector('.top-actions')?.append(b);b.onclick=()=>{const d=document.createElement('dialog');d.className='gm-account';d.innerHTML='<h2>GANGMINI 계정</h2><p>현재 캐릭터를 유지하려면 계정 연동을 선택하세요.</p><input type="email" placeholder="이메일"><input type="password" placeholder="비밀번호 (6자 이상)"><div><button data-mode="register">이메일 계정 연동</button><button data-mode="googleLink">Google 계정 연동</button><button data-mode="login">기존 이메일 로그인</button><button data-mode="googleLogin">기존 Google 로그인</button><button data-mode="logout">로그아웃</button><button data-close>닫기</button></div><p role="status"></p>';document.body.append(d);d.showModal();d.onclick=async e=>{if(e.target.hasAttribute('data-close')){d.close();d.remove();return;}const mode=e.target.dataset.mode;if(!mode)return;if(['login','googleLogin','logout'].includes(mode)&&!confirm('현재 익명 계정의 데이터가 자동 이전되지 않을 수 있어요. 계속할까요?'))return;try{await window.guildFirebase.accountAction(mode,d.querySelector('input[type=email]').value,d.querySelector('input[type=password]').value);}catch(err){d.querySelector('[role=status]').textContent=err.message;}};};});
+</script></body>
 </html>

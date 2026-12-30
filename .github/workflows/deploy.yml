@@ -34,7 +34,7 @@ jobs:
       - name: Prepare website
         run: |
           mkdir -p _site
-          cp index.html style.css app.js character.js firebase.js mafia-online.js mafia-test.js shop.js _site/
+          cp index.html style.css app.js character.js firebase.js mafia-online.js shop.js _site/
           cp -R assets _site/
 
       - name: Upload website
