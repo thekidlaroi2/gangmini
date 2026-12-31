@@ -353,7 +353,7 @@ function gmColorOptions(slot) {
     let swatch=hex,label=name;
     if(slot==="hairColor"&&avatar.hair==="silver"&&hex===avatarDefaults.hairColor){swatch="#cbcbd7";label="실버 기본색";}
     if(slot==="outfitColor"&&hex===avatarDefaults.outfitColor&&!["hoodie","shirt","sweater"].includes(avatar.outfit)){
-      swatch=({school:"#4c445a",suit:"#3b373f",armor:"#707683",dress:"#b495bf",leather:"#433f47",track:"#664677",robe:"#694976",tee:"#f2e9e1",zip:"#b497bf",work:"#856454",trench:"#b9976b",sailor:"#35516c",overalls:"#507b8a",astronaut:"#d9e1de"})[avatar.outfit]||hex;
+      swatch=window.GangminiExpansion?.tint?.[avatar.outfit] ? "#"+window.GangminiExpansion.tint[avatar.outfit].map(v=>v.toString(16).padStart(2,"0")).join("") : ({school:"#4c445a",suit:"#3b373f",armor:"#707683",dress:"#b495bf",leather:"#433f47",track:"#664677",robe:"#694976",tee:"#f2e9e1",zip:"#b497bf",work:"#856454",trench:"#b9976b",sailor:"#35516c",overalls:"#507b8a",astronaut:"#d9e1de"})[avatar.outfit]||hex;
       label="원래 색상";
     }
     return `<button type="button" class="gm-color-swatch" data-type="${slot}" data-value="${escapeHTML(hex)}" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}" aria-pressed="${selected}" ${gmAvatarBusy?"disabled":""} style="--swatch:${swatch}"><span></span><small>${escapeHTML(label)}</small></button>`;
@@ -1392,7 +1392,7 @@ function forestAvatar(n,av){
   const use=()=>make('use',{href:'#'+id});
   const body=make('g');
   const idle=use();body.append(idle);
-  const fullLength=['robe','dress','trench','sailor','armor','hanbok','kimono','detective_cape','pirate_coat','gothic_tailcoat','pinafore','bard_tunic','raincoat','knight_cape','sailor_peacoat'].includes(av.outfit);
+  const fullLength=['robe','dress','trench','sailor','armor','varsity','hanbok','tennis','pinafore','puffer','cardigan_skirt','knight_cape','sailor_peacoat','idol_stage'].includes(av.outfit);
   let steps=null,left=null,right=null,hip=1615;
   if(!fullLength){
     const slice=(suffix,x,y,w,h)=>{

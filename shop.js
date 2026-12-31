@@ -460,7 +460,7 @@
   function layout() {
     const w = window.innerWidth, h = window.innerHeight;
     const cols = w >= 800 ? 4 : w >= 560 ? 3 : 2;
-    const rows = h >= (w < 560 ? 680 : 620) + (tab==="inventory"?35:0) ? 2 : 1;
+    const rows = h >= (w < 560 ? 750 : 700) + (tab==="inventory"?35:0) ? 2 : 1;
     return {cols, size:cols*rows};
   }
   function shopItems() {
@@ -510,8 +510,8 @@
     #gm-shop-dialog .gm-item-name{font-size:14px;line-height:1.3;font-weight:850;color:var(--gm-title-color);overflow-wrap:anywhere;min-height:32px}
     #gm-shop-dialog .gm-new{font-size:9px;font-weight:900;color:#eccb91;background:#674b35;padding:2px 5px;border-radius:5px;white-space:nowrap}
     #gm-shop-dialog .gm-rarity-wrap{display:flex;align-items:center;gap:4px;min-width:0}
-    #gm-shop-dialog .gm-avatar-preview{height:clamp(68px,12vh,100px);border-radius:8px;background:radial-gradient(ellipse at 50% 65%,#31253d,#18111f 75%);display:grid;place-items:center;overflow:hidden}
-    #gm-shop-dialog .gm-avatar-preview svg{max-height:100%;max-width:110px}
+    #gm-shop-dialog .gm-avatar-preview{height:clamp(90px,16vh,140px);border-radius:8px;background:radial-gradient(ellipse at 50% 65%,#31253d,#18111f 75%);display:grid;place-items:center;overflow:hidden}
+    #gm-shop-dialog .gm-avatar-preview svg{max-height:100%;max-width:160px}
     #gm-shop-dialog .gm-item .gm-title-preview{font-size:11px;color:#a89ab3;margin:0;line-height:1.35}
     #gm-shop-dialog .gm-item button{margin-top:auto;width:100%;font-weight:750;font-size:12px;padding:7px 4px;min-height:32px;line-height:1.2;white-space:normal}
     #gm-shop-dialog .gm-empty{padding:36px 20px;text-align:center;color:#baa9c3;border:1px dashed #583b63;border-radius:12px}
@@ -533,7 +533,7 @@
       #gm-shop-dialog .gm-item-name{font-size:13px;min-height:34px}
       #gm-shop-dialog .gm-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
       #gm-shop-dialog h2{font-size:19px}
-      #gm-shop-dialog .gm-avatar-preview{height:100px}
+      #gm-shop-dialog .gm-avatar-preview{height:120px}
     }
     @media(max-height:480px){
       #gm-shop-dialog .gm-dialog-inner{padding:9px 13px}
@@ -643,7 +643,7 @@
     return `<article class="gm-item" style="--gm-title-color:${item.color}">
        <div class="gm-item-top"><span class="gm-rarity-wrap"><span class="gm-rarity">${esc(item.rarity)}</span>${newIds.has(item.id)?'<span class="gm-new">NEW</span>':""}</span><span class="gm-owned">${equipped ? "장착 중" : owned ? "보유" : ""}</span></div>
        <div class="gm-item-name">${esc(item.name)}</div>
-       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,...(window.GangminiAvatarShop?.getAvatar() || {}),...(item.slot==="hair"?{hat:"none"}:item.slot==="face"?{hat:"none",glasses:"none"}:{}),[item.slot]:item.value})}</div>` : ""}
+       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,...(window.GangminiAvatarShop?.getAvatar() || {}),...(item.slot==="hair"?{hat:"none"}:item.slot==="face"?{hat:"none",glasses:"none"}:{}),...(expansionCatalog.some(i=>i.id===item.id)?item.slot==="outfit"?{outfitColor:window.GangminiCharacter.defaults.outfitColor}:item.slot==="hair"?{hairColor:window.GangminiCharacter.defaults.hairColor}:{}:{}),[item.slot]:item.value},"",item.slot)}</div>` : ""}
        ${!premium ? `<p class="gm-title-preview">${item.locked?"출시 예정":"닉네임 칭호"}</p>` : ""}
        <button data-action="${action}" data-id="${esc(item.id)}" ${disabled ? "disabled" : ""} class="${equipped || owned ? "" : "gm-primary"}">${esc(label)}</button>
       </article>`;

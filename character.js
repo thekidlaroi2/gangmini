@@ -60,18 +60,33 @@ window.GangminiCharacter = (() => {
       const style=file.replace(/^outfit-/,"").replace(/-set\.png$/,"");
       const silver=type==="silver";
       const fabricReference={school:76,suit:59,armor:80,dress:110,leather:65,track:92,robe:104,tee:232,zip:164,work:108,trench:157,sailor:68,overalls:113,astronaut:218};
-      const reference=full?(fabricReference[style]||120):silver?170:type==="hair"?62:160;
+      const luminance=([r,g,b])=>r*.299+g*.587+b*.114;
+      const generatedFabric=full?expansion?.tint?.[style]:null;
+      const newHair=type==="hair"&&Boolean(expansion?.png?.[file]);
+      const refLight=generatedFabric?luminance(generatedFabric):0;
+      const chroma=([r,g,b])=>{const total=Math.max(1,r+g+b);return [r/total,g/total,b/total];};
+      const fabricChroma=generatedFabric?chroma(generatedFabric):null;
+      const reference=generatedFabric?refLight:full?(fabricReference[style]||120):silver?170:newHair?88:type==="hair"?62:160;
       for (let i = 0; i < px.length; i += 4) {
         const [r, g, b, a] = [px[i], px[i+1], px[i+2], px[i+3]];
         if(!a)continue;
         const light=r*.299+g*.587+b*.114, y=Math.floor(i/4/bitmapSize)/bitmapSize;
         if(light<32)continue;
         let tint=b>=r+4&&b>=g+6;
+        if(newHair)tint=light<170&&b>=g-7&&r>=g-7;
         if(silver)tint=Math.max(r,g,b)-Math.min(r,g,b)<45;
         if(full){
           // Preserve facial/hand skin, shoes, and dark outlines. Tint the main fabric only.
           if(y<.50||y>.885)continue;
-          switch(style){
+          if(generatedFabric){
+            // The generated garment's main fabric uses its own natural-color reference.
+            // Keep trim, skin, embroidery and shoes intact as far as possible.
+            const x=(i/4%bitmapSize)/bitmapSize;
+            if(y>.765 || y<.535 || (y>.665&&(x<.375||x>.625)))continue;
+            const c=chroma([r,g,b]);
+            const distance=Math.sqrt(c.reduce((sum,v,j)=>sum+(v-fabricChroma[j])**2,0));
+            tint=distance<.072&&light>Math.max(35,refLight*.48)&&light<Math.min(249,refLight*1.65);
+          }else switch(style){
             case "tee": tint=y<.76&&light>95&&Math.max(r,g,b)-Math.min(r,g,b)<36;break;
             case "trench":tint=r>g+12&&g>b+12&&r-g<52&&g-b<55&&light<216;break;
             case "work":tint=(r>g+10&&g>=b&&r-g<52&&g-b<35&&light<170);break;
@@ -130,12 +145,13 @@ window.GangminiCharacter = (() => {
       ...(face === "ko" ? [{file:"effect-ko.png"}] : [])
     ];
   }
-  function render(customAvatar = {}, className = "") {
+  function render(customAvatar = {}, className = "", previewSlot = "") {
     const avatar = { ...defaults, ...customAvatar };
     const safeClass = String(className).replace(/[^a-zA-Z0-9_\- ]/g, "");
     const layers = getLayers(avatar);
+    const frame = ({face:"384 0 1280 1280",hat:"320 0 1408 1408",hair:"192 0 1664 1664"})[previewSlot] || `0 0 ${SIZE} ${SIZE}`;
     return `
-      <svg class="${safeClass}" viewBox="0 0 ${SIZE} ${SIZE}"
+      <svg class="${safeClass}" viewBox="${frame}"
         xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"
         role="img" aria-label="GANGMINI 캐릭터"
         style="display:block;width:100%;height:100%;image-rendering:pixelated;">

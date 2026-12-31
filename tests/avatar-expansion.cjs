@@ -6,7 +6,9 @@ const root=path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const window={};
 const ctx=vm.createContext({window,URL,document:{baseURI:'https://example.test/',documentElement:{},currentScript:{src:'https://example.test/character.js'},readyState:'loading',addEventListener(){}},MutationObserver:class{observe(){}}});
-vm.runInContext(read('assets/characters/expansion-v98.js'),ctx);
+const previous=vm.createContext({window:{}});
+vm.runInContext(read('assets/characters/expansion-v98.js'),previous);
+for(const slot of ['hair','outfit','face','hat'])vm.runInContext(read('assets/characters/expansion-v99-'+slot+'.js'),ctx);
 vm.runInContext(read('character.js'),ctx);
 vm.runInContext(read('shop.js'),ctx);
 const {catalog,png}=window.GangminiExpansion;
@@ -14,7 +16,14 @@ const expCount={hair:25,outfit:25,face:20,hat:25};
 assert.equal(catalog.length,95);
 assert.equal(Object.keys(png).length,120);
 assert.equal(new Set(catalog.map(i=>i.id)).size,95);
-assert.equal(new Set(Object.values(png)).size,120);
+// An empty rear layer is legitimate for short hairstyles; complete styles must differ.
+const styleImages=catalog.map(i=>i.slot==='hair'?png['hair-back-'+i.value+'-purple.png']+'|'+png['hair-front-'+i.value+'-purple.png']:png[i.slot==='outfit'?'outfit-'+i.value+'-set.png':i.slot+'-'+i.value+'.png']);
+assert.equal(new Set(styleImages).size,95);
+for(const item of catalog){
+ const legacy=previous.window.GangminiExpansion.catalog.find(i=>i.id===item.id);
+ assert.ok(legacy);assert.equal(item.price,legacy.price);assert.equal(item.slot,legacy.slot);
+}
+assert.equal(Object.keys(window.GangminiExpansion.tint).length,25);
 for (const [slot,count] of Object.entries(expCount)) {
   assert.equal(catalog.filter(i=>i.slot===slot).length,count);
   assert.equal(new Set(catalog.filter(i=>i.slot===slot).map(i=>i.name)).size,count);
@@ -56,5 +65,5 @@ for(const item of catalog){
 }
 assert.equal(economyBuyAvatar(legacy,'fictional-item-id'),undefined);
 const html=read('index.html');
-assert.ok(html.indexOf('expansion-v98.js')<html.indexOf('character.js?v=12'));
+for(const slot of ['hair','outfit','face','hat'])assert.ok(html.indexOf('expansion-v99-'+slot+'.js')>=0 && html.indexOf('expansion-v99-'+slot+'.js')<html.indexOf('character.js?v=13'));
 console.log('95 catalog / 120 RGBA layers / rendering / pricing / inventory / atomic local purchases: PASS');
