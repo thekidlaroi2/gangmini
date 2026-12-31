@@ -36,6 +36,8 @@ jobs:
           mkdir -p _site
           cp index.html style.css app.js character.js firebase.js mafia-online.js shop.js _site/
           cp -R assets _site/
+          mkdir -p _site/auction
+          cp auction/index.html auction/style.css auction/*.mjs _site/auction/
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
