@@ -566,12 +566,13 @@ const gameCatalog = [
     ready: true
   },
   {
-    id: "coming-soon",
-    icon: "🔒",
-    name: "준비중...",
-    tag: "NEXT GAME",
-    description: "새로운 게임을 준비하고 있습니다.",
-    status: "COMING SOON"
+    id: "speedquiz",
+    icon: "⚡",
+    name: "스피드퀴즈",
+    tag: "4~10인 · 2인 팀전",
+    description: "설명자와 정답자가 함께 15점을 모아 승리해!",
+    status: "PLAY NOW",
+    ready: true
   }
 ];
 
@@ -596,6 +597,7 @@ function renderGamePortal() {
   grid.querySelectorAll('[data-game="mafia"]').forEach(button => {
     button.onclick = mafiaHome;
   });
+  grid.querySelectorAll('[data-game="speedquiz"]').forEach(button=>button.onclick=()=>sqOpen());
 }
 
 /* =================================
@@ -1775,6 +1777,234 @@ async function forestTakePhoto(){
   finally{if(ticket===forestPhotoTicket){count.hidden=true;button.disabled=false;}}
 }
 $("#forestPhotoShoot").onclick=forestTakePhoto;
+
+const sqWordPool=Object.freeze(["사자","호랑이","치타","표범","재규어","코끼리","기린","하마","코뿔소","얼룩말","캥거루","코알라","판다","북극곰","불곰","반달가슴곰","늑대","여우","사막여우","하이에나","사슴","노루","고라니","순록","낙타","알파카","라마","염소","송아지","젖소","황소","당나귀","돼지","멧돼지","토끼","산토끼","다람쥐","청설모","햄스터","고슴도치","두더지","비버","수달","너구리","라쿤","스컹크","원숭이","침팬지","고릴라","오랑우탄","나무늘보","개미핥기","박쥐","오리너구리","펭귄","타조","독수리","부엉이","올빼미","까마귀","까치","참새","비둘기","제비","갈매기","백조","오리","거위","병아리","앵무새","공작","홍학","두루미","황새","딱따구리","문어","오징어","낙지","해파리","불가사리","해마","고래","돌고래","상어","가오리","거북이","악어","도마뱀","이구아나","카멜레온","개구리","두꺼비","잠자리","나비","무당벌레","사마귀","메뚜기","매미","귀뚜라미","개미","꿀벌","나방","거미","지렁이","달팽이","가재","새우","소라","조개","전복","멸치","참치","연어","고등어","갈치","광어","복어","아귀","장어","김밥","떡볶이","순대","어묵","라면","우동","짜장면","짬뽕","탕수육","볶음밥","비빔밥","삼계탕","갈비탕","설렁탕","곰탕","뼈해장국","순두부찌개","김치찌개","된장찌개","부대찌개","청국장","감자탕","육개장","미역국","콩나물국","떡국","만둣국","칼국수","수제비","냉면","막국수","잔치국수","비빔국수","잡채","불고기","제육볶음","삼겹살","목살","닭갈비","닭발","찜닭","치킨","돈가스","함박스테이크","햄버거","피자","핫도그","샌드위치","토스트","타코","부리토","파스타","리조또","스테이크","초밥","회덮밥","포케","카레","오므라이스","유부초밥","주먹밥","소떡소떡","튀김","만두","군만두","찐빵","호빵","붕어빵","호떡","풀빵","계란빵","꽈배기","도넛","와플","팬케이크","크루아상","바게트","식빵","베이글","모닝빵","소금빵","마카롱","케이크","쿠키","브라우니","푸딩","젤리","초콜릿","사탕","솜사탕","팝콘","아이스크림","빙수","요거트","그릭요거트","주스","우유","두유","코코아","커피","녹차","홍차","보리차","수정과","식혜","누룽지","잡곡밥","달걀말이","계란찜","오징어볶음","낙지볶음","김치전","해물파전","감자전","동그랑땡","떡갈비","계란후라이","군고구마","군밤","꽃게탕","간장게장","양념게장","소갈비찜","오리구이","막창","곱창","닭꼬치","꼬치어묵","물냉면","비빔냉면","사과","바나나","딸기","포도","수박","참외","멜론","복숭아","자두","살구","체리","파인애플","키위","망고","오렌지","레몬","자몽","블루베리","라즈베리","석류","무화과","홍시","곶감","대추","유자","용과","코코넛","아보카도","토마토","방울토마토","오이","호박","단호박","가지","피망","파프리카","고추","양파","마늘","대파","쪽파","부추","상추","깻잎","양배추","배추","브로콜리","콜리플라워","당근","감자","고구마","옥수수","버섯","느타리버섯","팽이버섯","표고버섯","양송이버섯","우엉","연근","도라지","콩나물","숙주나물","시금치","미나리","고사리","완두콩","강낭콩","검은콩","땅콩","아몬드","호두","캐슈넛","도토리","민들레","장미","튤립","해바라기","백합","코스모스","국화","벚꽃","매화","개나리","진달래","수국","연꽃","무궁화","라벤더","안개꽃","선인장","다육식물","대나무","소나무","은행나무","단풍나무","버드나무","자작나무","느티나무","참나무","야자나무","전나무","연필","샤프","볼펜","만년필","지우개","형광펜","색연필","크레파스","물감","팔레트","스케치북","공책","일기장","노트북","책꽂이","책상","의자","가위","테이프","스테이플러","클립","계산기","복사기","프린터","칠판","분필","화이트보드","지구본","지도","나침반","망원경","현미경","돋보기","일회용컵","종이컵","텀블러","물병","주전자","냄비","프라이팬","국자","뒤집개","도마","수저","젓가락","포크","나이프","접시","밥그릇","공기","컵받침","쟁반","전자레인지","오븐","밥솥","토스터","믹서기","냉장고","냉동고","정수기","식기세척기","세탁기","건조기","청소기","다리미","선풍기","에어컨","가습기","제습기","공기청정기","헤어드라이어","전기장판","보일러","전화기","리모컨","텔레비전","스피커","헤드폰","이어폰","마이크","키보드","마우스","모니터","충전기","보조배터리","랜턴","손전등","알람시계","손목시계","벽시계","거울","칫솔","치약","비누","샴푸","린스","수건","휴지","면봉","손톱깎이","우산","장우산","우비","장화","슬리퍼","운동화","구두","부츠","샌들","양말","장갑","목도리","모자","야구모자","안경","선글라스","지갑","가방","배낭","손가방","캐리어","열쇠","자물쇠","옷걸이","빨래집게","커튼","이불","베개","매트리스","소파","쿠션","방석","카펫","깔개","쓰레기통","빗자루","걸레","양동이","대야","바구니","장난감","인형","봉제인형","로봇","퍼즐","블록","주사위","트럼프카드","보드게임","액자","꽃병","화분","유리병","물뿌리개","호루라기","풍선","리본","양초","성냥","라이터","자전거헬멧","안전모","보호대","운동복","수영복","한복","정장","코트","패딩","후드티","티셔츠","셔츠","니트","조끼","재킷","청바지","반바지","치마","원피스","운동화끈","단추","지퍼","벨트","반지","목걸이","팔찌","귀걸이","머리핀","머리띠","손거울","버스","택시","기차","지하철","전철","고속열차","비행기","헬리콥터","열기구","범선","요트","페리","잠수함","카누","뗏목","자동차","구급차","소방차","경찰차","트럭","덤프트럭","포클레인","지게차","불도저","오토바이","자전거","킥보드","전동킥보드","스쿠터","인라인스케이트","스케이트보드","케이블카","곤돌라","승강기","에스컬레이터","엘리베이터","정류장","역무실","공항","항구","선착장","터미널","횡단보도","신호등","건널목","육교","지하도","철길","터널","다리","고가도로","고속도로","주차장","주유소","휴게소","세차장","기차역","지하철역","도로표지판","운전면허","교통카드","안전벨트","핸들","타이어","와이퍼","브레이크","내비게이션","엔진","번호판","기름통","우체국","소방서","경찰서","구청","시청","동사무소","주민센터","법원","도서관","학교","유치원","어린이집","대학교","체육관","운동장","수영장","병원","약국","보건소","치과","은행","편의점","슈퍼마켓","백화점","마트","시장","빵집","카페","음식점","식당","분식집","횟집","보드게임카페","사진관","미용실","이발소","세탁소","목욕탕","찜질방","미술관","박물관","갤러리","영화관","공연장","콘서트장","놀이공원","동물원","수족관","식물원","공원","산책로","캠핑장","펜션","호텔","모텔","게스트하우스","정원","광장","분수대","전망대","놀이시설","롤러코스터","회전목마","관람차","범퍼카","바이킹","귀신의집","워터파크","스키장","볼링장","당구장","탁구장","축구장","야구장","농구장","테니스장","골프장","의사","간호사","치과의사","약사","수의사","간호조무사","경찰관","소방관","군인","해군","공군","구조대원","판사","검사","변호사","기자","아나운서","방송작가","감독","영화배우","배우","가수","래퍼","작곡가","피아니스트","바이올리니스트","지휘자","댄서","화가","조각가","디자이너","패션디자이너","건축가","사진작가","만화가","소설가","시인","번역가","통역사","성우","유튜버","스트리머","프로게이머","심판","축구선수","야구선수","농구선수","배구선수","테니스선수","수영선수","마라톤선수","스키선수","스케이트선수","코치","운동선수","마술사","광대","코미디언","모델","요리사","제빵사","바리스타","영양사","식당주인","농부","어부","양봉가","목수","정원사","미용사","이발사","재단사","수선사","보석세공사","청소부","택배기사","배달원","버스기사","택시기사","기관사","조종사","승무원","선장","항해사","잠수부","정비사","전기기사","용접공","건설노동자","연구원","과학자","천문학자","기상캐스터","교수","선생님","교장선생님","학생","대학생","사서","은행원","회계사","세무사","보험설계사","공무원","회사원","비서","경비원","안내원","가이드","호텔리어","상담사","프로그래머","개발자","게임기획자","엔지니어","로봇공학자","발명가","고고학자","탐정","우주비행사","축구","야구","농구","배구","족구","테니스","배드민턴","탁구","골프","볼링","당구","수영","다이빙","서핑","스키","스노보드","스케이트","피겨스케이팅","쇼트트랙","스피드스케이팅","아이스하키","컬링","하키","럭비","핸드볼","펜싱","태권도","유도","레슬링","복싱","검도","양궁","사격","승마","체조","리듬체조","육상","마라톤","높이뛰기","멀리뛰기","원반던지기","창던지기","철봉","평행봉","뜀틀","줄넘기","달리기","걷기","산책","조깅","등산","자전거타기","캠핑","낚시","요가","필라테스","플랭크","스쿼트","팔굽혀펴기","윗몸일으키기","턱걸이","덤벨","바벨","러닝머신","훌라후프","줄다리기","릴레이","계주","숨바꼭질","술래잡기","무궁화꽃이피었습니다","사방치기","공기놀이","딱지치기","팽이치기","구슬치기","고무줄놀이","윷놀이","제기차기","연날리기","종이접기","색칠하기","그림그리기","독서","글쓰기","일기쓰기","사진촬영","노래부르기","춤추기","악기연주","뜨개질","자수","바느질","요리","베이킹","정리정돈","설거지","청소","빨래","장보기","영화감상","관람","관측","수집","피크닉","산림욕","여행","드라이브","운동회","체육대회","학교축제","체험학습","졸업식","입학식","생일파티","소풍","결혼식","돌잔치","생일케이크","새해인사","크리스마스","어린이날","어버이날","추석","설날","할로윈","한라산","백두산","지리산","설악산","북한산","무등산","남산","에베레스트","알프스","로키산맥","후지산","태평양","대서양","인도양","북극","남극","제주도","울릉도","독도","한강","낙동강","영산강","금강","섬진강","백록담","경복궁","덕수궁","창덕궁","남산타워","광화문","광안대교","한강공원","해운대","광안리","남이섬","전주한옥마을","숭례문","석굴암","불국사","첨성대","독립기념관","에펠탑","개선문","루브르박물관","오페라하우스","피사의사탑","콜로세움","만리장성","자금성","타지마할","피라미드","스핑크스","자유의여신상","빅벤","타임스스퀘어","그랜드캐니언","나이아가라폭포","아마존","사하라사막","사막","오아시스","바닷가","해변","모래사장","바다","호수","계곡","폭포","연못","샘물","개울","밀림","정글","초원","평야","목장","농장","논밭","언덕","산꼭대기","동굴","반도","해협","항만","절벽","협곡","빙하","빙산","화산","분화구","사화산","온천","모래언덕","바위","돌멩이","자갈","모래","진흙","잔디","이끼","나뭇잎","나뭇가지","나무뿌리","솔방울","열매","천둥","번개","소나기","장마","태풍","폭우","폭설","우박","눈송이","안개","이슬","서리","구름","무지개","바람","돌풍","허리케인","회오리바람","햇빛","일출","일몰","노을","보름달","초승달","반달","별똥별","은하수","별자리","혜성","우주","블랙홀","천왕성","해왕성","토성","목성","화성","금성","수성","지구","태양","행성","인공위성","우주선","로켓","우주정거장","두통","감기","독감","치통","복통","멀미","코피","재채기","딸꾹질","하품","기침","콧물","열사병","상처","반창고","붕대","체온계","주사기","청진기","엑스레이","안대","마스크","체중계","소독약","비타민","건강검진","예방접종","양치질","세수","목욕","샤워","손씻기","가글","낮잠","잠꼬대","악몽","알람","기상","취침","기지개","숨쉬기","심장","박동","맥박","위장","소장","대장","간장","콩팥","갈비뼈","척추","무릎","발목","손목","팔꿈치","어깨","허리","목덜미","발가락","손가락","엄지","검지","중지","약지","새끼손가락","이마","눈썹","속눈썹","콧등","입술","앞니","송곳니","어금니","머리카락","손톱","발톱","주근깨","보조개","점퍼","여드름","눈물","웃음","미소","울음","분노","행복","슬픔","공포","질투","설렘","긴장","자신감","용기","우정","사랑","감사","약속","비밀","소원","희망","추억","기억","꿈나라","상상력","호기심","집중력","순발력","기억력","승리","패배","무승부","응원","박수","우승","은메달","금메달","동메달","트로피","상장","졸업장","기념사진","눈사람","눈싸움","눈썰매","얼음썰매","빙판","썰매","스노우볼","벚꽃놀이","단풍놀이","불꽃놀이","불꽃","별빛","달빛","햇살","나무그늘","그림자","오로라","유리창","유리구슬","비눗방울","비행기모형","종이비행기","종이배","종이학","종이인형","종이왕관","물총","물풍선","공기총","물레방아","풍차","풍향계","바람개비","종소리","초인종","문손잡이","창문","현관문","담벼락","벽돌","기와","지붕","다락방","지하실","거실","침실","욕실","화장실","부엌","주방","베란다","발코니","복도","계단","현관","현관등","식탁","조명등","전구","스탠드","전등","형광등","샹들리에","테이블","식물","화단","텐트","침낭","캠핑카","모닥불","바비큐","숯불","불판","캠프파이어","돗자리","피크닉바구니","아이스박스","해먹","등산복","등산화","등산스틱","낚싯대","낚싯바늘","낚시줄","어항","낚시터","뜰채","그물","물고기","거울방","도서카드","학생증","여권","신분증","자동차키","카드지갑","명함","지폐","동전","저금통","금고","봉투","편지","우표","엽서","택배","상자","포장지","선물상자","쇼핑백","비닐봉지","장바구니","바느질바늘","실타래","자석","초시계","저울","줄자","체력장","모래시계","숫자판","비밀번호","바코드","암호","열쇠고리","트램펄린","실내놀이터","색종이","악보","리코더","하모니카","오카리나","기타","전자기타","우쿨렐레","피아노","바이올린","첼로","콘트라베이스","트럼펫","트롬본","클라리넷","플루트","색소폰","장구","꽹과리","가야금","거문고","대금","단소","탬버린","캐스터네츠","실로폰","멜로디언","드럼","심벌즈","마림바","메트로놈","지휘봉","오케스트라","합창단","공연","무대","조명","음표","박자","멜로디","리듬","가사","악기","콘서트","축제","음악회","연극","뮤지컬","서커스","마임","인형극","그림자극","가면","가면무도회","연주회","예매","연습실","녹음실","수학","국어","영어","과학","사회","역사","지리","도덕","음악","미술","체육","기술가정","정보","한문","한국사","물리","화학","생물","지구과학","산수","구구단","덧셈","뺄셈","곱셈","나눗셈","분수","소수","원주율","사각형","삼각형","직사각형","정사각형","오각형","육각형","타원","원기둥","정육면체","각도기","컴퍼스","격자무늬","가로줄","세로줄","대각선","평행선","수직선","도형","그래프","좌표","정답지","오답노트","시험지","답안지","시험공부","숙제","과제","교과서","참고서","문제집","사전","백과사전","소설","동화","만화책","그림책","위인전","수필","시집","잡지","신문","도서대출","독후감","발표","토론","연설","말하기","읽기","듣기","쓰기","받아쓰기","단어장","암기","창작","과학실","미술실","음악실","교무실","교실","급식실","교장실","양호실","보건실","도서실","사물함","신발장","시간표","책가방","도시락","필통","연필깎이","책갈피","이름표","교복","체육복","급식","우유팩","방학","숙제장","개학","수업","종례","조회","쉬는시간","점심시간","교실청소","짝꿍","반장","부반장","학급회","동아리","동문회","수능","중간고사","기말고사","모의고사","학원","독서실","스터디카페","장학금","수료증","성적표","학교종","학교버스","체험활동","수련회","수학여행"]);
+
+/* v9.2: Speed Quiz stage. The avatar renderer remains the same as the plaza. */
+const sqDialog=$("#sqDialog"),sqBody=$("#sqBody"),sqStatus=$("#sqStatus");
+const sqColors=["rose","blue","green","amber","violet"];
+const sqLetters=["A","B","C","D","E"];
+let sqRoomId=null,sqRoom=null,sqListOff=null,sqRoomOff=null,sqSecretOff=null,sqInputsOff=null,sqSecret=null,sqMatchId=null,sqView="",sqRenderKey="",sqEventSeq=0,sqPumpBusy=false,sqPumpAgain=false,sqSession=0,sqSending=false,sqPending=null,sqLogSign="",sqLastAck="";
+const sqApi=()=>window.guildFirebase?.speedQuiz;
+const sqMe=()=>window.guildFirebase?.uid;
+const sqKey=room=>Object.keys(room?.slots||{}).find(key=>room.slots[key]?.uid===sqMe());
+const sqName=i=>sqLetters[i]+"팀";
+const sqIndex=key=>Math.floor(Number(key.slice(1))/2);
+const sqAmExplainer=room=>{const key=sqKey(room);return key&&Number(key.slice(1))%2===0;};
+const sqStorage=()=> "gangminiSpeedQuizRoom:"+sqMe();
+const sqText=t=>escapeHTML(t);
+function sqNotice(t=""){sqStatus.textContent=t;}
+function sqError(e){console.error("Speed Quiz:",e);sqNotice(/permission|denied/i.test(e?.code+" "+e?.message)?"접근 권한이 없어. Firebase에 v9.2 스피드퀴즈 전용 규칙을 추가했는지 확인해 줘.":e?.message||"연결에 실패했어. 다시 시도해 줘.");}
+function sqStopMatch(){
+  sqSecretOff?.();sqInputsOff?.();sqSecretOff=sqInputsOff=null;
+  sqMatchId=null;sqSecret=null;sqPending=null;sqEventSeq=0;sqLastAck="";sqLogSign="";
+}
+function sqStopAll(){
+  sqSession++;sqListOff?.();sqRoomOff?.();sqListOff=sqRoomOff=null;sqStopMatch();
+  sqRoomId=null;sqRoom=null;sqView="";sqRenderKey="";sqSending=false;sqPumpAgain=false;
+}
+function sqOpen(){
+  if(!sqDialog.open)sqDialog.showModal();
+  if(sqRoomId&&sqRoom){sqRenderRoom(sqRoom);return;}
+  if(sqMe()){
+    const saved=localStorage.getItem(sqStorage());
+    if(saved&&/^[A-Z0-9]{6}$/.test(saved)){sqEnter(saved);return;}
+  }
+  sqHome();
+}
+function sqHome(){
+  sqStopAll();sqNotice();sqView="home";
+  sqBody.innerHTML='<div class="sq-home-banner"><div class="sq-logo-icon">⚡</div><div><h3>스피드퀴즈</h3><p>설명자와 정답자가 함께 15점을 모아 승리하세요!</p></div></div><div class="sq-home-grid"><section class="sq-home-card"><h3>방 만들기</h3><label for="sqCapacity">참가 인원</label><select id="sqCapacity"><option value="4">4명 · 2팀</option><option value="6">6명 · 3팀</option><option value="8" selected>8명 · 4팀</option><option value="10">10명 · 5팀</option></select><button id="sqCreate" type="button">새로운 방 만들기</button></section><section class="sq-home-card"><h3>방 코드로 참가</h3><label for="sqJoinCode">6자리 방 코드</label><input id="sqJoinCode" maxlength="6" placeholder="예: AB3CDE" autocomplete="off" spellcheck="false"><button id="sqJoin" type="button">입장하기</button></section></div><div class="sq-home-card"><h3>대기 중인 방</h3><div id="sqRoomList"><p>방을 불러오는 중…</p></div></div>';
+  const create=$("#sqCreate"),join=$("#sqJoin"),input=$("#sqJoinCode");
+  input.oninput=()=>{input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,"");};
+  create.onclick=()=>sqHomeAction(create,()=>sqApi().create(Number($("#sqCapacity").value)));
+  join.onclick=()=>sqHomeAction(join,()=>sqApi().join(input.value));
+  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();join.click();}};
+  if(!sqApi()){sqNotice("Firebase 연결 중… 잠시 뒤 다시 열어 줘.");create.disabled=join.disabled=true;return;}
+  sqListOff=sqApi().listenRooms(rooms=>{
+    const list=$("#sqRoomList");if(!list||sqView!=="home")return;
+    const items=Object.values(rooms).filter(r=>r?.status==="waiting"&&r.roomId&&Date.now()-(r.updatedAt||0)<1800000).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    list.innerHTML=items.length?items.map(r=>'<div class="sq-list-room"><div><b>'+sqText(r.roomId)+'</b><small>'+sqText(Object.values(r.slots||{}).find(p=>p.uid===r.hostUid)?.nickname||"방장")+' · '+Object.keys(r.slots||{}).length+'/'+r.maxPlayers+'명</small></div><button type="button" data-sq-join="'+sqText(r.roomId)+'" '+(Object.keys(r.slots||{}).length>=r.maxPlayers?"disabled":"")+'>참가</button></div>').join(""):'<p class="sq-muted">대기 중인 방이 없어. 새 방을 만들어 보자!</p>';
+    list.querySelectorAll("[data-sq-join]").forEach(b=>b.onclick=()=>sqHomeAction(b,()=>sqApi().join(b.dataset.sqJoin)));
+  },sqError);
+}
+async function sqHomeAction(button,fn){
+  if(!sqApi()){sqNotice("Firebase 연결 중이야.");return;}
+  if(sqSending)return;sqSending=true;button.disabled=true;sqNotice();
+  try{const id=await fn();if(sqDialog.open)sqEnter(id);}
+  catch(e){sqError(e);}finally{sqSending=false;if(button.isConnected)button.disabled=false;}
+}
+function sqEnter(id){
+  sqStopAll();sqRoomId=id;sqNotice("방에 연결 중…");sqBody.innerHTML='<p class="sq-muted">잠시 기다려 주세요.</p>';
+  sqView="loading";const generation=sqSession;
+  if(!sqApi()){sqHome();return;}
+  sqRoomOff=sqApi().listenRoom(id,room=>{
+    if(generation!==sqSession||sqRoomId!==id)return;
+    if(!room||!sqKey(room)){localStorage.removeItem(sqStorage());sqHome();sqNotice("방이 삭제되었거나 이미 퇴장했어.");return;}
+    sqRoom=room;localStorage.setItem(sqStorage(),id);
+    if(sqStatus.textContent==="방에 연결 중…")sqNotice();
+    sqRenderRoom(room);
+    if(room.status==="playing"&&room.match?.refereeUid===sqMe())sqRequestPump();
+  },e=>{sqError(e);sqBody.innerHTML='<button type="button" id="sqBackError">방 목록으로</button>';$("#sqBackError").onclick=()=>{localStorage.removeItem(sqStorage());sqHome();};});
+}
+function sqPlayerArt(p){
+  if(!p)return '<div class="sq-empty-person">＋</div>';
+  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:currentProfiles[p.uid]?.avatar)};
+  return pixelCharacter(av);
+}
+function sqRoomHeader(r){
+  return '<div class="sq-room-bar"><div><small>방 코드</small><b>'+sqText(r.roomId)+'</b><button type="button" id="sqCopyCode">복사</button></div><span>'+Object.keys(r.slots||{}).length+'/'+r.maxPlayers+'명</span><button type="button" id="sqLeave">나가기</button></div>';
+}
+function sqWireHeader(){
+  const copy=$("#sqCopyCode");if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(sqRoomId);sqNotice("방 코드를 복사했어.");}catch{sqNotice("방 코드: "+sqRoomId);}};
+  const leave=$("#sqLeave");if(leave)leave.onclick=sqLeave;
+}
+async function sqLeave(){
+  if(!sqRoomId){sqHome();return;}
+  if(sqRoom?.status==="playing"&&!confirm("게임 중에 나가면 현재 경기가 종료돼. 나갈까?"))return;
+  const id=sqRoomId;sqNotice("퇴장 중…");
+  try{await sqApi().leave(id);localStorage.removeItem(sqStorage());sqHome();}
+  catch(e){sqError(e);}
+}
+function sqRenderRoom(r){
+  if(r.status==="waiting"){
+    sqStopMatch();sqRenderWaiting(r);return;
+  }
+  if(r.status==="aborted"||r.status==="finished"){
+    sqStopMatch();sqRenderResult(r);return;
+  }
+  if(r.status!=="playing"||!r.match)return;
+  if(sqMatchId!==r.match.id){
+    sqStopMatch();sqMatchId=r.match.id;const m=sqMatchId,id=sqRoomId,gen=sqSession;
+    if(sqAmExplainer(r))sqSecretOff=sqApi().listenSecret(id,m,p=>{if(gen===sqSession&&sqMatchId===m){sqSecret=p;sqUpdatePrompt();}},sqError);
+    if(r.match.refereeUid===sqMe())sqInputsOff=sqApi().listenInputs(id,m,()=>sqRequestPump(),sqError);
+  }
+  if(sqView!=="playing")sqBuildArena(r);
+  sqUpdateArena(r);
+}
+function sqRenderWaiting(r){
+  const signature=JSON.stringify([r.hostUid,r.maxPlayers,r.slots,Object.values(r.slots||{}).map(p=>currentProfiles[p.uid]?.avatar)]);if(sqView==="waiting"&&signature===sqRenderKey)return;
+  sqView="waiting";sqRenderKey=signature;
+  const current=sqKey(r),allReady=Array.from({length:r.maxPlayers},(_,i)=>r.slots?.["s"+i]?.ready).every(Boolean),host=r.hostUid===sqMe();
+  sqBody.innerHTML=sqRoomHeader(r)+'<div class="sq-waiting-title"><h3>팀과 역할을 선택해 줘</h3><p>빈 자리를 눌러 이동할 수 있어. 게임 시작 후에는 역할이 고정돼.</p></div><div class="sq-wait-teams" style="--sq-teams:'+r.maxPlayers/2+'">'+Array.from({length:r.maxPlayers/2},(_,i)=>{
+    return '<section class="sq-wait-team sq-'+sqColors[i]+'"><h4>'+sqName(i)+'</h4>'+[0,1].map(j=>{
+      const key="s"+(i*2+j),p=r.slots?.[key],mine=p?.uid===sqMe();
+      return '<button class="sq-seat'+(mine?' sq-mine':'')+'" type="button" data-sq-seat="'+key+'" '+(p&&!mine?'disabled':'')+'><span class="sq-role">'+(j===0?"설명자":"정답자")+'</span><span class="sq-wait-avatar">'+sqPlayerArt(p)+'</span><b>'+sqText(p?.nickname||"빈 자리")+'</b><small>'+(p?(p.ready?"✓ 준비 완료":"대기 중"):"선택하기")+(mine?" · 나":"")+'</small></button>';
+    }).join("")+'</section>';
+  }).join("")+'</div><div class="sq-wait-actions"><button id="sqReady" type="button" class="'+(r.slots[current]?.ready?"sq-active":"")+'">'+(r.slots[current]?.ready?"준비 취소":"준비 완료")+'</button>'+(host?'<button id="sqStart" type="button" '+(allReady?"":"disabled")+'>⚡ 게임 시작</button>':'<span>방장의 시작을 기다리는 중</span>')+'</div>';
+  if(host&&Object.keys(r.slots||{}).length>=2){
+    const options=Object.entries(r.slots).map(([key,p])=>'<option value="'+key+'">'+sqName(sqIndex(key))+' · '+(Number(key.slice(1))%2===0?"설명자":"정답자")+' · '+sqText(p.nickname)+'</option>').join("");
+    const wrap=document.createElement("div");wrap.className="sq-swap";wrap.innerHTML='<label for="sqSwapA">방장 자리 교환</label><select id="sqSwapA">'+options+'</select><span>↔</span><select id="sqSwapB">'+options+'</select><button type="button" id="sqSwapConfirm">교환</button>';sqBody.querySelector(".sq-wait-actions").before(wrap);
+    $("#sqSwapB").selectedIndex=1;$("#sqSwapConfirm").onclick=()=>sqAct(()=>sqApi().swap(sqRoomId,$("#sqSwapA").value,$("#sqSwapB").value));
+  }
+  sqWireHeader();
+  sqBody.querySelectorAll("[data-sq-seat]").forEach(b=>b.onclick=()=>sqAct(()=>sqApi().select(sqRoomId,b.dataset.sqSeat)));
+  $("#sqReady").onclick=()=>sqAct(()=>sqApi().ready(sqRoomId));
+  if($("#sqStart"))$("#sqStart").onclick=()=>sqAct(()=>sqApi().start(sqRoomId));
+}
+async function sqAct(fn){if(sqSending)return;sqSending=true;sqNotice();try{await fn();}catch(e){sqError(e);}finally{sqSending=false;}}
+function sqAvatarPose(container,p,sitting){
+  if(!p)return;
+  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:currentProfiles[p.uid]?.avatar)};
+  forestAvatar(container,av);
+  const rig=container._forestRig;if(!rig)return;
+  // Reuse the plaza's component rig. Leg segments bend/inset, and the
+  // whole torso drops toward the cushion or knees without discarding gear.
+  rig.body.setAttribute("transform",sitting?"translate(0 140)":"translate(0 200)");
+  if(rig.steps){
+    rig.idle.setAttribute("display","none");rig.steps.removeAttribute("display");
+    const sign=sitting?1:-1,scale=sitting?".60":".40",hip=rig.hip;
+    rig.left.setAttribute("transform","translate(900 "+hip+") rotate("+(sign*27)+") scale(1 "+scale+") translate(-900 "+(-hip)+")");
+    rig.right.setAttribute("transform","translate(1148 "+hip+") rotate("+(-sign*27)+") scale(1 "+scale+") translate(-1148 "+(-hip)+")");
+  }else rig.body.setAttribute("transform","translate(0 190) translate(1024 1900) scale(1 .90) translate(-1024 -1900)");
+}
+function sqBuildArena(r){
+  sqView="playing";sqRenderKey="";sqEventSeq=0;sqLogSign="";sqLastAck="";
+  const explain=sqAmExplainer(r),myTeam=sqIndex(sqKey(r));
+  sqBody.innerHTML=sqRoomHeader(r)+'<div class="sq-game-heading"><div><span id="sqRound" class="sq-round">1번째 문제</span><b id="sqRoleLabel">'+sqName(myTeam)+' · '+(explain?"설명자":"정답자")+'</b></div><span class="sq-target">15점 선취</span></div><div id="sqPrompt" class="sq-prompt"></div><div class="sq-arena-wrap"><div class="sq-arena" style="--sq-teams:'+r.maxPlayers/2+'">'+Array.from({length:r.maxPlayers/2},(_,i)=>{
+    const a=r.slots["s"+(i*2)],b=r.slots["s"+(i*2+1)],mine=i===myTeam;
+    return '<article class="sq-tower sq-'+sqColors[i]+(mine?" sq-my-tower":"")+'" data-tower="'+i+'"><div class="sq-bubble" data-sq-bubble="'+i+'">…</div><div class="sq-seat-name">'+sqText(a.nickname)+'</div><div class="sq-stage-avatar sq-explainer" data-sq-pose="s'+(i*2)+'"><div class="sq-sprite"></div><div class="sq-cushion"></div></div><div class="sq-pill"><div class="sq-pillar-segments">'+Array.from({length:15},(_,j)=>'<span data-segment="'+(15-j)+'"></span>').join("")+'</div><div class="sq-scorecard"><b>'+sqName(i)+'</b><strong data-sq-score="'+i+'">0</strong><small>/ 15</small><small data-sq-stat="'+i+'">정답 0 · 감점 0</small></div></div><span class="sq-falling-star" aria-hidden="true">★</span><div class="sq-stage-avatar sq-guesser" data-sq-pose="s'+(i*2+1)+'"><div class="sq-sprite"></div><div class="sq-bucket" aria-hidden="true"><span class="sq-bucket-stars"></span></div></div><div class="sq-seat-name">'+sqText(b.nickname)+'</div><small class="sq-guess-role">정답자'+(b.uid===sqMe()?" · 나":"")+'</small></article>';
+  }).join("")+'</div></div><p id="sqRoundEvent" class="sq-event" role="status"></p><section class="sq-chatbox"><h3>💬 전체 설명</h3><div id="sqLog" class="sq-log" aria-live="polite"></div></section><form id="sqForm"><label for="sqInput">'+(explain?"설명 입력 · 모든 팀에게 공개":"정답 입력 · 다른 팀에는 비공개")+'</label><div><input id="sqInput" maxlength="120" autocomplete="off" placeholder="'+(explain?"제시어 글자를 쓰지 않고 설명해 줘!":"정답을 입력해 줘!")+'"><button id="sqSend" type="submit">'+(explain?"설명 보내기":"정답 제출")+'</button></div></form><p id="sqFeedback" role="status" class="sq-feedback"></p>';
+  sqBody.querySelectorAll("[data-sq-pose]").forEach(n=>sqAvatarPose(n,r.slots[n.dataset.sqPose],Number(n.dataset.sqPose.slice(1))%2===0));
+  sqWireHeader();$("#sqForm").onsubmit=sqSubmit;
+}
+function sqUpdatePrompt(){
+  if(sqView!=="playing"||!sqRoom?.match)return;
+  const p=$("#sqPrompt"),m=sqRoom.match;
+  let text,klass;
+  if(!sqAmExplainer(sqRoom)){text=m.readyRound===m.round?"설명자들의 힌트를 보고 정답을 맞혀 줘!":"다음 제시어 준비 중…";klass="sq-guess-prompt";}
+  else if(sqSecret?.round===m.round&&m.readyRound===m.round){text='<span>나와 다른 설명자만 보는 제시어</span><strong>'+sqText(sqSecret.word)+'</strong><small>금지 글자: '+sqText([...new Set([...sqSecret.word.replace(/\s/g,"")])].join(" · "))+'</small>';klass="sq-explain-prompt";}
+  else{text="제시어 준비 중…";klass="sq-guess-prompt";}
+  if(p&&p.innerHTML!==text){p.innerHTML=text;p.className="sq-prompt "+klass;}
+  sqUpdateInput();
+}
+function sqUpdateInput(){
+  if(sqView!=="playing")return;
+  const m=sqRoom?.match,valid=sqRoom?.status==="playing"&&m?.round===m?.readyRound&&(!sqAmExplainer(sqRoom)||sqSecret?.round===m?.round);
+  const input=$("#sqInput"),send=$("#sqSend");if(!input||!send)return;
+  input.disabled=!valid;send.disabled=!valid||sqSending||!!sqPending;
+}
+function sqUpdateArena(r){
+  const m=r.match;$("#sqRound").textContent=m.round+"번째 문제";
+  const ack=m.acks?.[sqMe()];
+  if(ack&&ack.id!==sqLastAck){sqLastAck=ack.id;if(sqPending===ack.id)sqPending=null;const messages={hint:"설명을 보냈어!",correct:"정답! +1점",wrong:"오답! -1점",forbidden:"금지 글자 사용! -1점 (설명은 공개하지 않았어.)",stale:"이미 다른 팀이 맞혔어. 새 문제를 풀어 줘.",invalid:"올바른 내용을 입력해 줘."};$("#sqFeedback").textContent=messages[ack.type]||"";}
+  sqBody.querySelectorAll("[data-tower]").forEach(n=>{
+    const i=Number(n.dataset.tower),team="t"+i,s=m.stats?.[team]||{score:0,correct:0,penalties:0},hint=m.hints?.[team];
+    const bubble=n.querySelector(".sq-bubble"),text=hint?.round===m.round?hint.text:"…";
+    if(bubble.textContent!==text)bubble.textContent=text;
+    n.querySelector("[data-sq-score]").textContent=s.score;
+    n.querySelector("[data-sq-stat]").textContent="정답 "+s.correct+" · 감점 "+s.penalties;
+    n.querySelectorAll("[data-segment]").forEach(el=>el.classList.toggle("filled",Number(el.dataset.segment)<=s.score));
+    n.classList.toggle("sq-matchpoint",s.score===14);
+    const stars=n.querySelector(".sq-bucket-stars"),starText="★".repeat(Math.min(s.score,15));if(stars.textContent!==starText)stars.textContent=starText;
+  });
+  const e=m.event;
+  if(e&&e.seq!==sqEventSeq){
+    sqEventSeq=e.seq;const i=Number(e.team.slice(1)),n=sqBody.querySelector('[data-tower="'+i+'"]'),msg=$("#sqRoundEvent");
+    if(e.type==="correct"){msg.textContent=sqName(i)+' 정답! "'+e.answer+'" · +1점';sqAnimate(n,"sq-hit");$("#sqInput").value="";}
+    else if(e.type==="wrong"||e.type==="forbidden"){msg.textContent=sqName(i)+(e.type==="wrong"?" 오답":" 금지 글자 사용")+" · -1점";sqAnimate(n,e.type==="forbidden"?"sq-forbidden":"sq-miss");}
+  }
+  const log=Object.values(m.log||{}).filter(h=>h.round===m.round).sort((a,b)=>a.seq-b.seq);
+  const sign=JSON.stringify(log);if(sign!==sqLogSign){
+    sqLogSign=sign;const node=$("#sqLog");node.innerHTML=log.length?log.map(h=>'<div class="sq-log-line sq-'+sqColors[Number(h.team.slice(1))]+'"><b>'+sqName(Number(h.team.slice(1)))+'</b><span>'+sqText(h.text)+'</span></div>').join(""):'<span class="sq-muted">새 문제의 첫 설명을 기다리는 중…</span>';node.scrollTop=node.scrollHeight;
+  }
+  sqUpdatePrompt();
+}
+function sqAnimate(n,c){if(!n)return;n.classList.remove("sq-hit","sq-miss","sq-forbidden");void n.offsetWidth;n.classList.add(c);setTimeout(()=>n.classList.remove(c),950);}
+async function sqSubmit(event){
+  event.preventDefault();const r=sqRoom,m=r?.match,input=$("#sqInput");
+  if(!m||!input||sqPending||sqSending||m.readyRound!==m.round)return;
+  const text=input.value.trim();if(!text)return;sqSending=true;sqUpdateInput();
+  const round=m.round,id=sqRoomId;
+  try{
+    const cmd=await sqApi().submit(id,m.id,round,sqAmExplainer(r)?"explain":"guess",text);
+    if(sqRoomId!==id||sqView!=="playing")return;
+    // A fast referee may acknowledge before set() resolves.
+    if(sqRoom.match?.acks?.[sqMe()]?.id!==cmd)sqPending=cmd;
+    input.value="";if(sqPending)$("#sqFeedback").textContent="판정 중…";
+  }catch(e){if(sqRoom?.match?.round!==round)sqNotice("다른 팀이 먼저 맞혔어. 다음 문제를 풀어 줘.");else sqError(e);}
+  finally{sqSending=false;sqUpdateInput();if(input.isConnected&&!input.disabled)input.focus();}
+}
+function sqRequestPump(){
+  if(!sqRoomId||sqRoom?.status!=="playing"||sqRoom.match?.refereeUid!==sqMe())return;
+  sqPumpAgain=true;if(sqPumpBusy)return;
+  const id=sqRoomId,m=sqRoom.match.id,gen=sqSession;
+  sqPumpBusy=true;
+  (async()=>{while(sqPumpAgain&&gen===sqSession&&sqRoom?.status==="playing"){sqPumpAgain=false;await sqApi().process(id,m,sqWordPool);}})().catch(sqError).finally(()=>{sqPumpBusy=false;if(sqPumpAgain&&sqRoom?.status==="playing")setTimeout(sqRequestPump,100);});
+}
+function sqRenderResult(r){
+  const m=r.match,signature=JSON.stringify([r.status,r.slots,r.hostUid,m?.winner]);if(sqView==="result"&&signature===sqRenderKey)return;
+  sqView="result";sqRenderKey=signature;
+  const winner=m?.winner,st=Object.entries(m?.stats||{}).sort((a,b)=>b[1].score-a[1].score||b[1].correct-a[1].correct);
+  const winningIndex=winner?Number(winner.slice(1)):-1;
+  sqBody.innerHTML=sqRoomHeader(r)+'<div class="sq-result"><div class="sq-trophy">'+(r.status==="finished"?"🏆":"⏸")+'</div><h3>'+(r.status==="finished"?sqName(winningIndex)+" 우승!":"경기가 종료되었어.")+'</h3>'+(r.status==="finished"?'<p>15점을 가장 먼저 획득했어!</p><div class="sq-winners">'+[0,1].map(j=>{const key="s"+(winningIndex*2+j),p=r.slots[key];return '<div><div class="sq-win-avatar">'+sqPlayerArt(p)+(j===1?'<span class="sq-bucket"><span class="sq-bucket-stars">★★★★★</span></span>':'')+'</div><b>'+sqText(p?.nickname||"길드원")+'</b></div>';}).join("")+'</div>':'<p>누군가 경기를 떠났어.</p>')+'<div class="sq-result-table">'+st.map(([k,v],rank)=>'<div><b>'+ (rank+1)+' · '+sqName(Number(k.slice(1)))+'</b><span>'+v.score+'점</span><small>정답 '+v.correct+' · 감점 '+v.penalties+'</small></div>').join("")+'</div><p class="sq-muted">플레이 시간 '+Math.max(0,Math.floor(((m?.endedAt||Date.now())-(m?.startedAt||Date.now()))/1000))+'초</p>'+(r.hostUid===sqMe()?'<button type="button" id="sqRematch">↻ 같은 팀으로 다시 하기</button>':'<p class="sq-muted">방장의 재경기를 기다리는 중</p>')+'</div>';
+  sqWireHeader();if($("#sqRematch"))$("#sqRematch").onclick=()=>sqAct(()=>sqApi().rematch(sqRoomId));
+}
+$("#sqClose").onclick=()=>{if(sqRoom?.status==="playing"){sqNotice("게임이 진행 중이야. 창을 닫으려면 나가기를 눌러 줘.");return;}sqDialog.close();};
+sqDialog.addEventListener("cancel",e=>{if(sqRoom?.status==="playing"){e.preventDefault();sqNotice("게임 중에는 나가기로 종료해 줘.");}});
+sqDialog.addEventListener("close",()=>sqStopAll());
+window.addEventListener("guild-firebase-ready",()=>{if(sqDialog.open&&sqView==="home")sqOpen();});
+setInterval(()=>{if(sqDialog.open&&sqRoom?.status==="playing"&&sqRoom.match?.refereeUid===sqMe())sqRequestPump();},1800);
 
 requestAnimationFrame(forestFrame);
 if(window.guildFirebase)connectGuildFirebase();

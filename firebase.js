@@ -601,6 +601,192 @@ function economyClaim(state, day) {
   return { ...state, coins: state.coins + reward, lastClaimDay: day, streak };
 }
 
+
+/* GANGMINI 9.2 speed quiz. Actual prompts and private guesses live outside
+   the public room. One explainer arbitrates; RTDB transactions serialize
+   state changes, including the single winning answer for each round. */
+const sqSlotKeys=Array.from({length:10},(_,i)=>"s"+i);
+const sqRoomRef=id=>ref(db,"speedQuizRooms/"+cleanRoomId(id));
+const sqSecretRef=(id,match)=>ref(db,"speedQuizSecrets/"+cleanRoomId(id)+"/"+sqSafeId(match));
+const sqInputRef=(id,match)=>ref(db,"speedQuizInputs/"+cleanRoomId(id)+"/"+sqSafeId(match));
+function sqSafeId(id){if(!/^[A-Za-z0-9_-]{1,80}$/.test(String(id)))throw Error("게임 ID가 올바르지 않아.");return String(id);}
+const sqSlot=(r,uid)=>sqSlotKeys.find(k=>r?.slots?.[k]?.uid===uid);
+const sqTeam=k=>Math.floor(Number(k?.slice(1))/2);
+const sqRole=k=>Number(k?.slice(1))%2===0?"explain":"guess";
+const sqNow=()=>Date.now()+serverOffset;
+const sqId=()=>crypto.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now();
+function sqNewMatch(r,id,at){
+  const stats={};for(let i=0;i<r.maxPlayers/2;i++)stats["t"+i]={score:0,correct:0,penalties:0};
+  return {id,refereeUid:r.slots.s0.uid,round:1,readyRound:0,startedAt:at,stats,seq:0};
+}
+const sqNormalized=t=>String(t??"").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}\p{C}]/gu,"");
+function sqContainsLetter(text,word){
+  const clean=sqNormalized(text),letters=[...new Set([...sqNormalized(word)])];
+  return letters.some(letter=>clean.includes(letter));
+}
+function sqApplyCommand(room,command,slotKey,word,at){
+  const m=room?.match;
+  if(room?.status!=="playing"||!m||!command||!slotKey||room.slots[slotKey]?.uid!==command.uid)return;
+  // Acknowledging a command and changing the score happen in one transaction.
+  const prev=m.acks?.[command.uid];if(prev?.id===command.id)return;
+  const match={...m,acks:{...m.acks},stats:{...m.stats}};
+  const next={...room,match,updatedAt:at};
+  const team="t"+sqTeam(slotKey),role=sqRole(slotKey);
+  const ack=(type)=>{match.acks[command.uid]={id:command.id,type,round:m.round};};
+  if(command.round!==m.round||m.readyRound!==m.round||!word){ack("stale");return next;}
+  const text=cleanMessage(command.text);
+  if(!text||!sqNormalized(text)||command.kind!==role){ack("invalid");return next;}
+  const s={...match.stats[team]},event={team,round:m.round,uid:command.uid,seq:(m.seq||0)+1,at};
+  match.seq=event.seq;
+  if(role==="explain"){
+    if(sqContainsLetter(text,word)){
+      s.penalties++;s.score=Math.max(0,s.score-1);match.stats[team]=s;
+      match.event={...event,type:"forbidden"};ack("forbidden");return next;
+    }
+    const hint={text,team,uid:command.uid,round:m.round,at,seq:event.seq};
+    match.hints={...m.hints,[team]:hint};
+    match.log={...m.log,["h"+event.seq]:hint};
+    for(const key of Object.keys(match.log).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).slice(0,-28))delete match.log[key];
+    match.event={...event,type:"hint"};ack("hint");return next;
+  }
+  if(sqNormalized(text)!==sqNormalized(word)){
+    s.penalties++;s.score=Math.max(0,s.score-1);match.stats[team]=s;
+    match.event={...event,type:"wrong"};ack("wrong");return next;
+  }
+  s.correct++;s.score++;match.stats[team]=s;match.event={...event,type:"correct",answer:word};ack("correct");
+  if(s.score>=15){next.status="finished";match.winner=team;match.endedAt=at;}
+  else{match.round=m.round+1;match.readyRound=0;delete match.hints;delete match.log;}
+  return next;
+}
+function sqCreateService(uid,nicknameFn){
+  const trans=async(loc,fn)=>{await get(loc);return runTransaction(loc,fn,{applyLocally:false});};
+  const fail=(r,text)=>{if(!r.committed)throw Error(text);return r.snapshot.val();};
+  async function create(maxPlayers){
+    if(![4,6,8,10].includes(maxPlayers))throw Error("참가 인원을 선택해 줘.");
+    for(let i=0;i<8;i++){
+      const id=createRoomCode(),at=serverTimestamp();
+      const r=await trans(sqRoomRef(id),old=>old?undefined:{roomId:id,hostUid:uid,maxPlayers,status:"waiting",createdAt:at,updatedAt:at,slots:{s0:{uid,nickname:nicknameFn(),ready:false}}});
+      if(r.committed)return id;
+    }
+    throw Error("방 코드 생성에 실패했어.");
+  }
+  async function join(raw){
+    const id=cleanRoomId(raw);
+    const initial=(await get(sqRoomRef(id))).val();if(sqSlot(initial,uid))return id;
+    const r=await trans(sqRoomRef(id),room=>{
+      if(!room)return;
+      if(sqSlot(room,uid))return room;
+      if(room.status!=="waiting")return;
+      const free=sqSlotKeys.slice(0,room.maxPlayers).find(k=>!room.slots?.[k]);if(!free)return;
+      return {...room,slots:{...room.slots,[free]:{uid,nickname:nicknameFn(),ready:false}},updatedAt:serverTimestamp()};
+    });
+    fail(r,"방이 없거나 정원이 찼거나 이미 게임 중이야.");return id;
+  }
+  async function select(id,key){
+    const r=await trans(sqRoomRef(id),room=>{
+      const old=sqSlot(room,uid);if(!old||room.status!=="waiting"||!sqSlotKeys.slice(0,room.maxPlayers).includes(key))return;
+      if(old===key)return room;
+      if(room.slots[key])return;
+      const slots={...room.slots,[key]:{...room.slots[old],ready:false}};delete slots[old];
+      return {...room,slots,updatedAt:serverTimestamp()};
+    });fail(r,"이미 선택된 자리거나 방 상태가 바뀌었어.");
+  }
+  async function swap(id,a,b){
+    const r=await trans(sqRoomRef(id),room=>{
+      if(room?.hostUid!==uid||room.status!=="waiting"||a===b||!sqSlotKeys.slice(0,room.maxPlayers).includes(a)||!sqSlotKeys.slice(0,room.maxPlayers).includes(b)||!room.slots[a]||!room.slots[b])return;
+      const slots={...room.slots,[a]:{...room.slots[b],ready:false},[b]:{...room.slots[a],ready:false}};
+      return {...room,slots,updatedAt:serverTimestamp()};
+    });fail(r,"방장만 두 참가자의 자리를 바꿀 수 있어.");
+  }
+  async function ready(id){
+    const r=await trans(sqRoomRef(id),room=>{
+      const key=sqSlot(room,uid);if(!key||room.status!=="waiting")return;
+      return {...room,slots:{...room.slots,[key]:{...room.slots[key],ready:!room.slots[key].ready}},updatedAt:serverTimestamp()};
+    });fail(r,"준비 상태를 변경할 수 없어.");
+  }
+  async function start(id){
+    const matchId=sqId(),at=serverTimestamp();
+    const r=await trans(sqRoomRef(id),room=>{
+      if(room?.hostUid!==uid||room.status!=="waiting"||!sqSlotKeys.slice(0,room.maxPlayers).every(k=>room.slots?.[k]?.ready))return;
+      return {...room,status:"playing",match:sqNewMatch(room,matchId,at),updatedAt:at};
+    });fail(r,"모든 자리에 길드원이 입장하고 준비해야 시작할 수 있어.");
+  }
+  async function leave(id){
+    const loc=sqRoomRef(id);const r=await trans(loc,room=>{
+      const key=sqSlot(room,uid);if(!key)return;
+      if(room.status==="playing")return {...room,status:"aborted",updatedAt:serverTimestamp()};
+      const slots={...room.slots};delete slots[key];
+      const members=Object.values(slots);if(!members.length)return null;
+      return {...room,slots,hostUid:room.hostUid===uid?members[0].uid:room.hostUid,updatedAt:serverTimestamp()};
+    });
+    if(!r.committed&&sqSlot(r.snapshot.val(),uid))throw Error("퇴장에 실패했어. 다시 시도해 줘.");
+    if(r.committed&&r.snapshot.val()?.status==="aborted"&&sqSlot(r.snapshot.val(),uid))await leave(id);
+  }
+  async function rematch(id){
+    const r=await trans(sqRoomRef(id),room=>{
+      if(room?.hostUid!==uid||!["finished","aborted"].includes(room.status))return;
+      const slots=Object.fromEntries(Object.entries(room.slots||{}).map(([key,p])=>[key,{...p,ready:false}]));
+      const next={...room,slots,status:"waiting",updatedAt:serverTimestamp()};delete next.match;return next;
+    });fail(r,"방장만 다시 대기실로 이동할 수 있어.");
+  }
+  async function submit(id,matchId,round,kind,text){
+    const loc=sqInputRef(id,matchId),mine=ref(db,"speedQuizInputs/"+cleanRoomId(id)+"/"+sqSafeId(matchId)+"/"+uid);
+    text=cleanMessage(text).slice(0,120);
+    if(!text||!sqNormalized(text))throw Error("내용을 입력해 줘.");
+    if((await get(mine)).exists())throw Error("이전 입력을 처리 중이야. 잠시 기다려 줘.");
+    const command={id:sqId(),uid,round,kind,text,at:serverTimestamp()};
+    await set(mine,command);return command.id;
+  }
+  // The designated explainer alone is authorized to create the prompt and
+  // read private input. No answer is present in the public room until solved.
+  async function prepare(id,matchId,pool){
+    const loc=sqRoomRef(id),room=(await get(loc)).val(),m=room?.match;
+    if(room?.status!=="playing"||m?.id!==matchId||m.refereeUid!==uid)return null;
+    const round=m.round,secret=sqSecretRef(id,matchId);
+    if(m.readyRound===round)return (await get(secret)).val();
+    const seeded=crypto.getRandomValues(new Uint32Array(1))[0];
+    const result=await trans(secret,old=>{
+      if(old?.round>=round)return;
+      const used={...(old?.used||{})};
+      let available=pool.map((word,i)=>({word,i})).filter(x=>!used["w"+x.i]);
+      if(!available.length){for(const key of Object.keys(used))delete used[key];available=pool.map((word,i)=>({word,i})).filter(x=>x.word!==old?.word);}
+      const q=available[seeded%available.length];if(!q)return;
+      used["w"+q.i]=true;return {round,word:q.word,used};
+    });
+    const prompt=result.snapshot.val();
+    if(prompt?.round!==round||!prompt.word)return null;
+    await trans(loc,r=>r?.status==="playing"&&r.match?.id===matchId&&r.match.refereeUid===uid&&r.match.round===round&&r.match.readyRound!==round?{...r,match:{...r.match,readyRound:round},updatedAt:serverTimestamp()}:undefined);
+    return prompt;
+  }
+  async function process(id,matchId,pool){
+    const loc=sqRoomRef(id),room=(await get(loc)).val();
+    if(room?.status!=="playing"||room.match?.id!==matchId||room.match.refereeUid!==uid)return;
+    const prompt=await prepare(id,matchId,pool);if(!prompt)return;
+    const inputs=sqInputRef(id,matchId),entries=Object.entries((await get(inputs)).val()||{}).sort((a,b)=>(a[1].at||0)-(b[1].at||0)||String(a[1].id).localeCompare(String(b[1].id)));
+    for(const [member,c] of entries){
+      // The transaction callback can run repeatedly. An ack prevents double
+      // charging if the referee disconnects after committing but before cleanup.
+      const result=await trans(loc,r=>{
+        if(r?.match?.id!==matchId||r.match.refereeUid!==uid||r.status!=="playing")return;
+        const key=sqSlot(r,member);if(!key||member!==c.uid)return;
+        // Do not apply new-round submissions with the previous prompt.
+        if(c.round===r.match.round&&r.match.readyRound===r.match.round&&prompt.round!==r.match.round)return;
+        return sqApplyCommand(r,c,key,prompt.round===r.match.round?prompt.word:null,serverTimestamp());
+      });
+      const state=result.snapshot.val(),ack=state?.match?.acks?.[member];
+      if(ack?.id===c.id||state?.status!=="playing"||state?.match?.id!==matchId||!sqSlot(state,member)){
+        const child=ref(db,"speedQuizInputs/"+cleanRoomId(id)+"/"+sqSafeId(matchId)+"/"+member);
+        await trans(child,v=>v?.id===c.id?null:undefined);
+      }
+    }
+  }
+  return {create,join,select,swap,ready,start,leave,rematch,submit,process,
+    listenRooms:(fn,err)=>onValue(ref(db,"speedQuizRooms"),s=>fn(s.val()||{}),err),
+    listenRoom:(id,fn,err)=>onValue(sqRoomRef(id),s=>fn(s.val()),err),
+    listenSecret:(id,m,fn,err)=>onValue(sqSecretRef(id,m),s=>{const v=s.val();fn(v?{round:v.round,word:v.word}:null)},err),
+    listenInputs:(id,m,fn,err)=>onValue(sqInputRef(id,m),()=>fn(),err)};
+}
+
 /* ===== ANONYMOUS LOGIN ===== */
 
 
@@ -933,6 +1119,7 @@ onAuthStateChanged(auth, async user => {
 
     window.guildFirebase = {
       uid,
+      speedQuiz:sqCreateService(uid,()=>nickname),
       async moveForest(x,y,dir) {
         if(!Number.isFinite(x)||!Number.isFinite(y)) return;
         await update(myPresence,{forest:{x:Math.max(5,Math.min(95,x)),y:Math.max(32,Math.min(94,y)),dir:dir===-1?-1:1}});

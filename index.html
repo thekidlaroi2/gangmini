@@ -8,14 +8,14 @@
 
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
-  <link rel="stylesheet" href="style.css?v=8.5">
+  <link rel="stylesheet" href="style.css?v=9.2">
 </head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v8.5</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v9.2</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -133,7 +133,7 @@
     <section class="games-section" id="games">
       <div class="section-heading">
         <h2>함께 <em>게임하기</em></h2>
-        <span class="section-count">5~12인 실시간 플레이</span>
+        <span class="section-count">실시간 팀 플레이</span>
       </div>
       <div class="game-grid">
         <button class="game-card available" data-game="mafia">
@@ -167,6 +167,12 @@
     <div class="forest-photo-footer"><p>현재 광장에 모인 길드원들의 모습이 담겼어.</p><a id="forestPhotoDownload" class="forest-photo-download" download>사진 저장</a></div>
   </dialog>
 
+  <dialog id="sqDialog" class="sq-dialog" aria-labelledby="sqHeading">
+    <header class="sq-dialog-header"><div><span class="sq-title-kicker">GANGMINI</span><h2 id="sqHeading">⚡ 스피드퀴즈</h2></div><button id="sqClose" type="button" aria-label="스피드퀴즈 닫기">×</button></header>
+    <p id="sqStatus" role="status"></p>
+    <div id="sqBody"></div>
+  </dialog>
+
   <div class="modal-backdrop" id="modal" aria-hidden="true">
     <section class="modal">
       <button class="close" id="closeModal">×</button>
@@ -180,10 +186,10 @@
   </div>
 
    <script src="character.js?v=10"></script>
-<script type="module" src="firebase.js?v=8.5"></script>
-<script type="module" src="app.js?v=8.5"></script>
+<script type="module" src="firebase.js?v=9.2"></script>
+<script type="module" src="app.js?v=9.2"></script>
 <script id="gm-forest-effects">
-/* GANGMINI v8.5 — Living Secret Forest, embedded in index.html. Original village art stays fixed;
+/* GANGMINI v9.2 — Living Secret Forest, embedded in index.html. Original village art stays fixed;
    only water, flame, foliage and atmospheric details move. No network state. */
 (() => {
   "use strict";
@@ -490,8 +496,8 @@
 })();
 
 </script>
-<script src="shop.js?v=8.5" defer></script>
-<script type="module" src="mafia-online.js?v=8.5"></script>
+<script src="shop.js?v=9.2" defer></script>
+<script type="module" src="mafia-online.js?v=9.2"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
