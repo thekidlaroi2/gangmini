@@ -2702,3 +2702,19 @@ body.gm-cozy {
 @keyframes sqTopPop{from{opacity:0;transform:translate(-50%,-6px) scale(.96)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @media(max-width:700px){.sq-tray-rig{width:70%}.sq-tray-wire{height:13px}.sq-tray-impact i{width:5px;height:5px}.sq-correct-popup{padding:8px 11px;gap:5px}.sq-correct-popup small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.sq-tray-hit .sq-tray-rig,.sq-tray-hit .sq-tray-wire,.sq-tray-hit .sq-sprite,.sq-tray-hit .sq-tray-impact,.sq-tray-hit .sq-tray-impact i,.sq-tray-hit .sq-pill,.sq-hit .sq-correct-star,.sq-hit .sq-sprite,.sq-hit .sq-pill,.sq-correct-popup{animation:none!important}.sq-tray-hit .sq-tray-rig{top:17%;opacity:1}.sq-tray-hit .sq-sprite{filter:drop-shadow(0 0 3px #db966e)}.sq-hit .sq-correct-star{opacity:1}}
+
+/* v9.7 · local-only Speed Quiz tester */
+.sq-test-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin:0 0 12px;background:linear-gradient(100deg,#f5edff,#fff6db);border:1px solid #d9c5ec;border-radius:14px}
+.sq-test-card h3{font:400 20px 'Jua','Noto Sans KR',sans-serif;color:#67408e;margin:0 0 4px}
+.sq-test-card p,.sq-test-controls small{display:block;color:#796590;font:500 12px/1.45 'Noto Sans KR',sans-serif;margin:0}
+.gm-cozy #sqTestStart{background:#8764b8;color:#fff;border-color:#b99adb;box-shadow:0 2px #68479c;white-space:nowrap}
+.sq-test-bar{background:#f6eedc;border-color:#e4ce9a;color:#785d2f}
+.sq-test-controls{display:flex;justify-content:space-between;align-items:center;gap:9px;margin:0 0 10px;padding:9px 10px;border:1px dashed #d8c3eb;border-radius:11px;background:#f9f3ff}
+.sq-test-controls b{font:400 17px 'Jua','Noto Sans KR',sans-serif;color:#6b478c}
+.sq-test-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.gm-cozy .sq-test-buttons button{padding:6px 10px;min-height:30px;font-size:13px}
+.gm-cozy #sqTestMine{background:#dff0d9;border-color:#a9ce9d;color:#4d7545;box-shadow:0 2px #b9d4ae}
+.gm-cozy #sqTestOther{background:#ffe4df;border-color:#e3a9a0;color:#994d4b;box-shadow:0 2px #e8bbb3}
+.gm-cozy #sqTestFinal{background:#fff1ce;border-color:#e0c284;color:#956c29;box-shadow:0 2px #e6d0a2}
+.sq-test-result-note{margin:12px 0;color:#806d8d;font-size:12px}
+@media(max-width:700px){.sq-test-card,.sq-test-controls{flex-direction:column;align-items:stretch;gap:7px}.sq-test-card{padding:11px}.sq-test-buttons button{flex:1;white-space:nowrap}.sq-test-controls small{font-size:11px}}

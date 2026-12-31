@@ -1,3 +1,4 @@
+import {createTestGame,prepareTestRound,testGuess,testWord,TEST_UID} from "./speed-quiz-test.mjs?v=9.7";
 
 const $ = selector => document.querySelector(selector);
 
@@ -1786,7 +1787,8 @@ const sqColors=["rose","blue","green","amber","violet"];
 const sqLetters=["A","B","C","D","E"];
 let sqRoomId=null,sqRoom=null,sqListOff=null,sqRoomOff=null,sqSecretOff=null,sqInputsOff=null,sqSecret=null,sqMatchId=null,sqView="",sqRenderKey="",sqEventSeq=0,sqPumpBusy=false,sqPumpAgain=false,sqSession=0,sqSending=false,sqPending=null,sqLogSign="",sqLastAck="";
 const sqApi=()=>window.guildFirebase?.speedQuiz;
-const sqMe=()=>window.guildFirebase?.uid;
+let sqTest=null,sqTestTimer=null;
+const sqMe=()=>sqTest?TEST_UID:window.guildFirebase?.uid;
 const sqKey=room=>Object.keys(room?.slots||{}).find(key=>room.slots[key]?.uid===sqMe());
 const sqName=i=>sqLetters[i]+"팀";
 const sqIndex=key=>Math.floor(Number(key.slice(1))/2);
@@ -1914,12 +1916,12 @@ function sqCorrectPopup(m,finished=false){
   if(!finished)sqPlay("quizCorrect");
   sqPopupTimer=setTimeout(()=>{popup.hidden=true;if(sqRoom?.status==="playing")sqRequestPump();},2000);
 }
-function sqRewardStorage(){return "gangminiSpeedQuizRewards:"+sqMe();}
+function sqRewardStorage(){return "gangminiSpeedQuizRewards:"+window.guildFirebase?.uid;}
 function sqPendingRewards(){
   try{return JSON.parse(localStorage.getItem(sqRewardStorage())||"[]").filter(x=>/^[A-Z0-9]{6}$/.test(x.room)&&/^[A-Za-z0-9_-]{1,80}$/.test(x.match));}catch{return [];}
 }
 function sqRememberReward(room,m){
-  if(!sqMe()||!m?.id)return;
+  if(room==="LOCAL"||!window.guildFirebase?.uid||!m?.id)return;
   try{const list=sqPendingRewards().filter(x=>x.match!==m.id);list.push({room,match:m.id,at:m.startedAt||Date.now()});localStorage.setItem(sqRewardStorage(),JSON.stringify(list.slice(-30)));}catch{}
 }
 function sqForgetReward(match){
@@ -1932,7 +1934,7 @@ function sqRewardPaint(){
   el.classList.toggle("paid",!!state?.done);if(retry)retry.hidden=!state?.error;
 }
 async function sqClaimReward(room,match,quiet=false){
-  if(!sqApi()||sqRewardBusy.has(match)||sqRewardResults.get(match)?.done)return;
+  if(room==="LOCAL"||!sqApi()||sqRewardBusy.has(match)||sqRewardResults.get(match)?.done)return;
   sqRewardBusy.add(match);sqRewardLastTry.set(match,Date.now());if(!quiet){sqRewardResults.set(match,{message:"🪙 코인 보상 지급 중…"});sqRewardPaint();}
   try{
     const done=await sqApi().claimReward(room,match);
@@ -1952,6 +1954,7 @@ function sqStopMatch(){
   sqMatchId=null;sqSecret=null;sqPending=null;sqEventSeq=0;sqLastAck="";sqLogSign="";
 }
 function sqStopAll(){
+  clearTimeout(sqTestTimer);sqTestTimer=null;sqTest=null;
   sqDisposeWaitingChat();clearTimeout(sqPopupTimer);const pop=$("#sqCorrectPopup");if(pop)pop.hidden=true;
   sqSession++;sqListOff?.();sqRoomOff?.();sqListOff=sqRoomOff=null;sqStopMatch();
   sqRoomId=null;sqRoom=null;sqView="";sqRenderKey="";sqSending=false;sqPumpAgain=false;
@@ -1959,6 +1962,7 @@ function sqStopAll(){
 function sqOpen(){
   sqUnlockSound();
   if(!sqDialog.open)sqDialog.showModal();
+  if(sqTest)return;
   if(sqRoomId&&sqRoom){sqRenderRoom(sqRoom);return;}
   if(sqMe()){
     const saved=localStorage.getItem(sqStorage());
@@ -1968,8 +1972,9 @@ function sqOpen(){
 }
 function sqHome(){
   sqStopAll();sqNotice();sqView="home";
-  sqBody.innerHTML='<div class="sq-home-banner"><div class="sq-logo-icon">⚡</div><div><h3>스피드퀴즈</h3><p>설명자와 정답자가 함께 15점을 모아 승리하세요!</p></div></div><div class="sq-home-grid"><section class="sq-home-card"><h3>방 만들기</h3><label for="sqCapacity">참가 인원</label><select id="sqCapacity"><option value="4">4명 · 2팀</option><option value="6">6명 · 3팀</option><option value="8" selected>8명 · 4팀</option><option value="10">10명 · 5팀</option></select><button id="sqCreate" type="button">새로운 방 만들기</button></section><section class="sq-home-card"><h3>방 코드로 참가</h3><label for="sqJoinCode">6자리 방 코드</label><input id="sqJoinCode" maxlength="6" placeholder="예: AB3CDE" autocomplete="off" spellcheck="false"><button id="sqJoin" type="button">입장하기</button></section></div><div class="sq-home-card"><h3>대기 중인 방</h3><div id="sqRoomList"><p>방을 불러오는 중…</p></div></div>';
+  sqBody.innerHTML='<div class="sq-home-banner"><div class="sq-logo-icon">⚡</div><div><h3>스피드퀴즈</h3><p>설명자와 정답자가 함께 15점을 모아 승리하세요!</p></div></div><section class="sq-test-card"><div><h3>혼자 테스트 게임</h3><p>봇과 실제 경기 화면에서 쟁반 낙하와 정답 연출을 체험해 봐. 코인과 랭킹에는 반영되지 않아.</p></div><button type="button" id="sqTestStart">🧪 테스트 게임</button></section><div class="sq-home-grid"><section class="sq-home-card"><h3>방 만들기</h3><label for="sqCapacity">참가 인원</label><select id="sqCapacity"><option value="4">4명 · 2팀</option><option value="6">6명 · 3팀</option><option value="8" selected>8명 · 4팀</option><option value="10">10명 · 5팀</option></select><button id="sqCreate" type="button">새로운 방 만들기</button></section><section class="sq-home-card"><h3>방 코드로 참가</h3><label for="sqJoinCode">6자리 방 코드</label><input id="sqJoinCode" maxlength="6" placeholder="예: AB3CDE" autocomplete="off" spellcheck="false"><button id="sqJoin" type="button">입장하기</button></section></div><div class="sq-home-card"><h3>대기 중인 방</h3><div id="sqRoomList"><p>방을 불러오는 중…</p></div></div>';
   const create=$("#sqCreate"),join=$("#sqJoin"),input=$("#sqJoinCode");
+  $("#sqTestStart").onclick=()=>sqTestStart(Number($("#sqCapacity").value));
   input.oninput=()=>{input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,"");};
   create.onclick=()=>sqHomeAction(create,()=>sqApi().create(Number($("#sqCapacity").value)));
   join.onclick=()=>sqHomeAction(join,()=>sqApi().join(input.value));
@@ -2003,10 +2008,11 @@ function sqEnter(id){
 }
 function sqPlayerArt(p){
   if(!p)return '<div class="sq-empty-person">＋</div>';
-  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:currentProfiles[p.uid]?.avatar)};
+  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:sqTest?p.avatar:currentProfiles[p.uid]?.avatar)};
   return pixelCharacter(av);
 }
 function sqRoomHeader(r){
+  if(r.testMode)return '<div class="sq-room-bar sq-test-bar"><div><b>🧪 테스트 게임</b><small>보상 없음 · 봇 경기</small></div><span>'+r.maxPlayers+'명 · 내가 A팀 정답자</span><button type="button" id="sqLeave">나가기</button></div>';
   return '<div class="sq-room-bar"><div><small>방 코드</small><b>'+sqText(r.roomId)+'</b><button type="button" id="sqCopyCode">복사</button></div><span>'+Object.keys(r.slots||{}).length+'/'+r.maxPlayers+'명</span><button type="button" id="sqLeave">나가기</button></div>';
 }
 function sqWireHeader(){
@@ -2014,6 +2020,7 @@ function sqWireHeader(){
   const leave=$("#sqLeave");if(leave)leave.onclick=sqLeave;
 }
 async function sqLeave(){
+  if(sqTest){sqHome();return;}
   if(!sqRoomId){sqHome();return;}
   if(sqRoom?.status==="playing"&&!confirm("게임 중에 나가면 현재 경기가 종료돼. 나갈까?"))return;
   const id=sqRoomId;sqNotice("퇴장 중…");
@@ -2021,6 +2028,7 @@ async function sqLeave(){
   catch(e){sqError(e);}
 }
 function sqRenderRoom(r){
+  if(r.testMode)return; // Local matches are rendered only by the test controller.
   if(r.status==="waiting"){
     sqStopMatch();sqRenderWaiting(r);return;
   }
@@ -2076,7 +2084,7 @@ function sqRenderWaiting(r){
 async function sqAct(fn){if(sqSending)return;sqSending=true;sqNotice();try{await fn();}catch(e){sqError(e);}finally{sqSending=false;}}
 function sqAvatarPose(container,p,sitting){
   if(!p)return;
-  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:currentProfiles[p.uid]?.avatar)};
+  const av={...avatarDefaults,...(p.uid===sqMe()?avatar:sqTest?p.avatar:currentProfiles[p.uid]?.avatar)};
   forestAvatar(container,av);
   const rig=container._forestRig;if(!rig)return;
   // Reuse the plaza's component rig. Leg segments bend/inset, and the
@@ -2097,6 +2105,7 @@ function sqBuildArena(r){
     const a=r.slots["s"+(i*2)],b=r.slots["s"+(i*2+1)],mine=i===myTeam;
     return '<article class="sq-tower sq-'+sqColors[i]+(mine?" sq-my-tower":"")+'" data-tower="'+i+'"><div class="sq-bubble" data-sq-bubble="'+i+'">…</div><div class="sq-seat-name">'+sqText(a.nickname)+'</div><div class="sq-stage-avatar sq-explainer" data-sq-pose="s'+(i*2)+'"><div class="sq-sprite"></div><div class="sq-cushion"></div>'+sqTrayArt+'</div><div class="sq-pill"><div class="sq-pillar-segments">'+Array.from({length:15},(_,j)=>'<span data-segment="'+(15-j)+'"></span>').join("")+'</div><div class="sq-scorecard"><b>'+sqName(i)+'</b><strong data-sq-score="'+i+'">0</strong><small>/ 15</small><small data-sq-stat="'+i+'">정답 0 · 감점 0</small></div></div><span class="sq-correct-star" aria-hidden="true">★</span><div class="sq-stage-avatar sq-guesser" data-sq-pose="s'+(i*2+1)+'"><div class="sq-sprite"></div>'+sqTrayArt+'</div><div class="sq-seat-name">'+sqText(b.nickname)+'</div><small class="sq-guess-role">정답자'+(b.uid===sqMe()?" · 나":"")+'</small></article>';
   }).join("")+'</div></div><p id="sqRoundEvent" class="sq-event" role="status"></p><section class="sq-chatbox"><h3>💬 전체 경기 채팅</h3><div id="sqLog" class="sq-log" aria-live="polite"></div></section><form id="sqForm"><label for="sqInput">'+(explain?"설명 입력 · 모든 팀에게 공개":"정답 또는 자유 채팅 · 오답 감점 없음")+'</label><div><input id="sqInput" maxlength="120" autocomplete="off" placeholder="'+(explain?"제시어 글자를 쓰지 않고 설명해 줘!":"정답이나 하고 싶은 말을 입력해 줘!")+'"><button id="sqSend" type="submit">'+(explain?"설명 보내기":"보내기")+'</button></div></form><p id="sqFeedback" role="status" class="sq-feedback"></p>';
+  if(r.testMode)sqTestMountControls();
   sqPlay("quizStart");sqBody.querySelectorAll("[data-sq-pose]").forEach(n=>sqAvatarPose(n,r.slots[n.dataset.sqPose],Number(n.dataset.sqPose.slice(1))%2===0));
   sqWireHeader();$("#sqForm").onsubmit=sqSubmit;
 }
@@ -2164,7 +2173,9 @@ function sqAnimate(n,c){
 async function sqSubmit(event){
   event.preventDefault();const r=sqRoom,m=r?.match,input=$("#sqInput");
   if(!m||!input||sqPending||sqSending||m.readyRound!==m.round)return;
-  const text=input.value.trim();if(!text)return;sqSending=true;sqUpdateInput();
+  const text=input.value.trim();if(!text)return;
+  if(sqTest){input.value="";sqTestSubmit("t0",text);if(!input.disabled)input.focus();return;}
+  sqSending=true;sqUpdateInput();
   const round=m.round,id=sqRoomId;
   try{
     const cmd=await sqApi().submit(id,m.id,round,sqAmExplainer(r)?"explain":"guess",text);
@@ -2176,11 +2187,51 @@ async function sqSubmit(event){
   finally{sqSending=false;sqUpdateInput();if(input.isConnected&&!input.disabled)input.focus();}
 }
 function sqRequestPump(){
-  if(!sqRoomId||sqRoom?.status!=="playing"||sqRoom.match?.refereeUid!==sqMe())return;
+  if(sqTest||!sqRoomId||sqRoom?.status!=="playing"||sqRoom.match?.refereeUid!==sqMe())return;
   sqPumpAgain=true;if(sqPumpBusy)return;
   const id=sqRoomId,m=sqRoom.match.id,gen=sqSession;
   sqPumpBusy=true;
   (async()=>{while(sqPumpAgain&&gen===sqSession&&sqRoom?.status==="playing"){sqPumpAgain=false;await sqApi().process(id,m,sqWordPool);}})().catch(sqError).finally(()=>{sqPumpBusy=false;if(sqPumpAgain&&sqRoom?.status==="playing")setTimeout(sqRequestPump,100);});
+}
+/* v9.7: local bots use the real arena, scoring UI, tray effect and result page. */
+function sqTestStart(count=8){
+  if(sqSending)return;
+  if(!sqDialog.open)sqDialog.showModal();
+  sqStopAll();sqNotice();sqUnlockSound();
+  sqTest=createTestGame(count,Date.now(),Math.random,player==="플레이어"?"나":player);
+  sqRoom=sqTest.room;sqMatchId=sqRoom.match.id;
+  prepareTestRound(sqTest);sqBuildArena(sqRoom);sqTestPaint();sqTestScheduleBot();
+}
+function sqTestMountControls(){
+  const ctrl=document.createElement("section");ctrl.className="sq-test-controls";
+  ctrl.innerHTML='<div><b>연출 테스트</b><small>직접 정답을 입력하거나 버튼을 눌러 즉시 확인해 봐.</small></div><div class="sq-test-buttons"><button type="button" id="sqTestMine">우리 팀 정답!</button><button type="button" id="sqTestOther">상대 팀 정답!</button><button type="button" id="sqTestFinal">14점으로</button></div>';
+  sqBody.querySelector(".sq-game-heading").after(ctrl);
+  $("#sqTestMine").onclick=()=>sqTestForce("t0");
+  $("#sqTestOther").onclick=()=>sqTestForce(sqTestOtherTeam());
+  $("#sqTestFinal").onclick=()=>{if(!sqTest||sqRoom.status!=="playing"||sqRoom.match.readyRound!==sqRoom.match.round)return;const t=sqRoom.match.stats.t0;t.score=t.correct=14;sqTestPaint();sqNotice("A팀 14점 · 다음 정답으로 최종 우승 연출을 확인해.");};
+}
+function sqTestOtherTeam(){return "t"+(1+Math.floor(Math.random()*(sqRoom.maxPlayers/2-1)));}
+function sqTestPaint(){
+  if(!sqTest)return;sqUpdateArena(sqRoom);
+  const m=sqRoom.match,ready=sqRoom.status==="playing"&&m.readyRound===m.round;
+  for(const id of ["#sqTestMine","#sqTestOther","#sqTestFinal"]){const el=$(id);if(el)el.disabled=!ready;}
+  if($("#sqTestFinal")&&ready)$("#sqTestFinal").disabled=m.stats.t0.score>=14;
+}
+function sqTestScheduleBot(){
+  clearTimeout(sqTestTimer);const t=sqTest;if(!t||t.room.status!=="playing")return;
+  sqTestTimer=setTimeout(()=>{if(sqTest===t&&sqDialog.open)sqTestForce(sqTestOtherTeam());},14000+Math.random()*5000);
+}
+function sqTestForce(team){if(sqTest)sqTestSubmit(team,testWord(sqTest));}
+function sqTestSubmit(team,text){
+  if(!sqTest)return;const t=sqTest,result=testGuess(t,team,text);
+  if(result==="stale"||result==="invalid")return;
+  sqTestPaint();if(result!=="correct")return;
+  clearTimeout(sqTestTimer);sqNotice();
+  if(t.room.status==="finished"){
+    sqTestTimer=setTimeout(()=>{if(sqTest===t&&sqDialog.open)sqRenderResult(t.room);},1400);
+  }else{
+    sqTestTimer=setTimeout(()=>{if(sqTest!==t||!sqDialog.open)return;prepareTestRound(t);sqTestPaint();sqTestScheduleBot();},2000);
+  }
 }
 function sqRenderResult(r){
   const m=r.match,signature=JSON.stringify([r.status,r.slots,r.hostUid,m?.winner]);if(sqView==="result"&&signature===sqRenderKey)return;
@@ -2189,20 +2240,22 @@ function sqRenderResult(r){
   const winner=m?.winner,st=Object.entries(m?.stats||{}).sort((a,b)=>b[1].score-a[1].score||b[1].correct-a[1].correct);
   const winningIndex=winner?Number(winner.slice(1)):-1;
   sqBody.innerHTML=sqRoomHeader(r)+'<div class="sq-result"><div class="sq-trophy">'+(r.status==="finished"?"🏆":"⏸")+'</div><h3>'+(r.status==="finished"?sqName(winningIndex)+" 우승!":"경기가 종료되었어.")+'</h3>'+(r.status==="finished"?'<p>15점을 가장 먼저 획득했어!</p><div class="sq-winners">'+[0,1].map(j=>{const key="s"+(winningIndex*2+j),p=r.slots[key];return '<div><div class="sq-win-avatar">'+sqPlayerArt(p)+'</div><b>'+sqText(p?.nickname||"길드원")+'</b></div>';}).join("")+'</div>':'<p>누군가 경기를 떠났어.</p>')+'<div class="sq-result-table">'+st.map(([k,v],rank)=>'<div><b>'+ (rank+1)+' · '+sqName(Number(k.slice(1)))+'</b><span>'+v.score+'점</span><small>정답 '+v.correct+' · 감점 '+v.penalties+'</small></div>').join("")+'</div><p class="sq-muted">플레이 시간 '+Math.max(0,Math.floor(((m?.endedAt||Date.now())-(m?.startedAt||Date.now()))/1000))+'초</p>'+(r.hostUid===sqMe()?'<button type="button" id="sqRematch">↻ 같은 팀으로 다시 하기</button>':'<p class="sq-muted">방장의 재경기를 기다리는 중</p>')+'</div>';
-  if(r.status==="finished"){
+  if(r.status==="finished"&&!r.testMode){
     const panel=document.createElement("div");panel.className="sq-reward-panel";panel.innerHTML='<b id="sqRewardStatus" role="status"></b><button id="sqRewardRetry" type="button" hidden>지급 다시 확인</button>';sqBody.querySelector(".sq-result-table").after(panel);
     $("#sqRewardRetry").onclick=()=>sqClaimReward(r.roomId,r.match.id);sqRewardPaint();
   }
-  sqWireHeader();if($("#sqRematch"))$("#sqRematch").onclick=()=>sqAct(()=>sqApi().rematch(sqRoomId));
+  if(r.testMode){const note=document.createElement("p");note.className="sq-test-result-note";note.textContent="테스트 게임 · 코인과 랭킹에 반영되지 않아.";sqBody.querySelector(".sq-result-table").after(note);}
+  sqWireHeader();if($("#sqRematch"))$("#sqRematch").onclick=()=>r.testMode?sqTestStart(r.maxPlayers):sqAct(()=>sqApi().rematch(sqRoomId));
 }
-$("#sqClose").onclick=()=>{if(sqRoom?.status==="playing"){sqNotice("게임이 진행 중이야. 창을 닫으려면 나가기를 눌러 줘.");return;}sqDialog.close();};
-sqDialog.addEventListener("cancel",e=>{if(sqRoom?.status==="playing"){e.preventDefault();sqNotice("게임 중에는 나가기로 종료해 줘.");}});
+$("#sqClose").onclick=()=>{if(!sqTest&&sqRoom?.status==="playing"){sqNotice("게임이 진행 중이야. 창을 닫으려면 나가기를 눌러 줘.");return;}sqDialog.close();};
+sqDialog.addEventListener("cancel",e=>{if(!sqTest&&sqRoom?.status==="playing"){e.preventDefault();sqNotice("게임 중에는 나가기로 종료해 줘.");}});
 sqDialog.addEventListener("close",()=>sqStopAll());
 sqDialog.addEventListener("pointerdown",sqUnlockSound,{passive:true});
 sqDialog.addEventListener("keydown",sqUnlockSound,{passive:true});
 window.addEventListener("guild-firebase-ready",()=>{if(sqDialog.open&&sqView==="home")sqOpen();sqRetryPastRewards();});
 if(sqApi())sqRetryPastRewards();
-setInterval(()=>{if(!sqDialog.open||!sqRoom)return;if(sqRoom.status==="playing"&&sqRoom.match?.refereeUid===sqMe())sqRequestPump();if(sqRoom.status==="finished"&&sqRoom.match?.id&&!sqRewardResults.get(sqRoom.match.id)?.done&&Date.now()-(sqRewardLastTry.get(sqRoom.match.id)||0)>6000)sqClaimReward(sqRoom.roomId,sqRoom.match.id);},1800);
+setInterval(()=>{if(sqTest||!sqDialog.open||!sqRoom)return;if(sqRoom.status==="playing"&&sqRoom.match?.refereeUid===sqMe())sqRequestPump();if(sqRoom.status==="finished"&&sqRoom.match?.id&&!sqRewardResults.get(sqRoom.match.id)?.done&&Date.now()-(sqRewardLastTry.get(sqRoom.match.id)||0)>6000)sqClaimReward(sqRoom.roomId,sqRoom.match.id);},1800);
 
 requestAnimationFrame(forestFrame);
 if(window.guildFirebase)connectGuildFirebase();
+if(new URLSearchParams(location.search).get("sqtest")==="1")queueMicrotask(()=>sqTestStart(8));
