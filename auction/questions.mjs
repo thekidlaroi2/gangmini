@@ -1,4 +1,4 @@
-import {shuffle} from './core.mjs';
+import {shuffle} from './core.mjs?v=9.5';
 // Stable facts only. First choice in the source is correct; every match
 // shuffles choices. These quiz assets are intentionally original.
 const rows=[

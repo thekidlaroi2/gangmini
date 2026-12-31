@@ -1,6 +1,6 @@
 import {db,ref,get,set,update,remove,onValue,push,query,limitToLast,runTransaction,serverTimestamp,auctionNow} from '../firebase.js?v=9.4';
-import {slotKeys,slotOf,teamOf,createGame,publicState,teamState,apply,advance} from './core.mjs';
-import {makeDeck} from './questions.mjs';
+import {slotKeys,slotOf,teamOf,createGame,publicState,teamState,apply,advance} from './core.mjs?v=9.5';
+import {makeDeck} from './questions.mjs?v=9.5';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
 const newId=()=>crypto.randomUUID().replaceAll('-','');
 export async function connect(){
@@ -77,7 +77,7 @@ export async function connect(){
   }finally{busy=false;}
  }
  async function sendChat(id,epoch,c,text){text=String(text).trim().slice(0,180);if(text)await set(push(loc(chatPath(id,epoch,c))),{uid,nickname,text,at:serverTimestamp()});}
- return {uid,nickname,now:auctionNow,create,join,select,ready,start,leave,rematch,command,tick,sendChat,
+ return {uid,nickname,now:auctionNow,listenProfiles:cb=>api.listenProfiles(cb),create,join,select,ready,start,leave,rematch,command,tick,sendChat,
  listenRooms:(cb,e)=>listen('auctionRooms',cb,e),listenRoom:(id,cb,e)=>listen(roomPath(id),cb,e),
  listenTeam:(id,m,t,cb,e)=>listen(teamPath(id,m,t),cb,e),
  listenChat:(id,epoch,c,cb,e)=>onValue(query(loc(chatPath(id,epoch,c)),limitToLast(80)),s=>cb(s.val()||{}),e)};

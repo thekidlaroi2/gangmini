@@ -1,5 +1,5 @@
-import {createGame,publicState,teamState,apply,advance,teamOf} from './core.mjs';
-import {makeDeck} from './questions.mjs';
+import {createGame,publicState,teamState,apply,advance,teamOf} from './core.mjs?v=9.5';
+import {makeDeck} from './questions.mjs?v=9.5';
 export function demo(){
  const uid='demo',nickname='나',names=['나','리오 (봇)','마리 (봇)','루카 (봇)','모찌 (봇)','감자 (봇)'];
  const room={id:'DEMO01',hostUid:uid,maxPlayers:6,status:'playing',createdAt:Date.now(),matchId:'preview',slots:{},teamMap:{}};
@@ -23,7 +23,7 @@ export function demo(){
    }
    if(t.phase==='answer'&&t.endsAt-now<20000){
     const q=s.deck[s.round-1];
-    for(const [who,team] of Object.entries(s.members)){if(who===uid||team!==t.winner||team==='t0'&&t.mode!=='duo'||s.answers?.[who]!==undefined)continue;
+    for(const [who,team] of Object.entries(s.members)){if(who===uid||team!==t.winner||team==='t0'||s.answers?.[who]!==undefined)continue;
      if(s.turn.phase!=='answer')break;
      cmd(who,{kind:'answer',answer:Math.random()<.73?q.answer:(q.answer+1)%q.options.length});changed=true;
     }
@@ -31,7 +31,11 @@ export function demo(){
   }
   if(changed)refresh();
  },250);
- return {uid,nickname,now:()=>Date.now(),demo:true,initialId:room.id,
+ const looks=[{hair:'short',face:'smile',outfit:'suit'},{hair:'crop',face:'cute',outfit:'hoodie'},{hair:'bob',face:'calm',outfit:'sweater'},{hair:'wolf',face:'wink',outfit:'leather'},{hair:'pony',face:'cute',outfit:'shirt'},{hair:'curly',face:'smile',outfit:'tee'}];
+ const profiles={};for(let i=0;i<6;i++)profiles[i===0?uid:'bot'+i]={avatar:looks[i]};
+ try{profiles[uid].avatar={...profiles[uid].avatar,...JSON.parse(localStorage.getItem('guildAvatar')||'{}')};}catch{}
+ return {uid,nickname,now:()=>Date.now(),demo:true,initialId:room.id,listenProfiles:cb=>{queueMicrotask(()=>cb(profiles));return()=>{};},
+
  listenRoom:(id,cb)=>listen('room',cb,room),listenRooms:cb=>{cb({});return()=>{};},listenTeam:(id,m,t,cb)=>listen('team',cb,teamState(s,t)),
  listenChat:(id,e,c,cb)=>{channel=c;return listen('chat',cb,chats[c]||{});},
  command:async(id,m,c)=>{const k='d'+(++seq);apply(s,uid,{...c,id:k},Date.now());refresh();return k;},

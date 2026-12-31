@@ -1,5 +1,7 @@
-import {TEAM_NAMES,TEAM_COLORS,MODES,slotKeys,slotOf,teamOf} from './core.mjs';
-import {paintStage} from './art.mjs';
+import {TEAM_NAMES,TEAM_COLORS,MODES,slotKeys,slotOf,teamOf} from './core.mjs?v=9.5';
+import {paintStage,paintTheatre} from './art.mjs?v=9.5';
+import {createSfx} from './sfx.mjs?v=9.5';
+import {makeSpectacle} from './spectacle.mjs?v=9.5';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fmt=n=>Number(n||0).toLocaleString('ko-KR');
@@ -10,12 +12,14 @@ const section=id=>{for(const k of ['lobby','waiting','game','result'])$(k).hidde
 const status=(id,msg)=>{$(id).textContent=msg||'';};
 const handleError=e=>{const msg=String(e?.message||e);return /permission.denied/i.test(msg)?'Firebase 경매 규칙이 아직 적용되지 않았어. 방장에게 알려 줘.':msg;};
 let api,id,room,team,priv,offRoom,offTeam,offChat,offRooms,hostLoop,chatKey,matchKey,selected=null,phaseKey='',pending='',localBusy=false,lastAck='',channel='team',lastGame='',lastTeam='';
-paintStage($('heroArt'));paintStage($('stageArt'));
+let profiles={},offProfiles,lastTick='',resultSoundKey='';
+const sfx=createSfx($('soundToggle')),spectacle=makeSpectacle(sfx);
+paintStage($('heroArt'));paintTheatre($('stageArt'));
 function report(e){status($('game').hidden?$('waiting').hidden?'lobbyStatus':'waitStatus':'actionStatus',handleError(e));}
 async function run(fn){if(localBusy)return;localBusy=true;try{await fn();}catch(e){report(e);}finally{localBusy=false;}}
 function roomHref(code){const u=new URL(location.href);u.searchParams.set('room',code);history.replaceState(null,'',u);}
 function mount(code){
- offRoom?.();offTeam?.();offChat?.();clearInterval(hostLoop);matchKey=chatKey='';priv=null;pending='';id=code;roomHref(code);
+ offRoom?.();offTeam?.();offChat?.();clearInterval(hostLoop);spectacle.reset();lastTick=resultSoundKey='';matchKey=chatKey='';priv=null;pending='';id=code;roomHref(code);
  offRoom=api.listenRoom(id,updateRoom,e=>report(e));
 }
 function updateRoom(r){
@@ -26,11 +30,11 @@ function updateRoom(r){
   if(matchKey){offTeam?.();offTeam=null;matchKey='';priv=null;clearInterval(hostLoop);}
   section('waiting');renderWaiting();mountChat('all',true);return;
  }
- if(r.status==='finished'){section('result');renderResult();clearInterval(hostLoop);return;}
+ if(r.status==='finished'){section('result');renderResult();if(resultSoundKey!==r.matchId){resultSoundKey=r.matchId;sfx.play('win');}clearInterval(hostLoop);return;}
  if(r.status!=='playing'||!r.game)return;
  section('game');const next=id+'/'+r.matchId+'/'+team;
  if(matchKey!==next){
-  offTeam?.();matchKey=next;priv=null;lastAck='';lastTeam='';lastGame='';phaseKey='';selected=null;pending='';
+  offTeam?.();matchKey=next;spectacle.reset();lastTick='';priv=null;lastAck='';lastTeam='';lastGame='';phaseKey='';selected=null;pending='';
   offTeam=api.listenTeam(id,r.matchId,team,p=>{priv=p||{};const ack=priv.acks?.[api.uid];if(ack&&ack.id!==lastAck){lastAck=ack.id;pending='';status('actionStatus',ack.msg);}renderGame();},report);
   clearInterval(hostLoop);
   if(r.hostUid===api.uid&&!api.demo)hostLoop=setInterval(()=>api.tick(id,r.matchId).catch(report),500);
@@ -38,7 +42,7 @@ function updateRoom(r){
  mountChat(channel==='team'?team:'all',false);renderGame();
 }
 function clearRoom(){
- offRoom?.();offTeam?.();offChat?.();clearInterval(hostLoop);offRoom=offTeam=offChat=null;id=null;room=null;priv=null;matchKey=chatKey='';const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(null,'',u);section('lobby');
+ offRoom?.();offTeam?.();offChat?.();clearInterval(hostLoop);spectacle.reset();offRoom=offTeam=offChat=null;id=null;room=null;priv=null;matchKey=chatKey='';const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(null,'',u);section('lobby');
 }
 function renderWaiting(){
  $('roomCode').textContent=room.id;$('waitCount').textContent=Object.keys(room.slots||{}).length+' / '+room.maxPlayers+'명';
@@ -54,6 +58,7 @@ function mountChat(c,waiting){
 function renderGame(){
  if(!room?.game||room.status!=='playing')return;
  const g=room.game,t=team,me=priv||{},key=g.round+'|'+g.phase+'|'+g.retry,changed=key!==phaseKey;
+ spectacle.render(room,profiles,t);
  if(changed){selected=null;phaseKey=key;pending='';status('actionStatus','');}
  $('gameRoom').textContent=(api.demo?'봇 체험 · ':'방 '+room.id+' · ')+teamName(t)+' 팀';$('roundLabel').textContent=g.round+' / 10 라운드';
  $('phaseLabel').textContent=g.phase==='bid'?'입찰 중':g.phase==='answer'?'문제 풀이':'결과 공개';
@@ -73,14 +78,14 @@ function renderGame(){
  }
  if(g.question){
   $('questionText').textContent=g.question.text;
-  const can=g.phase==='answer'&&g.winner===t&&!g.submissions?.[api.uid]&&!pending;
+  const can=g.phase==='answer'&&g.winner===t&&!Object.keys(g.submissions||{}).length&&!pending;
   $('options').innerHTML=(g.question.options||[]).map((o,i)=>'<button class="option '+(selected===i?'selected ':'')+(g.result?.answer===i?'correct':'')+'" data-answer="'+i+'" '+(!can?'disabled':'')+'>'+(i+1)+'. '+esc(o)+(g.result?.answer===i?' ✓':'')+'</button>').join('');
   $('submitAnswer').hidden=!can;$('submitAnswer').disabled=selected===null||Boolean(pending);
-  $('answerStatus').textContent=g.phase==='bid'?'정답은 아직 비공개 · 재경매 낙찰팀만 답할 수 있어.':g.phase==='reveal'?(g.result?.notice||'')+(g.result?.explanation?' · '+g.result.explanation:''):g.winner!==t?teamName(g.winner)+' 팀이 문제를 풀고 있어.':g.submissions?.[api.uid]?'답안 제출 완료 · 결과 대기':g.mode==='duo'?'두 팀원 모두 정답이어야 성공! 선택은 서로 비공개.':'팀원 중 한 명이 정답을 제출하면 확정돼.';
+  $('answerStatus').textContent=g.phase==='bid'?'정답은 아직 비공개 · 재경매 낙찰팀만 답할 수 있어.':g.phase==='reveal'?(g.result?.notice||'')+(g.result?.explanation?' · '+g.result.explanation:''):g.winner!==t?teamName(g.winner)+' 팀이 문제를 풀고 있어.':Object.keys(g.submissions||{}).length?'팀 답안 제출 완료 · 결과 대기':'두 명 중 먼저 제출한 사람의 답으로 즉시 확정돼.';
  }
  const board=JSON.stringify([g.wallets,g.bids,g.submitted,g.passed,g.winner,g.amount,g.excluded,g.phase,sealed,t]);
- if(board!==lastGame){lastGame=board;$('teamBoard').innerHTML=Object.entries(g.wallets||{}).map(([k,v])=>'<div class="board-row '+(k===t?'isMine':'')+'"><b style="color:'+TEAM_COLORS[teamIndex(k)]+'">'+teamName(k)+' '+(k===t?'(우리)':'')+'</b><span class="team-status">'+(k===g.excluded?'재경매 제외':g.winner===k?'낙찰 '+fmt(g.amount)+'만':g.passed?.[k]?'패스':sealed&&g.submitted?.[k]?'입찰 완료':g.bids?.[k]?fmt(g.bids[k])+'만 입찰':'대기')+'</span><strong>'+fmt(v)+'만</strong></div>').join('');paintStage($('stageArt'),g.winner?teamIndex(g.winner):-1);}
- const memberKey=JSON.stringify([room.slots,t,g.submissions]);if(memberKey!==lastTeam){lastTeam=memberKey;$('myTeamName').textContent=teamName(t);$('myTeamName').style.color=TEAM_COLORS[teamIndex(t)];$('members').innerHTML=Object.entries(room.slots).filter(([k])=>teamOf(k)===t).map(([k,p])=>'<div class="person"><span class="avatar" style="display:grid;place-items:center;color:'+TEAM_COLORS[teamIndex(t)]+'">◆</span><b>'+esc(p.nickname)+(p.uid===api.uid?' (나)':'')+'</b><small>'+(g.submissions?.[p.uid]?'제출 완료':'')+'</small></div>').join('');}
+ if(board!==lastGame){lastGame=board;$('teamBoard').innerHTML=Object.entries(g.wallets||{}).map(([k,v])=>'<div class="board-row '+(k===t?'isMine':'')+'"><b style="color:'+TEAM_COLORS[teamIndex(k)]+'">'+teamName(k)+' '+(k===t?'(우리)':'')+'</b><span class="team-status">'+(k===g.excluded?'재경매 제외':g.winner===k?'낙찰 '+fmt(g.amount)+'만':g.passed?.[k]?'패스':sealed&&g.submitted?.[k]?'입찰 완료':g.bids?.[k]?fmt(g.bids[k])+'만 입찰':'대기')+'</span><strong>'+fmt(v)+'만</strong></div>').join('');}
+ const memberKey=JSON.stringify([room.slots,t,g.submissions,Object.entries(room.slots).filter(([k])=>teamOf(k)===t).map(([k,p])=>profiles[p.uid]?.avatar||null)]);if(memberKey!==lastTeam){lastTeam=memberKey;$('myTeamName').textContent=teamName(t);$('myTeamName').style.color=TEAM_COLORS[teamIndex(t)];$('members').innerHTML=Object.entries(room.slots).filter(([k])=>teamOf(k)===t).map(([k,p])=>'<div class="person"><span class="avatar avatar-real">'+spectacle.avatar(p,k,profiles)+'</span><b>'+esc(p.nickname)+(p.uid===api.uid?' (나)':'')+'</b><small>'+(g.submissions?.[p.uid]?'제출 완료':'')+'</small></div>').join('');}
 }
 function renderResult(){
  const g=room.game,ranking=g?.ranking||[];if(!ranking.length)return;
@@ -109,11 +114,12 @@ $('options').onclick=e=>{const b=e.target.closest('[data-answer]');if(b&&!b.disa
 $('submitAnswer').onclick=()=>{if(selected!==null)command({kind:'answer',answer:selected});};
 for(const form of [$('waitChat'),$('gameChat')])form.onsubmit=e=>{e.preventDefault();const inp=form.querySelector('input'),text=inp.value.trim();if(!text)return;run(async()=>{await api.sendChat(id,String(room.createdAt),form.id==='waitChat'||channel==='all'?'all':team,text);inp.value='';});};
 document.querySelectorAll('[data-channel]').forEach(b=>b.onclick=()=>{channel=b.dataset.channel;document.querySelectorAll('[data-channel]').forEach(n=>n.classList.toggle('active',n===b));$('gameChat').querySelector('input').placeholder=channel==='team'?'팀 채팅':'전체 채팅';mountChat(channel==='team'?team:'all',false);});
-setInterval(()=>{if(room?.status!=='playing'||!api)return;const remaining=Math.max(0,Math.ceil((room.game.endsAt-api.now())/1000));$('timer').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');$('timer').parentElement.classList.toggle('danger',remaining<=5);},150);
+setInterval(()=>{if(room?.status!=='playing'||!api)return;const remaining=Math.max(0,Math.ceil((room.game.endsAt-api.now())/1000));$('timer').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');$('timer').parentElement.classList.toggle('danger',remaining<=5);const tick=phaseKey+'|'+remaining;if(remaining>=1&&remaining<=3&&room.game.phase!=='reveal'&&tick!==lastTick){lastTick=tick;sfx.play('tick');}},150);
 (async()=>{
  try{
   const demoMode=new URLSearchParams(location.search).get('demo')==='1';
-  api=demoMode?(await import('./demo.mjs')).demo():await (await import('./net.mjs')).connect();
+  api=demoMode?(await import('./demo.mjs?v=9.5')).demo():await (await import('./net.mjs?v=9.5')).connect();
+  offProfiles=api.listenProfiles?.(p=>{profiles=p||{};if(room?.status==='playing')renderGame();else if(room?.status==='waiting')renderWaiting();});
   $('connection').textContent=api.nickname+(api.demo?' · 체험 모드':' · 연결됨');$('create').disabled=$('joinBtn').disabled=false;
   if(api.demo){mount(api.initialId);return;}
   status('lobbyStatus','방을 만들거나 참가해 줘.');

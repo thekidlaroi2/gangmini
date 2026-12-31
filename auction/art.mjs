@@ -36,3 +36,25 @@ export function paintStage(canvas,active=-1){
  // Small chandeliers.
  for(const x of [85,W-85]){r(x,0,2,20,'#b68e65');r(x-10,20,22,3,'#9f7657');for(let t=-9;t<=9;t+=9){r(x+t,14,3,6,'#e5c16e');r(x+t,12,3,2,'#ffef9c');}}
 }
+// A pixel theatre backdrop for the live character stage. Avatars are HTML
+// layers above this backdrop, so their names and states remain accessible.
+export function paintTheatre(canvas){
+ const c=canvas.getContext('2d');if(!c)return;
+ const W=canvas.width,H=canvas.height;
+ const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ r(0,0,W,H,'#1d1428');r(0,0,W,167,'#42263f');
+ for(let x=0;x<W;x+=36){r(x,0,2,167,'#5a3551');r(x+4,10,28,126,'#38243c');r(x+6,11,2,125,'#694461');}
+ r(31,12,W-62,9,'#ba8c51');r(40,21,W-80,5,'#68473e');
+ for(let x=16;x<105;x+=10){
+  r(x,19,8,153,x%20===6?'#7b2e4a':'#9a405a');
+  r(W-x-8,19,8,153,x%20===6?'#7b2e4a':'#9a405a');
+ }
+ r(16,165,89,6,'#e3b76e');r(W-105,165,89,6,'#e3b76e');
+ r(108,30,W-216,123,'#2d2038');r(116,38,W-232,104,'#35283f');
+ r(120,43,W-240,21,'#503957');c.fillStyle='#d9ae78';c.textAlign='center';c.font='bold 15px monospace';c.fillText('HUMAN AUCTION',W/2,59);
+ for(let x=132;x<W-132;x+=25){r(x,70,1,71,'#413049');}
+ r(0,172,W,H-172,'#483044');
+ for(let y=180;y<H;y+=14)for(let x=-15;x<W;x+=27)r(x+((y/14|0)%2)*12,y,25,1,'#5b3a50');
+ r(115,157,W-230,20,'#cd9e65');r(109,177,W-218,10,'#825c49');r(103,187,W-206,5,'#4d3040');
+ for(const x of [120,W-120]){r(x,0,2,22,'#ba8e5c');r(x-11,22,24,3,'#9f7657');for(let t=-9;t<=9;t+=9){r(x+t,15,3,6,'#f2c87f');r(x+t,13,3,2,'#fff0a4');}}
+}

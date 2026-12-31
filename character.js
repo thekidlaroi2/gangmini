@@ -1,6 +1,6 @@
 /* GANGMINI | aligned hair variants and color customization */
 window.GangminiCharacter = (() => {
-  const ROOT = "./assets/characters/";
+  const ROOT = new URL("./assets/characters/", document.currentScript?.src || document.baseURI).href;
   const VERSION = "?v=gangmini-expansion-6";
   const SIZE = 2048;
   const defaults = {
