@@ -36,7 +36,6 @@ jobs:
           mkdir -p _site
           cp index.html style.css app.js character.js firebase.js mafia-online.js shop.js speed-quiz-test.mjs _site/
           cp -R assets _site/
-          cp strawberry_bucket.png pink_bonnet.png panda_hood.png mischief.png side_glance.png sleepy.png teary.png nervous.png mischief_wink.png confident.png confused.png wink.png _site/
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
