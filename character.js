@@ -19,7 +19,30 @@ window.GangminiCharacter = (() => {
   for (const item of expansion?.catalog || []) {
     if (options[item.slot] && !options[item.slot].includes(item.value)) options[item.slot].push(item.value);
   }
-  const source = file => expansion?.png?.[file] ? "data:image/png;base64," + expansion.png[file] : ROOT + file + VERSION;
+  // Replacement artwork uploaded by the owner; retain original catalog IDs.
+  const siteRoot = new URL("../../", ROOT).href;
+  const replacement = {
+    "face-smug.png":["mischief.png",544,480,960,640],
+    "face-side_eye.png":["side_glance.png",544,480,960,640],
+    "face-exhausted.png":["sleepy.png",544,480,960,640],
+    "face-frustrated.png":["teary.png",544,480,960,640],
+    "face-nervous.png":["nervous.png",544,480,960,640],
+    "face-mischief.png":["mischief_wink.png",544,480,960,640],
+    "face-raised_brow.png":["confident.png",544,480,960,640],
+    "face-confused.png":["confused.png",544,480,960,640],
+    "face-wink.png":["wink.png",544,480,960,640],
+    "hat-bucket_hat.png":["strawberry_bucket.png",324,-120,1400,1400],
+    "hat-nurse_cap.png":["pink_bonnet.png",280,-100,1488,1488],
+    "hat-kabuto.png":["panda_hood.png",280,-100,1488,1488]
+  };
+  const layerRect = layer => {
+    const r = replacement[layer.file];
+    if(r) return r.slice(1);
+    if(layer.file==="hair-back-low_side_pony-purple.png") return [48,0,SIZE,SIZE];
+    if(layer.file==="hair-front-samurai_knot-purple.png") return [0,-24,SIZE,SIZE];
+    return [0,0,SIZE,SIZE];
+  };
+  const source = file => replacement[file] ? siteRoot + replacement[file][0] + "?v=10.0" : expansion?.png?.[file] ? "data:image/png;base64," + expansion.png[file] : ROOT + file + VERSION;
   const palettes = {hairColor:[["#49305f","딥 퍼플"],["#302c35","블랙"],["#d9a45b","골드"],["#e8d5b4","크림"],["#b56a82","로즈"],["#785039","초콜릿"],["#a66b47","체스트넛"],["#b8a192","애쉬 브라운"],["#cbccd5","실버"],["#728fbd","애쉬 블루"],["#253d63","네이비"],["#3c967e","민트"],["#5c8d49","올리브"],["#b7484d","체리"],["#cc7d4a","코퍼"],["#e498b8","솜사탕"],["#9365c7","라일락"],["#f3ece8","스노우"]],outfitColor:[["#9b7cff","라벤더 / 기본색"],["#4c9ed0","스카이"],["#e16c83","로즈"],["#62bd91","민트"],["#30394f","네이비"],["#e5ddd1","아이보리"],["#eae9ef","화이트"],["#34313b","차콜"],["#ad8664","카멜"],["#8c654e","브라운"],["#cfac59","머스타드"],["#8b9e59","올리브"],["#337c68","포레스트"],["#236b99","코발트"],["#c63e55","체리"],["#75365f","버건디"],["#ef985f","코랄"],["#b5a1df","라일락"]]};
   const hairColors = palettes.hairColor.map(([color])=>color);
   const outfitColors = palettes.outfitColor.map(([color])=>color);
@@ -133,6 +156,7 @@ window.GangminiCharacter = (() => {
     const oc = safeColor(avatar.outfitColor, defaults.outfitColor, outfitColors);
     const fullOutfit = !["hoodie","shirt","sweater"].includes(outfit);
     const silver = hair === "silver";
+    const hood = ["nurse_cap","kabuto"].includes(hat);
     return [
       // Rear hair always goes behind body and clothing.
       { file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
@@ -143,7 +167,7 @@ window.GangminiCharacter = (() => {
       ...(glasses === "none" ? [] : [{ file: "glasses-" + glasses + ".png" }]),
       ...(hat === "none" ? [] : [{ file: "hat-" + hat + ".png" }]),
       ...(face === "ko" ? [{file:"effect-ko.png"}] : [])
-    ];
+    ].filter(layer => !hood || !layer.file.startsWith("hair-"));
   }
   function render(customAvatar = {}, className = "", previewSlot = "") {
     const avatar = { ...defaults, ...customAvatar };
@@ -157,7 +181,7 @@ window.GangminiCharacter = (() => {
         style="display:block;width:100%;height:100%;image-rendering:pixelated;">
         ${layers.map(layer => `
           <image href="${source(layer.file)}"
-            x="0" y="0" width="${SIZE}" height="${SIZE}"
+            x="${layerRect(layer)[0]}" y="${layerRect(layer)[1]}" width="${layerRect(layer)[2]}" height="${layerRect(layer)[3]}"
             preserveAspectRatio="xMidYMid meet"
             style="image-rendering:pixelated;"
             ${layer.color ? `data-gm-file="${layer.file}" data-gm-color="${layer.color}" data-gm-type="${layer.type}"` : ""}
