@@ -116,7 +116,7 @@ const TITLE_CATALOG = Object.freeze([
   Object.freeze({ id: "minigame_master", name: "미니게임 강자", rarity: "영웅", price: 800, color: "#c891ff" }),
   Object.freeze({ id: "legend_pending", name: "준비중...", rarity: "전설", price: null, color: "#ffcf63", locked: true })
 ]);
-const AVATAR_CATALOG = Object.freeze([
+const LEGACY_AVATAR_CATALOG = Object.freeze([
   {
     "id": "hair_crop",
     "slot": "hair",
@@ -548,7 +548,10 @@ const AVATAR_CATALOG = Object.freeze([
     "type": "avatar"
   }
 ].map(item => Object.freeze(item)));
+const AVATAR_CATALOG = Object.freeze([...LEGACY_AVATAR_CATALOG,...(window.GangminiExpansion?.catalog || []).map(item=>Object.freeze(item))]);
 const SHOP_ITEM_IDS = AVATAR_CATALOG.map(item => item.id);
+// New ownership keys are created only when purchased; legacy wallets remain intact.
+const REQUIRED_SHOP_ITEM_IDS = LEGACY_AVATAR_CATALOG.map(item => item.id);
 const SHOP_TITLE_IDS = TITLE_CATALOG.filter(item => !item.locked).map(item => item.id);
 const SHOP_START_COINS = 300;
 const SHOP_DAILY_COINS = 100;
@@ -564,7 +567,7 @@ function newEconomy() {
   return {
     coins: SHOP_START_COINS,
     ownedTitles: Object.fromEntries(SHOP_TITLE_IDS.map(id => [id, false])),
-    ownedItems: Object.fromEntries(SHOP_ITEM_IDS.map(id => [id, false])),
+    ownedItems: Object.fromEntries(REQUIRED_SHOP_ITEM_IDS.map(id => [id, false])),
     equippedTitle: "none",
     lastClaimDay: -1,
     streak: 0
@@ -581,7 +584,7 @@ function economyBuy(state, id) {
 }
 
 function normalizeItems(state) {
-  return {...state, ownedItems: {...state.ownedItems, ...Object.fromEntries(SHOP_ITEM_IDS.map(id => [id,state.ownedItems?.[id] === true]))}};
+  return {...state, ownedItems: {...state.ownedItems, ...Object.fromEntries(REQUIRED_SHOP_ITEM_IDS.map(id => [id,state.ownedItems?.[id] === true]))}};
 }
 function economyBuyAvatar(state,id) {
   const item = AVATAR_CATALOG.find(entry => entry.id === id);
@@ -1089,7 +1092,7 @@ onAuthStateChanged(auth, async user => {
     // Lazy initialization: economy access failures never interrupt chat/login.
     async function ensureMyEconomy() {
       const snapshot = await get(myEconomy);
-      if (snapshot.exists() && SHOP_ITEM_IDS.every(id => typeof snapshot.val().ownedItems?.[id] === "boolean")) return snapshot.val();
+      if (snapshot.exists() && REQUIRED_SHOP_ITEM_IDS.every(id => typeof snapshot.val().ownedItems?.[id] === "boolean")) return snapshot.val();
       const result = await runTransaction(myEconomy,
         state => state === null ? newEconomy() : normalizeItems(state),
         { applyLocally: false });

@@ -15,6 +15,11 @@ window.GangminiCharacter = (() => {
     hat: ["none", "cap", "crown", "cat", "beret", "witch", "rabbit", "headphones"],
     glasses: ["none", "round", "black"]
   };
+  const expansion = window.GangminiExpansion;
+  for (const item of expansion?.catalog || []) {
+    if (options[item.slot] && !options[item.slot].includes(item.value)) options[item.slot].push(item.value);
+  }
+  const source = file => expansion?.png?.[file] ? "data:image/png;base64," + expansion.png[file] : ROOT + file + VERSION;
   const palettes = {hairColor:[["#49305f","딥 퍼플"],["#302c35","블랙"],["#d9a45b","골드"],["#e8d5b4","크림"],["#b56a82","로즈"],["#785039","초콜릿"],["#a66b47","체스트넛"],["#b8a192","애쉬 브라운"],["#cbccd5","실버"],["#728fbd","애쉬 블루"],["#253d63","네이비"],["#3c967e","민트"],["#5c8d49","올리브"],["#b7484d","체리"],["#cc7d4a","코퍼"],["#e498b8","솜사탕"],["#9365c7","라일락"],["#f3ece8","스노우"]],outfitColor:[["#9b7cff","라벤더 / 기본색"],["#4c9ed0","스카이"],["#e16c83","로즈"],["#62bd91","민트"],["#30394f","네이비"],["#e5ddd1","아이보리"],["#eae9ef","화이트"],["#34313b","차콜"],["#ad8664","카멜"],["#8c654e","브라운"],["#cfac59","머스타드"],["#8b9e59","올리브"],["#337c68","포레스트"],["#236b99","코발트"],["#c63e55","체리"],["#75365f","버건디"],["#ef985f","코랄"],["#b5a1df","라일락"]]};
   const hairColors = palettes.hairColor.map(([color])=>color);
   const outfitColors = palettes.outfitColor.map(([color])=>color);
@@ -31,7 +36,7 @@ window.GangminiCharacter = (() => {
         const img = new Image();
         img.onload = () => resolve(img);
         img.onerror = reject;
-        img.src = ROOT + file + VERSION;
+        img.src = source(file);
       });
       images.set(file, promise);
       promise.catch(() => images.delete(file));
@@ -135,7 +140,7 @@ window.GangminiCharacter = (() => {
         role="img" aria-label="GANGMINI 캐릭터"
         style="display:block;width:100%;height:100%;image-rendering:pixelated;">
         ${layers.map(layer => `
-          <image href="${ROOT}${layer.file}${VERSION}"
+          <image href="${source(layer.file)}"
             x="0" y="0" width="${SIZE}" height="${SIZE}"
             preserveAspectRatio="xMidYMid meet"
             style="image-rendering:pixelated;"

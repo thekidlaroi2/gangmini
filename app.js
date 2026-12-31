@@ -1392,7 +1392,7 @@ function forestAvatar(n,av){
   const use=()=>make('use',{href:'#'+id});
   const body=make('g');
   const idle=use();body.append(idle);
-  const fullLength=['robe','dress','trench','sailor','armor'].includes(av.outfit);
+  const fullLength=['robe','dress','trench','sailor','armor','hanbok','kimono','detective_cape','pirate_coat','gothic_tailcoat','pinafore','bard_tunic','raincoat','knight_cape','sailor_peacoat'].includes(av.outfit);
   let steps=null,left=null,right=null,hip=1615;
   if(!fullLength){
     const slice=(suffix,x,y,w,h)=>{

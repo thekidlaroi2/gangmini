@@ -10,7 +10,8 @@
     {id:"minigame_master", name:"미니게임 강자", rarity:"영웅", price:800, color:"#c891ff"},
     {id:"legend_pending", name:"준비중...", rarity:"전설", price:null, color:"#ffcf63", locked:true}
   ];
-  const avatarCatalog = [
+  const expansionCatalog = window.GangminiExpansion?.catalog || [];
+  const avatarCatalog = [...expansionCatalog,
   {
     "id": "hair_crop",
     "slot": "hair",
@@ -455,7 +456,7 @@
   let unsubscribe = null, tab = "shop", errorText = "", notice = "";
   let panel, dialog, observer, ownedSignature=null;
   let page = 0, inventoryFilter = "all", lastLayout = "";
-  const newIds = new Set(["hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
+  const newIds = new Set([...expansionCatalog.map(item=>item.id),"hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
   function layout() {
     const w = window.innerWidth, h = window.innerHeight;
     const cols = w >= 800 ? 4 : w >= 560 ? 3 : 2;
@@ -642,7 +643,7 @@
     return `<article class="gm-item" style="--gm-title-color:${item.color}">
        <div class="gm-item-top"><span class="gm-rarity-wrap"><span class="gm-rarity">${esc(item.rarity)}</span>${newIds.has(item.id)?'<span class="gm-new">NEW</span>':""}</span><span class="gm-owned">${equipped ? "장착 중" : owned ? "보유" : ""}</span></div>
        <div class="gm-item-name">${esc(item.name)}</div>
-       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,...(window.GangminiAvatarShop?.getAvatar() || {}),[item.slot]:item.value})}</div>` : ""}
+       ${premium && window.GangminiCharacter ? `<div class="gm-avatar-preview">${window.GangminiCharacter.render({...window.GangminiCharacter.defaults,...(window.GangminiAvatarShop?.getAvatar() || {}),...(item.slot==="hair"?{hat:"none"}:item.slot==="face"?{hat:"none",glasses:"none"}:{}),[item.slot]:item.value})}</div>` : ""}
        ${!premium ? `<p class="gm-title-preview">${item.locked?"출시 예정":"닉네임 칭호"}</p>` : ""}
        <button data-action="${action}" data-id="${esc(item.id)}" ${disabled ? "disabled" : ""} class="${equipped || owned ? "" : "gm-primary"}">${esc(label)}</button>
       </article>`;
