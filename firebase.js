@@ -624,6 +624,10 @@ function sqContainsLetter(text,word){
   const clean=sqNormalized(text),letters=[...new Set([...sqNormalized(word)])];
   return letters.some(letter=>clean.includes(letter));
 }
+function sqAddLog(match,entry){
+  match.log={...match.log,["h"+entry.seq]:entry};
+  for(const key of Object.keys(match.log).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).slice(0,-100))delete match.log[key];
+}
 function sqApplyCommand(room,command,slotKey,word,at){
   const m=room?.match;
   if(room?.status!=="playing"||!m||!command||!slotKey||room.slots[slotKey]?.uid!==command.uid)return;
@@ -635,7 +639,7 @@ function sqApplyCommand(room,command,slotKey,word,at){
   const ack=(type)=>{match.acks[command.uid]={id:command.id,type,round:m.round};};
   if(command.round!==m.round||m.readyRound!==m.round||!word){ack("stale");return next;}
   const text=cleanMessage(command.text);
-  if(!text||!sqNormalized(text)||command.kind!==role){ack("invalid");return next;}
+  if(!text||command.kind!==role){ack("invalid");return next;}
   const s={...match.stats[team]},event={team,round:m.round,uid:command.uid,seq:(m.seq||0)+1,at};
   match.seq=event.seq;
   if(role==="explain"){
@@ -643,22 +647,22 @@ function sqApplyCommand(room,command,slotKey,word,at){
       s.penalties++;s.score=Math.max(0,s.score-1);match.stats[team]=s;
       match.event={...event,type:"forbidden"};ack("forbidden");return next;
     }
-    const hint={text,team,uid:command.uid,round:m.round,at,seq:event.seq};
+    const hint={text,team,uid:command.uid,round:m.round,at,seq:event.seq,type:"hint"};
     match.hints={...m.hints,[team]:hint};
-    match.log={...m.log,["h"+event.seq]:hint};
-    for(const key of Object.keys(match.log).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).slice(0,-28))delete match.log[key];
-    match.event={...event,type:"hint"};ack("hint");return next;
+    sqAddLog(match,hint);match.event={...event,type:"hint"};ack("hint");return next;
   }
+  // A guesser's non-matching text is ordinary public chat, never a penalty.
   if(sqNormalized(text)!==sqNormalized(word)){
-    s.penalties++;s.score=Math.max(0,s.score-1);match.stats[team]=s;
-    match.event={...event,type:"wrong"};ack("wrong");return next;
+    sqAddLog(match,{...event,type:"talk",text});
+    match.event={...event,type:"talk"};ack("talk");return next;
   }
-  s.correct++;s.score++;match.stats[team]=s;match.event={...event,type:"correct",answer:word};ack("correct");
+  s.correct++;s.score++;match.stats[team]=s;match.event={...event,type:"correct",answer:word};match.lastCorrect=match.event;ack("correct");
+  sqAddLog(match,{...match.event,text:word});
   if(s.score>=15){next.status="finished";match.winner=team;match.endedAt=at;}
-  else{match.round=m.round+1;match.readyRound=0;delete match.hints;delete match.log;}
+  else{match.round=m.round+1;match.readyRound=0;delete match.hints;}
   return next;
 }
-function sqCreateService(uid,nicknameFn){
+function sqCreateService(uid,nicknameFn,ensureWallet){
   const trans=async(loc,fn)=>{await get(loc);return runTransaction(loc,fn,{applyLocally:false});};
   const fail=(r,text)=>{if(!r.committed)throw Error(text);return r.snapshot.val();};
   async function create(maxPlayers){
@@ -712,6 +716,7 @@ function sqCreateService(uid,nicknameFn){
     });fail(r,"모든 자리에 길드원이 입장하고 준비해야 시작할 수 있어.");
   }
   async function leave(id){
+    const finished=(await get(sqRoomRef(id))).val();if(finished?.status==="finished"&&sqSlot(finished,uid))await ensurePayout(id,finished.match.id);
     const loc=sqRoomRef(id);const r=await trans(loc,room=>{
       const key=sqSlot(room,uid);if(!key)return;
       if(room.status==="playing")return {...room,status:"aborted",updatedAt:serverTimestamp()};
@@ -723,6 +728,7 @@ function sqCreateService(uid,nicknameFn){
     if(r.committed&&r.snapshot.val()?.status==="aborted"&&sqSlot(r.snapshot.val(),uid))await leave(id);
   }
   async function rematch(id){
+    const finished=(await get(sqRoomRef(id))).val();if(finished?.status==="finished")await ensurePayout(id,finished.match.id);
     const r=await trans(sqRoomRef(id),room=>{
       if(room?.hostUid!==uid||!["finished","aborted"].includes(room.status))return;
       const slots=Object.fromEntries(Object.entries(room.slots||{}).map(([key,p])=>[key,{...p,ready:false}]));
@@ -732,7 +738,7 @@ function sqCreateService(uid,nicknameFn){
   async function submit(id,matchId,round,kind,text){
     const loc=sqInputRef(id,matchId),mine=ref(db,"speedQuizInputs/"+cleanRoomId(id)+"/"+sqSafeId(matchId)+"/"+uid);
     text=cleanMessage(text).slice(0,120);
-    if(!text||!sqNormalized(text))throw Error("내용을 입력해 줘.");
+    if(!text)throw Error("내용을 입력해 줘.");
     if((await get(mine)).exists())throw Error("이전 입력을 처리 중이야. 잠시 기다려 줘.");
     const command={id:sqId(),uid,round,kind,text,at:serverTimestamp()};
     await set(mine,command);return command.id;
@@ -743,6 +749,7 @@ function sqCreateService(uid,nicknameFn){
     const loc=sqRoomRef(id),room=(await get(loc)).val(),m=room?.match;
     if(room?.status!=="playing"||m?.id!==matchId||m.refereeUid!==uid)return null;
     const round=m.round,secret=sqSecretRef(id,matchId);
+    if(m.readyRound!==round&&m.lastCorrect?.at&&sqNow()<Number(m.lastCorrect.at)+2000)return null;
     if(m.readyRound===round)return (await get(secret)).val();
     const seeded=crypto.getRandomValues(new Uint32Array(1))[0];
     const result=await trans(secret,old=>{
@@ -780,7 +787,39 @@ function sqCreateService(uid,nicknameFn){
       }
     }
   }
-  return {create,join,select,swap,ready,start,leave,rematch,submit,process,
+  function waitingChatRef(id,epoch){return ref(db,"speedQuizRoomChat/"+cleanRoomId(id)+"/"+sqSafeId(String(epoch)));}
+  async function sendWaitingChat(id,epoch,text){
+    const room=(await get(sqRoomRef(id))).val(),key=sqSlot(room,uid);
+    if(room?.status!=="waiting"||!key||String(room.createdAt)!==String(epoch))throw Error("대기방 상태가 바뀌었어.");
+    text=cleanMessage(text);if(!text)return;
+    await set(push(waitingChatRef(id,epoch)),{uid,nickname:room.slots[key].nickname,text,createdAt:serverTimestamp()});
+  }
+  function payoutRef(id,matchId){return ref(db,"speedQuizPayouts/"+cleanRoomId(id)+"/"+sqSafeId(matchId));}
+  async function ensurePayout(id,matchId){
+    const loc=payoutRef(id,matchId),first=await get(loc);
+    if(first.exists())return first.val();
+    const room=(await get(sqRoomRef(id))).val(),m=room?.match;
+    if(room?.status!=="finished"||m?.id!==matchId||!sqSlot(room,uid)||m.stats?.[m.winner]?.score!==15)throw Error("완료된 경기 보상을 확인할 수 없어.");
+    const players={};
+    for(const [key,p] of Object.entries(room.slots||{}))players[p.uid]="t"+sqTeam(key)===m.winner?150:50;
+    const proof={createdAt:m.startedAt,endedAt:m.endedAt,winner:m.winner,players};
+    try{await set(loc,proof);}catch(error){const latest=await get(loc);if(latest.exists())return latest.val();throw error;}
+    return proof;
+  }
+  async function claimReward(id,matchId){
+    const proof=await ensurePayout(id,matchId),amount=proof.players?.[uid];
+    if(![50,150].includes(amount)||!Number.isFinite(proof.createdAt))throw Error("보상을 받을 수 없는 경기야.");
+    if(ensureWallet)await ensureWallet();
+    const wallet=ref(db,"economy/"+uid),res=await trans(wallet,e=>{
+      if(!e||!Number.isSafeInteger(e.coins)||Number(e.speedQuizRewardReceipt?.createdAt||0)>=proof.createdAt)return;
+      return {...e,coins:e.coins+amount,speedQuizRewardReceipt:{room:cleanRoomId(id),match:sqSafeId(matchId),createdAt:proof.createdAt}};
+    }),latest=res.snapshot.val()?.speedQuizRewardReceipt;
+    if(res.committed||latest?.room===id&&latest?.match===matchId&&latest?.createdAt===proof.createdAt)return {amount,already:!res.committed};
+    if(Number(latest?.createdAt||0)>proof.createdAt)throw Error("이전 경기 보상보다 더 최근 경기 보상을 받았어.");
+    throw Error("코인 지급을 확인하지 못했어.");
+  }
+  return {create,join,select,swap,ready,start,leave,rematch,submit,process,sendWaitingChat,claimReward,
+    listenWaitingChat:(id,epoch,fn,err)=>onValue(query(waitingChatRef(id,epoch),limitToLast(100)),s=>fn(s.val()||{}),err),
     listenRooms:(fn,err)=>onValue(ref(db,"speedQuizRooms"),s=>fn(s.val()||{}),err),
     listenRoom:(id,fn,err)=>onValue(sqRoomRef(id),s=>fn(s.val()),err),
     listenSecret:(id,m,fn,err)=>onValue(sqSecretRef(id,m),s=>{const v=s.val();fn(v?{round:v.round,word:v.word}:null)},err),
@@ -1119,7 +1158,7 @@ onAuthStateChanged(auth, async user => {
 
     window.guildFirebase = {
       uid,
-      speedQuiz:sqCreateService(uid,()=>nickname),
+      speedQuiz:sqCreateService(uid,()=>nickname,ensureMyEconomy),
       async moveForest(x,y,dir) {
         if(!Number.isFinite(x)||!Number.isFinite(y)) return;
         await update(myPresence,{forest:{x:Math.max(5,Math.min(95,x)),y:Math.max(32,Math.min(94,y)),dir:dir===-1?-1:1}});
