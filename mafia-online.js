@@ -1741,15 +1741,15 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     const form=panel.querySelector("form"),input=panel.querySelector("input"),button=panel.querySelector("button"),status=panel.querySelector('[role="status"]');
     form.addEventListener("submit",async ev=>{
       ev.preventDefault();if(button.disabled)return;
-      if(input.value.trim().toUpperCase()!=="OPENDAY"){status.textContent="유효하지 않은 코드입니다.";return;}
+      const code=input.value.trim().toUpperCase();const reward=code==="2027"?2027:1231;const key=code==="2027"?"coupon2027":"couponOPENDAY";if(code!=="OPENDAY"&&code!=="2027"){status.textContent="유효하지 않은 코드입니다.";return;}
       button.disabled=true;status.textContent="확인 중…";
       try{
         const loc=ref(db,"economy/"+uid);await get(loc);
         const result=await runTransaction(loc,e=>{
-          if(!e||!Number.isSafeInteger(e.coins)||e.couponOPENDAY===true)return;
-          return {...e,coins:e.coins+1231,couponOPENDAY:true};
+          if(!e||!Number.isSafeInteger(e.coins)||e[key]===true)return;
+          return {...e,coins:e.coins+reward,[key]:true};
         },{applyLocally:false});
-        status.textContent=result.committed?"+1,231 COIN 지급 완료!":result.snapshot.val()?.couponOPENDAY===true?"이미 사용한 코드입니다.":"코인 계정이 준비되지 않았습니다. 다시 시도해 주세요.";
+        status.textContent=result.committed?"+"+reward.toLocaleString()+" COIN 지급 완료!":result.snapshot.val()?.[key]===true?"이미 사용한 코드입니다.":"코인 계정이 준비되지 않았습니다. 다시 시도해 주세요.";
         if(result.committed)input.value="";
       }catch(err){status.textContent="등록 실패: "+(err.code||err.message);}
       finally{button.disabled=false;}
