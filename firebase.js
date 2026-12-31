@@ -1272,3 +1272,7 @@ onAuthStateChanged(auth, async user => {
     console.error("Firebase 데이터 연결 오류:", error);
   }
 });
+
+// Read-only SDK binding reuse for HUMAN AUCTION; existing game APIs unchanged.
+export { db, ref, get, set, update, remove, onValue, push, query, limitToLast, runTransaction, serverTimestamp };
+export const auctionNow = () => Date.now() + serverOffset;

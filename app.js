@@ -573,6 +573,15 @@ const gameCatalog = [
     description: "설명자와 정답자가 함께 15점을 모아 승리해!",
     status: "PLAY NOW",
     ready: true
+  },
+  {
+    id: "human-auction",
+    icon: "🔨",
+    name: "인간 경매",
+    tag: "4~12인 · 2인 팀전",
+    description: "실력에 입찰하고 정답을 맞혀 최고의 부자가 되어 봐!",
+    status: "PLAY NOW",
+    ready: true
   }
 ];
 
@@ -598,6 +607,7 @@ function renderGamePortal() {
     button.onclick = mafiaHome;
   });
   grid.querySelectorAll('[data-game="speedquiz"]').forEach(button=>button.onclick=()=>sqOpen());
+  grid.querySelectorAll('[data-game="human-auction"]').forEach(button=>button.onclick=()=>{location.href="./auction/";});
 }
 
 /* =================================
