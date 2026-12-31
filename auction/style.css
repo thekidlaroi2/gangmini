@@ -72,3 +72,6 @@
 @keyframes bid-in{0%{background:#594b62;transform:translateY(-3px)}100%{background:#211a2d;transform:translateY(0)}}
 @media(max-width:600px){.sound-toggle{font-size:0;padding:6px 7px}.sound-toggle:before{content:'♪';font-size:16px}.sound-toggle[aria-pressed=false]:before{content:'×';font-size:16px}.conn{font-size:11px}.theatre{min-height:340px;padding:7px}.stage-center{min-height:178px}.star-pair{height:144px}.star-player{width:min(34vw,135px)}.audience{gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}.audience-team{padding:4px}.audience-pair{min-height:57px}.audience-pair .char-art{height:48px;max-width:48px}.char-name{font-size:9px}.audience-label,.audience-label b{font-size:9px}.stage-effect{font-size:16px;padding:8px 12px}.bid-feed{max-height:150px}}
 @media(prefers-reduced-motion:reduce){.stage-player,.stage-effect,.spotlight-beam,.bid-line,.stage-center{animation:none!important;transition:none!important}.stage-effect.sold,.stage-effect.correct,.stage-effect.wrong,.stage-effect.bid{opacity:1;transform:translate(-50%,-50%)}}
+
+/* Keep the live bid feed beside the stage and question controls in view. */
+@media(min-width:821px){.options{grid-template-columns:repeat(2,minmax(0,1fr))}.bid-feed{max-height:168px}.right .teams{padding-bottom:13px}}
