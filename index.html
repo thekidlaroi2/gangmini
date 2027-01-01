@@ -27,13 +27,14 @@
 .gmRename:hover{background:#eaddfb}
 #gm-guild-ranking .gm-categories{margin:12px 0;display:flex;flex-wrap:wrap;gap:6px}
 #gm-guild-ranking .gm-categories button[aria-pressed=true]{background:#794fa5!important;color:white!important}
-</style></head>
+</style><link rel="stylesheet" href="./assets/talk/reader.css?v=1">
+<script defer src="./assets/talk/reader.js?v=1"></script></head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.0</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.1</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -64,6 +65,23 @@
       <div id="petAdmin"></div>
     </dialog>
     <section aria-label="2026 강미니 어워즈" style="margin:12px 0 20px;display:block"><a href="./awards.html" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-radius:18px;background:linear-gradient(120deg,#201626,#49351e);border:1px solid #c9a45c;color:#ffe5a5;text-decoration:none"><span><strong style="display:block;font-size:20px">🏆 2026 GANGMINI AWARDS</strong><small style="color:#f2dfbb">강미니 연말 시상식</small></span><strong style="color:#ffe5a5">시상식 입장 →</strong></a></section>
+    <a id="kidLaunch" href="#kid-talk">
+      <svg viewBox="0 0 88 88" aria-hidden="true" fill="none" stroke="#382d48" stroke-width="3" stroke-linejoin="round">
+        <circle cx="42" cy="44" r="38" fill="#ffc86e" stroke="none"/>
+        <path d="M12 55Q11 15 39 15Q67 15 66 55Q67 79 40 79Q10 79 12 55" fill="#453750"/>
+        <path d="M21 46Q16 24 31 26Q37 26 40 31Q55 18 59 37L58 46Q72 73 40 76Q9 73 21 46" fill="white" stroke="none"/>
+        <path d="M13 35Q13 8 40 8Q67 8 67 36" stroke-width="6" stroke="#8854b8"/>
+        <rect x="7" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/><rect x="60" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/>
+        <path d="M31 36v4m18-4v4" stroke-linecap="round" stroke-width="5"/>
+        <path d="M33 46l7-4 7 4-7 5Z" fill="#ffad4d" stroke-width="2"/>
+        <path d="M27 46h-3m32 0h-3" stroke="#f69f99" stroke-linecap="round"/>
+        <path d="M56 61l7-5 13 20-6 4Z" fill="#9678b5"/><circle cx="57" cy="55" r="10" fill="#fc9bb5"/><path d="M49 61l16-12"/>
+        <path d="M75 22l4-7m-2 14 8-2" stroke-linecap="round"/>
+      </svg>
+      <span><small>KID TALK</small>길드원 릴레이 인터뷰</span>
+      <b>총 8회 · 최신 8회 닥터 편</b><em>회차 보기 →</em>
+    </a>
+    <dialog id="kidTalk" aria-label="길드원 릴레이 인터뷰"><div id="kidReader"></div></dialog>
     <section class="guild-chat-section" id="lounge">
       <div class="section-heading">
         <div>

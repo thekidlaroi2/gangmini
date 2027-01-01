@@ -1,0 +1,61 @@
+*{box-sizing:border-box}
+:host{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;font:15px/1.6 "Noto Sans KR",system-ui,sans-serif}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:10px;font-weight:700;padding:8px 12px}
+button:hover,select:hover{background:#f2ebf8}
+:focus-visible{outline:3px solid #ad83da;outline-offset:-3px}
+header,nav,footer,.tools,.title,.line{display:flex;align-items:center;gap:10px}
+header{border-bottom:1px solid #eee7ed;padding:14px 22px;background:white}
+header svg{width:40px;height:40px}
+header strong{font:1000 21px system-ui;letter-spacing:-1.2px}
+header span{color:#746687;font-weight:700;font-size:14px}
+#close{font-size:26px;line-height:1;margin-left:auto}
+.grid{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:0}
+aside{padding:22px 14px;background:#f8f5fb;overflow:auto;border-right:1px solid #eee7ed}
+aside label,.tag{font-size:12px;letter-spacing:1.3px;font-weight:900;color:#7a568d}
+aside label{margin-left:13px}
+nav{flex-direction:column;align-items:stretch;gap:5px;margin-top:12px}
+nav button{text-align:left;display:flex;align-items:center;gap:13px;padding:13px}
+nav button span{font:800 12px system-ui;color:#887d96}
+nav button[aria-current=true]{background:#503865;color:white}
+nav button[aria-current=true] span{color:#e4c8fd}
+nav i{font-style:normal;margin-left:auto;font-size:10px;color:#8a4562;background:#ffe1ec;padding:2px 6px;border-radius:6px}
+article{overflow:auto;overscroll-behavior:contain;scrollbar-color:#d8cde0 transparent;overflow-wrap:anywhere;word-break:keep-all}
+.tools{position:sticky;top:0;padding:10px 24px;background:#fffefaf7;border-bottom:1px solid #f2eced;z-index:1;font-size:13px}
+select{display:none;min-width:0}
+#source{margin-right:auto;color:#685472;font-weight:bold}
+#copy{border:1px solid #e7deec}
+#zoom[aria-pressed=true]{background:#e8daf5}
+progress{position:absolute;width:100%;height:3px;bottom:-1px;left:0;border:0;appearance:none;background:transparent;color:#aa7fcb}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#aa7fcb}
+main{padding:30px clamp(20px,5vw,55px) 44px;max-width:760px;margin:auto;font-size:var(--body,16px)}
+.title{justify-content:space-between}
+h1{font-size:2em;margin:4px 0 12px;line-height:1.4;letter-spacing:-1.5px}
+.title svg{width:86px;height:86px;transform:rotate(6deg)}
+p{margin:0;white-space:pre-line;line-height:1.85}
+.intro{color:#766782;font-size:.94em}
+section{padding:26px 0;border-bottom:1px dashed #ddd0e2}
+h2{display:flex;gap:12px;font-size:1.08em;line-height:1.7;letter-spacing:-.5px;margin:0}
+h2 span{color:#8852aa;font:bold .85em/2 system-ui}
+.line{margin-top:14px;align-items:flex-start}
+.line b{flex:none;font-size:.78em;line-height:2.4;color:#834f77}
+.guest{padding:14px 18px;border-radius:3px 17px 17px 17px;background:#f6f0fb}
+.host{padding-left:12px;font-weight:600}
+.note{margin-top:16px;color:#72567e;font-size:.94em}
+footer{justify-content:space-between;margin-top:24px}
+footer button{border:1px solid #dfd2e8}
+footer button:last-child{margin-left:auto;background:#503865;color:white}
+#status{padding:18px;text-align:center}
+@media(max-width:680px){.grid{grid-template-columns:1fr}aside,#source,header span{display:none}select{display:block;margin-right:auto;background:#f3edf8;max-width:48%}.tools{gap:6px;padding:9px 12px}.tools button{padding:8px}header{padding:9px 15px}header svg{width:34px;height:34px}main{padding-top:18px}.title svg{width:62px;height:62px}.line{display:block}.line b{display:block;line-height:1.6;margin-bottom:4px}.guest{padding:13px 15px}footer button{padding:9px;font-size:14px}}
+[hidden]{display:none!important}
+#gate{display:grid;place-items:center;overflow:auto;padding:24px;background:radial-gradient(ellipse at top,#fff1cf,transparent 65%),#fffefa}
+#gate>div{max-width:445px;text-align:center}
+#gate svg{width:110px;display:block;margin:0 auto 16px}
+#gate h1{font-size:clamp(20px,4vw,26px);line-height:1.55;margin:18px 0 30px;letter-spacing:-1px;text-wrap:balance}
+#gate label{text-align:left;display:block;font-size:14px;font-weight:700;margin-bottom:7px}
+.entry{display:flex;gap:8px}
+.entry input{min-width:0;flex:1;width:100%;font:inherit;font-size:16px;padding:13px;background:white;border:1px solid #dacbea;border-radius:12px}
+.entry button{background:#553771;color:white;padding:12px 18px}
+.entry button:disabled{opacity:.65}
+#status{font-size:14px;min-height:65px;color:#a33550}
+@media(max-width:420px){.entry{flex-direction:column}}
