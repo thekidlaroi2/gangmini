@@ -73,3 +73,9 @@
 .quizSide #sqPrompt{white-space:normal;overflow-wrap:anywhere;max-height:18vh;overflow:auto}
 .gm-cozy #roomPortal #rooms button:disabled{opacity:.55}
 .gm-cozy main #lounge .forest-layout #forestMap:focus:not(:focus-visible){outline:none}
+.gm-cozy[data-tab=games] main>#games{order:-5!important}
+.gm-cozy[data-tab=games] main>#gm-guild-ranking{order:1!important}
+@media(min-width:761px) and (max-height:800px){
+ .gm-cozy main #lounge .forest-layout #forestMap{height:clamp(355px,calc(100dvh - 232px),570px)}
+ .gm-cozy:not(.expanded) main #lounge .section-heading{min-height:40px;padding-block:0}
+}
