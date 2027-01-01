@@ -23,6 +23,15 @@
 @media(max-width:960px){.gm-cozy #games .game-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="assets/pets/pets.css?v=13"><style>
+/* Keep the plaza first even when the ranking loads dynamically. */
+.gm-cozy main>#lounge{order:-3}
+.gm-cozy main>#petBanner{order:-2;margin:0 auto}
+.gm-cozy main>#guildFeatures{order:-1}
+@media(min-width:761px) and (max-height:820px){
+  .gm-cozy main{margin-top:8px}
+  .gm-cozy main #lounge.guild-chat-section{padding:10px 16px!important;gap:8px!important}
+  .gm-cozy #lounge .forest-layout{width:100%;max-width:max(720px,calc((100svh - 212px)*2.27));align-self:center}
+}
 .gmRename{border:1px solid #dac3ed;border-radius:10px;background:#f9f2ff;color:#674691;font-size:12px;font-weight:800;padding:4px 10px;vertical-align:middle;cursor:pointer}
 .gmRename:hover{background:#eaddfb}
 #gm-guild-ranking .gm-categories{margin:12px 0;display:flex;flex-wrap:wrap;gap:6px}
@@ -34,7 +43,7 @@
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.2</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.3</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -50,42 +59,6 @@
   </header>
 
   <main>
-    <section id="petBanner">
-      <div><small>✦  2027　HAPPY NEW YEAR</small><h2>새해 복 많이 받으세요!</h2></div>
-      <div id="petLine" aria-hidden="true"></div>
-      <button id="petOpen">🐾 펫 뽑기 · 도감</button>
-    </section>
-    <dialog id="petDialog" aria-label="펫 뽑기와 도감">
-      <header><b>🐾 나의 펫</b><button aria-label="닫기" id="petClose">×</button></header>
-      <section id="petStage"></section>
-      <div id="petControls"></div>
-      <div role="status" id="petMsg"></div>
-      <div id="petTabs"><button id="petAll">전체 도감</button><button id="petOwned">보유 펫</button><span id="petCount"></span></div>
-      <div id="petGrid"></div>
-      <div id="petAdmin"></div>
-    </dialog>
-    <section id="guildFeatures" aria-label="길드 소식">
-    <a id="kidLaunch" href="#kid-talk">
-      <svg viewBox="0 0 88 88" aria-hidden="true" fill="none" stroke="#382d48" stroke-width="3" stroke-linejoin="round">
-        <circle cx="42" cy="44" r="38" fill="#ffc86e" stroke="none"/>
-        <path d="M12 55Q11 15 39 15Q67 15 66 55Q67 79 40 79Q10 79 12 55" fill="#453750"/>
-        <path d="M21 46Q16 24 31 26Q37 26 40 31Q55 18 59 37L58 46Q72 73 40 76Q9 73 21 46" fill="white" stroke="none"/>
-        <path d="M13 35Q13 8 40 8Q67 8 67 36" stroke-width="6" stroke="#8854b8"/>
-        <rect x="7" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/><rect x="60" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/>
-        <path d="M31 36v4m18-4v4" stroke-linecap="round" stroke-width="5"/>
-        <path d="M33 46l7-4 7 4-7 5Z" fill="#ffad4d" stroke-width="2"/>
-        <path d="M27 46h-3m32 0h-3" stroke="#f69f99" stroke-linecap="round"/>
-        <path d="M56 61l7-5 13 20-6 4Z" fill="#9678b5"/><circle cx="57" cy="55" r="10" fill="#fc9bb5"/><path d="M49 61l16-12"/>
-        <path d="M75 22l4-7m-2 14 8-2" stroke-linecap="round"/>
-      </svg>
-      <span><small>KID TALK</small>길드원 릴레이 인터뷰<b>최신 8회 · 닥터 편</b></span><em>회차 보기 →</em>
-    </a>
-    <a id="awardLaunch" href="./awards.html">
-      <span aria-hidden="true" class="cup">🏆</span>
-      <span><small>GANGMINI AWARDS</small>2026 강미니 어워즈<b>강미니 연말 시상식</b></span><em>시상식 입장 →</em>
-    </a>
-    </section>
-    <dialog id="kidTalk" aria-label="길드원 릴레이 인터뷰"><div id="kidReader"></div></dialog>
     <section class="guild-chat-section" id="lounge">
       <div class="section-heading">
         <div>
@@ -176,6 +149,42 @@
       </section>
     </section>
 
+    <section id="petBanner">
+      <div><small>✦  2027　HAPPY NEW YEAR</small><h2>새해 복 많이 받으세요!</h2></div>
+      <div id="petLine" aria-hidden="true"></div>
+      <button id="petOpen">🐾 펫 뽑기 · 도감</button>
+    </section>
+    <dialog id="petDialog" aria-label="펫 뽑기와 도감">
+      <header><b>🐾 나의 펫</b><button aria-label="닫기" id="petClose">×</button></header>
+      <section id="petStage"></section>
+      <div id="petControls"></div>
+      <div role="status" id="petMsg"></div>
+      <div id="petTabs"><button id="petAll">전체 도감</button><button id="petOwned">보유 펫</button><span id="petCount"></span></div>
+      <div id="petGrid"></div>
+      <div id="petAdmin"></div>
+    </dialog>
+    <section id="guildFeatures" aria-label="길드 소식">
+    <a id="kidLaunch" href="#kid-talk">
+      <svg viewBox="0 0 88 88" aria-hidden="true" fill="none" stroke="#382d48" stroke-width="3" stroke-linejoin="round">
+        <circle cx="42" cy="44" r="38" fill="#ffc86e" stroke="none"/>
+        <path d="M12 55Q11 15 39 15Q67 15 66 55Q67 79 40 79Q10 79 12 55" fill="#453750"/>
+        <path d="M21 46Q16 24 31 26Q37 26 40 31Q55 18 59 37L58 46Q72 73 40 76Q9 73 21 46" fill="white" stroke="none"/>
+        <path d="M13 35Q13 8 40 8Q67 8 67 36" stroke-width="6" stroke="#8854b8"/>
+        <rect x="7" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/><rect x="60" y="32" width="12" height="20" rx="6" fill="#c8a1f8"/>
+        <path d="M31 36v4m18-4v4" stroke-linecap="round" stroke-width="5"/>
+        <path d="M33 46l7-4 7 4-7 5Z" fill="#ffad4d" stroke-width="2"/>
+        <path d="M27 46h-3m32 0h-3" stroke="#f69f99" stroke-linecap="round"/>
+        <path d="M56 61l7-5 13 20-6 4Z" fill="#9678b5"/><circle cx="57" cy="55" r="10" fill="#fc9bb5"/><path d="M49 61l16-12"/>
+        <path d="M75 22l4-7m-2 14 8-2" stroke-linecap="round"/>
+      </svg>
+      <span><small>KID TALK</small>길드원 릴레이 인터뷰<b>최신 8회 · 닥터 편</b></span><em>회차 보기 →</em>
+    </a>
+    <a id="awardLaunch" href="./awards.html">
+      <span aria-hidden="true" class="cup">🏆</span>
+      <span><small>GANGMINI AWARDS</small>2026 강미니 어워즈<b>강미니 연말 시상식</b></span><em>시상식 입장 →</em>
+    </a>
+    </section>
+    <dialog id="kidTalk" aria-label="길드원 릴레이 인터뷰"><div id="kidReader"></div></dialog>
     <section class="stats" aria-label="플레이어 설정">
       <div class="nickname">
         <label for="playerName">내 닉네임</label>
