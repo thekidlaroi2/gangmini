@@ -1,6 +1,6 @@
 import {landscape} from './mini-scenes.js?v=16.1'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
-import {music,youtube} from './mini-music.js?v=16'
+import {music,youtube} from './mini-music.js?v=16.2'
 const $=(s,r=document)=>r.querySelector(s)
 const endpoint='https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/mini'
 const me=()=>window.guildFirebase?.uid
@@ -55,6 +55,13 @@ function scene(s,src,portrait,edit=false){
  pic.style.background='linear-gradient(165deg,'+a+','+b+')'
  if(src){
   const img=el('img');img.src=src;img.alt='프로필 배경';img.draggable=false
+  // Keep the entire source visible at 100%, including portrait GIFs.
+  img.style.objectFit='contain'
+  img.style.position='relative'
+  const fill=el('div')
+  fill.style.cssText='position:absolute;inset:-18px;background:center / cover no-repeat;filter:blur(16px);opacity:.7'
+  fill.style.backgroundImage='url("'+src+'")'
+  pic.append(fill)
   img.style.objectPosition=s.x+'% '+s.y+'%';pic.append(img)
  }else{
   const background=el('img')
@@ -128,8 +135,13 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
    pic.onpointermove=e=>{
     if(!start)return
     const clamp=v=>Math.max(0,Math.min(100,Math.round(v)))
-    s.x=clamp(start[2]-(e.clientX-start[0])*100/pic.clientWidth);s.y=clamp(start[3]-(e.clientY-start[1])*100/pic.clientHeight)
-    const layer=$('.miPic',pic)
+    const layer=$('.miPic',pic),img=$('img',layer)
+    const w=layer.clientWidth,h=layer.clientHeight
+    if(!img.naturalWidth||!w||!h)return
+    const ratio=src?Math.min(w/img.naturalWidth,h/img.naturalHeight):Math.max(w/img.naturalWidth,h/img.naturalHeight)
+    const move=(value,delta,gap)=>Math.abs(gap)<1?value:clamp(value+delta*100/gap)
+    s.x=move(start[2],e.clientX-start[0],w-img.naturalWidth*ratio*s.zoom/100)
+    s.y=move(start[3],e.clientY-start[1],h-img.naturalHeight*ratio*s.zoom/100)
     layer.style.transformOrigin=$('img',pic).style.objectPosition=s.x+'% '+s.y+'%'
    }
    pic.onlostpointercapture=()=>{start=null}
@@ -144,7 +156,7 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   async function take(input){
    if(!input)return
    const request=++seq;loading=true;note.textContent='이미지 준비 중…'
-   try{const blob=await imageFile(input);if(request!==seq||!d.open)return;replace(blob);note.textContent='사진을 드래그해 위치를 맞춰 봐.';show(0)}
+   try{const blob=await imageFile(input);if(request!==seq||!d.open)return;replace(blob);note.textContent='사진 전체를 맞췄어. 확대 후 드래그하면 위치를 바꿀 수 있어.';show(0)}
    catch(e){if(request===seq)note.textContent=e.message}finally{if(request===seq)loading=false}
   }
   d.ondragover=e=>e.preventDefault()
@@ -164,6 +176,10 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
     input.onchange=()=>take(input.files[0])
     fields.append(input,btn('＋ 사진 선택 · 드롭 · Ctrl+V',()=>input.click(),'miDrop'),el('small','사진 15MB · GIF 5MB 이하. 저장하면 길드원에게 공개돼.'))
     select('mode',['캐릭터와 펫','사진만','감성 블러'])
+    if(src)fields.append(btn('⛶ 전체 맞춤',()=>{
+     Object.assign(s,{zoom:100,x:50,y:50})
+     preview();show(0);note.textContent='사진 전체를 가운데에 맞췄어.'
+    }),el('small','확대 100%에서 사진 전체가 보여. 캐릭터를 숨기려면 ‘사진만’을 선택해 줘.'))
     for(const [key,label,min,max] of [['zoom','확대',100,300],['light','밝기',40,150],['blur','흐림',0,12]]){
      const row=el('label',label),r=el('input');r.type='range';r.min=min;r.max=max;r.value=s[key];r.oninput=()=>{s[key]=+r.value;preview()};row.append(r);fields.append(row)
     }

@@ -1,4 +1,4 @@
-import {setupMini} from './assets/mini.js?v=16.1.1'
+import {setupMini} from './assets/mini.js?v=16.2'
 import {setupReviews} from "./assets/reviews.js?v=14.0.1";
 import {createTestGame,prepareTestRound,testGuess,testWord,TEST_UID} from "./speed-quiz-test.mjs?v=9.7";
 
