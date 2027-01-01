@@ -1,0 +1,46 @@
+#petBanner,#petDialog{color:#503961;font-family:inherit;line-height:1.45}
+#petBanner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px;border-radius:22px;border:2px solid #fff;background:linear-gradient(110deg,#ffefce,#ffdae2 52%,#e1daff);box-shadow:0 5px 0 #6a415012;margin:12px auto}
+#petBanner small{font-size:11px;letter-spacing:2px;color:#a44b5b;font-weight:900}
+#petBanner h2{margin:3px 0;color:#533052;font-size:clamp(18px,2vw,26px);letter-spacing:-1px;word-break:keep-all}
+#petBanner:before,#petBanner:after{content:"";position:absolute;z-index:-1;left:32%;top:32%;width:84px;height:84px;background:repeating-conic-gradient(#fff 0 4deg,transparent 4deg 26deg);mask:radial-gradient(circle,transparent 25%,black 27% 60%,transparent 62%);animation:bloom 3s ease-out infinite}
+#petBanner:after{left:77%;top:-18%;animation-delay:-1.5s}
+@keyframes bloom{0%{transform:scale(.15)}70%,100%{transform:scale(1.4);opacity:0}}
+#petLine{display:flex;align-items:end}
+#petLine img{width:clamp(50px,6vw,84px);margin:0 -2px;animation:petHop 2.4s infinite ease-in-out}
+#petLine img:nth-child(even){animation-delay:-1.2s;width:clamp(42px,5vw,70px)}
+#petDialog{margin:auto;background:#fffaf4;border:3px solid white;border-radius:26px;width:min(680px,95vw);max-width:96vw;max-height:92dvh;padding:0 18px 18px;box-shadow:0 20px 80px #32213f55;overflow:auto;overscroll-behavior:contain}
+#petDialog::backdrop{background:#31203888;backdrop-filter:blur(4px)}
+#petDialog header,#petTabs,#petControls,#petAdmin form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#petDialog header{justify-content:space-between;position:sticky;top:0;background:#fffaf4;z-index:3;padding:10px 0;font-size:20px}
+#petDialog button,#petBanner button,#petDialog input,#petDialog select{border:1px solid #e6dbea;background:white;border-radius:14px;padding:9px 13px;font:inherit;color:inherit;font-weight:800;cursor:pointer;max-width:100%}
+#petDialog button{font-size:13px}
+#petDialog #petClose{font-size:23px;line-height:1}
+#petBanner button,#petDialog #petDraw,#petDialog button[aria-pressed=true]{background:#7046b8;color:white;box-shadow:0 3px 0 #452977;border-color:#7046b8}
+#petBanner button{padding:12px 20px}
+#petDialog button:disabled{opacity:.55;cursor:default;box-shadow:none}
+#petDialog button:enabled:hover,#petBanner button:hover{filter:brightness(.95);transform:translateY(-1px)}
+#petStage{border-radius:20px;text-align:center;background:radial-gradient(ellipse at center,#fffef0,transparent 65%),linear-gradient(160deg,#fce2eb,#e6e1ff);padding:14px 6px}
+#petStage #petBig{display:block;margin:auto;position:relative;border:0;background:none;padding:0}
+#petBig img{width:112px;display:block;filter:drop-shadow(0 6px 0 #4b24601c);animation:petHop 2.5s ease-in-out infinite}
+@keyframes petHop{50%{transform:translateY(-5px)}}
+#petStage strong{display:block;font-size:20px}
+#petDialog small,#petCount{font-size:12px;color:#765780}
+#petControls{justify-content:center;margin:12px 0 4px}
+#petMsg{text-align:center;font-size:13px;color:#943c68;min-height:26px;margin:8px 0}
+#petCount{margin-left:auto}
+#petGrid{margin:12px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+#petGrid button{padding:6px 1px;position:relative;word-break:keep-all;font-size:12px}
+#petGrid img{display:block;margin:auto;width:76%;max-width:80px}
+#petGrid button.selected{outline:2px solid #996ae5;background:#f6efff}
+#petGrid button.have{border-color:#ffae93;background:#fff0db}
+#petGrid i{position:absolute;top:3px;right:3px;font-size:10px;background:#ffe1a4;padding:2px 5px;border-radius:8px;font-style:normal}
+#petGrid p{grid-column:1/-1;text-align:center}
+#petAdmin input{width:130px}
+#petAdmin form{margin:12px 0;font-size:13px}
+.gmPet{position:absolute;width:47%;right:-6%;bottom:7%;z-index:2;animation:petHop 1.8s ease-in-out infinite;cursor:pointer;pointer-events:auto}
+.gmHeart{position:fixed;z-index:99999;pointer-events:none;color:#fa557d;font-size:24px;animation:petLove .85s forwards}
+@keyframes petLove{to{transform:translateY(-55px) scale(1.4);opacity:0}}
+#petStage.drawing img{animation:petSpin .3s infinite alternate}
+@keyframes petSpin{from{transform:rotate(-14deg) scale(.8)}to{transform:rotate(14deg) scale(1.08)}}
+@media(max-width:740px){#petBanner{padding:14px;flex-wrap:wrap;gap:6px}#petBanner button{font-size:14px;width:100%;padding:9px}#petLine img:nth-child(n+3){display:none}#petBanner small{font-size:9px}#petGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#petDialog{padding:0 10px 12px}#petBig img{width:85px}#petControls{gap:4px}#petControls button{padding:9px 7px}}
+@media(prefers-reduced-motion:reduce){#petBanner:before,#petBanner:after,#petLine img,.gmPet,#petBig img,.gmHeart{animation:none!important}}

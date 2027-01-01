@@ -1591,7 +1591,7 @@ function forestOpenProfile(uid){
   const level=row?.querySelector(".gm-level-mini")?.textContent?.trim()||"";
   const dialog=$("#forestProfileDialog"),content=$("#forestProfileContent");
   forestStop();
-  content.innerHTML='<div class="forest-profile-avatar">'+pixelCharacter(av)+'</div><div class="forest-profile-name">'+escapeHTML(name)+'</div>'+gmTitleSlot(uid)+(level?'<div class="forest-profile-level">'+escapeHTML(level)+'</div>':'')+'<p class="forest-profile-online">● 접속 중'+(mine?' · 나':'')+'</p><button type="button" id="forestProfileAction">'+(mine?'🐻 아바타 꾸미기':'💌 귓속말 보내기')+'</button>';
+  content.innerHTML='<div class="forest-profile-avatar" data-pet-user="'+escapeHTML(uid)+'">'+pixelCharacter(av)+'</div><div class="forest-profile-name">'+escapeHTML(name)+'</div>'+gmTitleSlot(uid)+(level?'<div class="forest-profile-level">'+escapeHTML(level)+'</div>':'')+'<p class="forest-profile-online">● 접속 중'+(mine?' · 나':'')+'</p><button type="button" id="forestProfileAction">'+(mine?'🐻 아바타 꾸미기':'💌 귓속말 보내기')+'</button>';
   $("#forestProfileAction").onclick=()=>{
     dialog.close();
     if(mine){forestSetPhotoMode(false);gmScrollToProfile();}
@@ -2009,7 +2009,7 @@ function sqEnter(id){
 function sqPlayerArt(p){
   if(!p)return '<div class="sq-empty-person">＋</div>';
   const av={...avatarDefaults,...(p.uid===sqMe()?avatar:sqTest?p.avatar:currentProfiles[p.uid]?.avatar)};
-  return pixelCharacter(av);
+  return pixelCharacter(av).replace("<svg ",'<svg data-pet-user="'+escapeHTML(p.uid)+'" ');
 }
 function sqRoomHeader(r){
   if(r.testMode)return '<div class="sq-room-bar sq-test-bar"><div><b>🧪 테스트 게임</b><small>보상 없음 · 봇 경기</small></div><span>'+r.maxPlayers+'명 · 내가 A팀 정답자</span><button type="button" id="sqLeave">나가기</button></div>';
