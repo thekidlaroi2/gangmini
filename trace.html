@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+  /><title>TRACE / MANHUNT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #09151f;
+      color: #f3f5e8;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+    canvas,
+    #veil,
+    #hud {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    #veil {
+      display: grid;
+      place-items: center;
+      background: linear-gradient(90deg, #02131de6, #09152245);
+      padding: 12px;
+      overflow: auto;
+      touch-action: pan-y;
+    }
+    #box {
+      width: min(460px, 100%);
+      background: #091924f5;
+      padding: clamp(18px, 4vw, 34px);
+      border: 1px solid #395563;
+      border-radius: 18px;
+      box-shadow: 0 20px 70px #0006;
+    }
+    h1 {
+      font: 1000 italic clamp(58px, 11vw, 90px)/0.95 system-ui;
+      letter-spacing: -5px;
+      margin: 17px 0 0;
+    }
+    h2 {
+      margin: 6px 0 15px;
+    }
+    em,
+    b {
+      color: #87f4d3;
+    }
+    em {
+      font: 800 13px monospace;
+      letter-spacing: 4px;
+    }
+    p,
+    small {
+      color: #b4c7ce;
+    }
+    small {
+      display: block;
+      margin: 8px 0;
+    }
+    button,
+    input {
+      font: bold 14px system-ui;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #395563;
+      background: #142c39;
+      color: white;
+      border-radius: 9px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover,
+    button:active {
+      border-color: #8aecd2;
+      color: #98ffdb;
+    }
+    button.hot {
+      background: #8ef3cc;
+      color: #0b2a28;
+    }
+    button.red {
+      background: #ffac83;
+      color: #33150e;
+    }
+    .row {
+      display: flex;
+      gap: 7px;
+      margin: 9px 0;
+    }
+    .row > * {
+      flex: 1;
+    }
+    #hud {
+      pointer-events: none;
+    }
+    #hud button,
+    #panel,
+    #joy {
+      pointer-events: auto;
+    }
+    #top,
+    #bottom,
+    #toast,
+    #panel,
+    #right,
+    #joy {
+      position: absolute;
+    }
+    #top,
+    #bottom,
+    #toast,
+    #panel {
+      padding: 11px 15px;
+      border: 1px solid #51687780;
+      background: #071925ef;
+      border-radius: 12px;
+    }
+    #top {
+      top: 12px;
+      left: 12px;
+      width: min(380px, calc(100% - 138px));
+      font-size: 13px;
+    }
+    #bottom {
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 5px;
+      padding: 6px;
+      white-space: nowrap;
+    }
+    #toast {
+      left: 50%;
+      top: 30%;
+      transform: translateX(-50%);
+      text-align: center;
+      min-width: 225px;
+      color: #ffda94;
+    }
+    #right {
+      right: 14px;
+      bottom: 22px;
+      display: flex;
+      gap: 7px;
+    }
+    #right button {
+      padding: 17px;
+      border-radius: 50%;
+    }
+    #panel {
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(470px, 94%);
+      max-height: 72%;
+      overflow: auto;
+      touch-action: pan-y;
+      font-size: 14px;
+    }
+    #joy {
+      left: 20px;
+      bottom: 26px;
+      width: 114px;
+      height: 114px;
+      border-radius: 100%;
+      border: 2px solid #e2ffff85;
+      background: #0a283860;
+      touch-action: none;
+    }
+    #joy i {
+      position: absolute;
+      top: 35px;
+      left: 35px;
+      width: 40px;
+      height: 40px;
+      border-radius: 100%;
+      background: #ceffedbb;
+    }
+    #bar {
+      height: 4px;
+      background: #83efc7;
+      margin-top: 7px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #sprint {
+      touch-action: none;
+    }
+    @media (max-width: 720px), (pointer: coarse) {
+      #bottom {
+        bottom: 8px;
+      }
+      #right,
+      #joy {
+        bottom: 74px;
+      }
+      #top {
+        padding: 7px;
+        font-size: 12px;
+      }
+      button {
+        padding: 10px;
+      }
+    }
+    @media (pointer: fine) and (min-width: 721px) {
+      #joy {
+        display: none;
+      }
+    }
+    @media (max-height: 500px) {
+      #joy,
+      #right {
+        bottom: 10px;
+      }
+      #bottom {
+        padding: 3px;
+      }
+      #bottom button {
+        font-size: 11px;
+        padding: 8px;
+      }
+      #right button {
+        padding: 12px;
+      }
+    }
+  </style>
+  <canvas id="city"></canvas>
+  <div id="hud" hidden>
+    <div id="top">
+      <strong id="clock"></strong>
+      <div id="objective"></div>
+      <div id="latest"></div>
+      <div id="bar"></div>
+    </div>
+    <div id="bottom">
+      <button id="mapbtn">지도 M</button><button id="scanbtn">수사 Q</button
+      ><button id="radio">무전</button><button id="quit">나가기</button>
+    </div>
+    <div id="joy"><i></i></div>
+    <div id="right">
+      <button id="sprint">질주</button
+      ><button id="use" class="hot">입장 E</button>
+    </div>
+    <div id="toast" hidden></div>
+    <div id="panel" hidden></div>
+  </div>
+  <div id="veil"><div id="box"></div></div>
+  <script src="assets/characters/expansion-v99-hair.js"></script>
+  <script src="assets/characters/expansion-v99-outfit.js"></script>
+  <script src="assets/characters/expansion-v99-face.js"></script>
+  <script src="assets/characters/expansion-v99-hat.js"></script>
+  <script src="character.js?v=13"></script>
+  <script src="trace/config.js"></script>
+  <script>
+    /* ENGINE_START */
+const zones = "주거 상업 중심 문화 산업 교통".split(" "),
+  names =
+    "아파트 주택 편의점 세탁소 약국 관리사무소 백화점 카페 음식점 마트 은행 의류점 경찰서 시청 호텔 병원 오피스 우체국 영화관 도서관 미술관 학교 오락실 공연장 공장 창고 정비소 주유소 물류센터 연구소 지하철역 터미널 주차장 기차역 항구 매표소".split(
+      " ",
+    );
+const B = names.map((name, i) => {
+  let z = Math.floor(i / 6),
+    x = 200 + ((z % 2) * 3 + (i % 3)) * 360,
+    y = 160 + (Math.floor(z / 2) * 2 + Math.floor((i % 6) / 3)) * 280;
+  return { name, i, z, x, y: y + 106, l: x - 116, t: y - 86, w: 232, h: 172 };
+});
+const W = 2200,
+  H = 1720,
+  door = { x: 320, y: 389 },
+  desk = { x: 320, y: 65 },
+  missions = [
+    "생존",
+    "물품 배송",
+    "파일 수집",
+    "경유지 방문",
+    "신호 활성화",
+    "비상 탈출",
+  ];
+function furniture(i) {
+  let a = 75 + (i % 4) * 16;
+  return [
+    { l: a, t: 110, w: 118, h: 50 },
+    { l: 522 - a, t: 110, w: 118, h: 50 },
+    { l: 65, t: 245, w: 135, h: 55 },
+    { l: 440, t: 245, w: 135, h: 55 },
+  ];
+}
+const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y),
+  near = (p) => B.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b)),
+  rand = (n) => Math.floor(Math.random() * n),
+  sample = (a) => a[rand(a.length)],
+  shuffle = (a) => {
+    a = [...a];
+    for (let i = a.length - 1; i; i--) {
+      let j = rand(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+function free(x, y, r) {
+  return (
+    x >= 15 &&
+    y >= 15 &&
+    x <= (r < 0 ? W - 15 : 625) &&
+    y <= (r < 0 ? H - 15 : 405) &&
+    !(r < 0 ? B : furniture(r)).some(
+      (b) =>
+        x > b.l - 10 &&
+        x < b.l + b.w + 10 &&
+        y > b.t - 10 &&
+        y < b.t + b.h + 10,
+    )
+  );
+}
+function see(p, q, range) {
+  if (p.r !== q.r || dist(p, q) > range) return false;
+  let n = Math.ceil(dist(p, q) / 8);
+  for (let k = 1; k < n; k++)
+    if (!free(p.x + ((q.x - p.x) * k) / n, p.y + ((q.y - p.y) * k) / n, p.r))
+      return false;
+  return true;
+}
+const hour = (t) => (8 + t / 15) % 24,
+  night = (t) => hour(t) < 6 || hour(t) >= 19;
+function person(id, b) {
+  return {
+    id,
+    x: b.x,
+    y: b.y,
+    r: -1,
+    dx: 0,
+    dy: 0,
+    run: false,
+    energy: 100,
+    wait: 0,
+    walk: false,
+  };
+}
+function newGame(players, role) {
+  let count = players.length >= 11 ? 3 : players.length >= 7 ? 2 : 1,
+    order = shuffle(players);
+  if (role) {
+    order = order.filter((p) => p !== players[0]);
+    role === "f" ? order.unshift(players[0]) : order.push(players[0]);
+  }
+  let ps = order.map((u, j) => {
+    let f = j < count,
+      m = rand(6),
+      b = f ? sample(B.filter((b) => dist(b, B[12]) > 900)) : B[12];
+    return {
+      ...person(u.id, b),
+      ...u,
+      f,
+      m,
+      targets: !f
+        ? []
+        : shuffle(B.filter((k) => dist(k, b) > 370))
+            .slice(0, [0, 2, 3, 4, 3, 3][m])
+            .map((k) => k.i),
+      done: 0,
+      out: false,
+      catches: 0,
+      points: 5,
+      scans: 0,
+      trail: [],
+      hint: "",
+      ttl: 0,
+    };
+  });
+  return {
+    ps,
+    t: 0,
+    npcs: Array.from({ length: 15 }, (_, i) => ({
+      ...person(100 + i, sample(B)),
+      bot: true,
+      goal: sample(B),
+    })),
+    logs: [],
+    winner: "",
+    reason: "",
+    chat: [],
+  };
+}
+function log(g, s, t = g.t) {
+  g.logs.unshift({ s, t });
+  g.logs.length = Math.min(g.logs.length, 12);
+}
+function tell(p, s) {
+  p.hint = s;
+  p.ttl = 3;
+}
+function finish(g, w, s) {
+  if (g.winner) return;
+  g.winner = w;
+  g.reason = s;
+  let mvp = g.ps
+    .filter((p) => !p.f)
+    .sort((a, b) => b.catches - a.catches || b.scans - a.scans)[0];
+  for (let p of g.ps) {
+    p.win = p.f === (w === "도망자");
+    p.reward =
+      30 +
+      70 * p.win +
+      30 * p.catches +
+      50 * !!p.success +
+      30 * (p === mvp && p.catches > 0);
+    p.badges = [
+      p.catches && g.t <= 80 ? "전광석화" : "",
+      p.success && night(g.t) ? "밤의 그림자" : "",
+      p === mvp && p.catches ? "수사 MVP" : "",
+      !p.f && g.ps.filter((q) => q.f).every((q) => q.out) ? "완벽한 수사" : "",
+    ].filter(Boolean);
+  }
+}
+function record(g, p, event) {
+  let b = p.r < 0 ? near(p) : B[p.r];
+  p.trail.unshift({ x: p.x, y: p.y, r: p.r, b: b.i, t: g.t, event });
+  p.trail.length = Math.min(60, p.trail.length);
+}
+function act(g, p) {
+  if (p.wait > 0 || p.out || g.winner || (!p.f && g.t < 20)) return;
+  let b = p.r < 0 ? near(p) : B[p.r];
+  if (
+    p.f &&
+    p.m === 3 &&
+    p.r < 0 &&
+    b.i === p.targets[p.done] &&
+    dist(p, b) < 48
+  ) {
+    if (g.t < 40 + 20 * p.done)
+      return tell(
+        p,
+        "경유지 활성화까지 " + Math.ceil(40 + 20 * p.done - g.t) + "초",
+      );
+    p.done++;
+    record(g, p, "경유");
+    tell(p, "경유지 확인");
+    if (p.done === p.targets.length) {
+      p.success = true;
+      finish(g, "도망자", p.name + " · 경유 완료");
+    }
+    return;
+  }
+  if (p.r >= 0 && dist(p, desk) < 60) {
+    if (p.f && p.targets[p.done] === p.r) {
+      if (g.t < 20 + 20 * (p.done + 1))
+        return tell(
+          p,
+          "단말기 준비까지 " + Math.ceil(40 + 20 * p.done - g.t) + "초",
+        );
+      if (p.m === 4) log(g, "신호 포착 · " + zones[b.z] + " 구역");
+      p.done++;
+      record(g, p, "임무");
+      tell(p, "임무 완료 · 다음 목적지를 확인해");
+      if (p.done === p.targets.length) {
+        p.success = true;
+        finish(g, "도망자", p.name + " · " + missions[p.m] + " 성공");
+      }
+    } else if (!p.f) scan(g, p, 1);
+    else tell(p, "목표 건물의 단말기를 찾아가세요");
+    return;
+  }
+  if (dist(p, p.r < 0 ? b : door) > 48) {
+    tell(p, "출입구 또는 단말기에 가까이 가세요");
+    return;
+  }
+  if (p.r < 0) {
+    p.r = b.i;
+    p.x = 320;
+    p.y = 370;
+  } else {
+    p.r = -1;
+    p.x = b.x;
+    p.y = b.y;
+  }
+  p.wait = 0.55;
+  if (p.f) record(g, p, p.r < 0 ? "퇴장" : "입장");
+}
+function scan(g, p, i) {
+  if (p.f || p.out || g.t < 20 || g.winner || ![0, 1, 2, 3, 4].includes(i))
+    return;
+  let cost = [2, 1, 1, 3, 2][i];
+  if (p.points < cost) return tell(p, "조사 포인트 부족");
+  let fs = g.ps.filter((o) => o.f && !o.out),
+    b = p.r < 0 ? near(p) : B[p.r],
+    a = fs.flatMap((o) => o.trail).sort((a, b) => b.t - a.t),
+    v = a.find((h) => g.t - h.t >= 6) || a.at(-1);
+  if (!v) return;
+  let s = "",
+    t = v.t;
+  if (i === 0) s = "CCTV · " + names[v.b] + (v.r < 0 ? " 인근" : " 내부");
+  if (i === 1) {
+    let h = a.find((h) => h.b === b.i && h.event === "입장");
+    s = b.name + (h ? " · 출입 확인" : " · 최근 출입 없음");
+    t = h?.t ?? g.t;
+  }
+  if (i === 2) {
+    let npc = g.npcs.find((n) => see(p, n, 120));
+    if (!npc) return tell(p, "가까운 시민 옆에서 조사하세요");
+    let h = a.find((h) => h.r === npc.r && dist(h, npc) < 250);
+    s = h
+      ? "시민 제보 · " + names[h.b] + " 방향"
+      : "시민 제보 · 이 근처에 흔적 없음";
+    t = h?.t ?? g.t;
+  }
+  if (i === 3) {
+    s =
+      "구역 감지 · " +
+      fs.map((o) => zones[(o.r < 0 ? near(o) : B[o.r]).z]).join(" / ");
+    t = g.t;
+  }
+  if (i === 4) {
+    let o = sample(fs),
+      h = o.trail.find((h) => g.t - h.t >= 15) || o.trail.at(-1);
+    s = "경로 대조 · " + names[h.b] + " → " + names[o.trail[0].b];
+    t = o.trail[0].t;
+  }
+  p.points -= cost;
+  p.scans++;
+  log(g, s, t);
+  tell(p, s);
+}
+// Outside routes follow the pavement in front of each block and the adjacent avenue.
+function steer(p, q) {
+  q = { r: p.r, ...q };
+  let x = q.x,
+    y = q.y;
+  if (p.r < 0 && !see(p, q, 4000)) {
+    let lane = Math.round((p.y - 266) / 280) * 280 + 266,
+      col = Math.round((p.x - 20) / 360) * 360 + 20;
+    if (Math.abs(y - p.y) > 12) {
+      if (Math.abs(p.x - col) < 6) {
+        x = col;
+      } else if (Math.abs(p.y - lane) > 6) {
+        x = p.x;
+        y = lane;
+      } else {
+        x = col;
+        y = p.y;
+      }
+    }
+  } else if (p.r >= 0 && !see(p, q, 800)) {
+    x = 320;
+    y = p.y;
+  }
+  let n = dist(p, { x, y });
+  p.dx = n > 4.2 ? (x - p.x) / n : 0;
+  p.dy = n > 4.2 ? (y - p.y) / n : 0;
+}
+function brain(g, p) {
+  let npc = p.id >= 100,
+    others = g.ps
+      .filter((o) => !o.out && o.f !== p.f)
+      .sort((a, b) => dist(p, a) - dist(p, b)),
+    seen = others.find((o) => see(p, o, night(g.t) ? 175 : 275));
+  p.run = false;
+  if (npc) {
+    if (!p.goal || (p.r < 0 && dist(p, p.goal) < 12)) {
+      if (p.r < 0 && rand(3) === 0) {
+        act(g, p);
+        p.pause = g.t + 6;
+      } else p.goal = sample(B);
+    }
+    if (p.r >= 0) {
+      p.dx = p.dy = 0;
+      if (g.t >= p.pause) {
+        act(g, p);
+        p.goal = sample(B);
+      }
+      return;
+    }
+    steer(p, p.goal);
+    return;
+  }
+  if (!others.length) return;
+  if (!p.f && seen) {
+    p.run = true;
+    steer(p, seen);
+    return;
+  }
+  if (p.f && seen && dist(p, seen) < 145 && p.r < 0) {
+    p.run = true;
+    let x = p.x - seen.x,
+      y = p.y - seen.y,
+      n = Math.hypot(x, y) || 1;
+    p.dx = x / n;
+    p.dy = y / n;
+    return;
+  }
+  if (p.f)
+    p.goal =
+      B[p.targets[p.done]] ||
+      (!p.goal || dist(p, p.goal) < 14 ? sample(B) : p.goal);
+  else {
+    let h = others[p.id % others.length]?.trail.find(
+      (h) => g.t - h.t > 21 + p.id * 3,
+    );
+    if (h && (!p.hunt || p.hunt < g.t)) {
+      p.goal = B[h.b];
+      p.goIn = h.r >= 0;
+      p.hunt = g.t + 9;
+    } else p.goal ??= sample(B);
+  }
+  if (p.r >= 0) {
+    let want = p.f ? p.targets[p.done] === p.r : p.goal?.i === p.r && p.goIn,
+      q = want ? desk : door;
+    steer(p, q);
+    if (dist(p, q) < 30 && (!want || p.f)) act(g, p);
+  } else {
+    steer(p, p.goal);
+    if (dist(p, p.goal) < 20 && ((p.f && p.m) || p.goIn)) act(g, p);
+  }
+}
+function tick(g, dt) {
+  if (g.winner) return;
+  let prev = g.t;
+  g.t += dt;
+  for (let p of [...g.ps, ...g.npcs]) {
+    if (p.out || (!p.f && p.id < 100 && g.t < 20)) continue;
+    p.wait -= dt;
+    p.ttl -= dt;
+    if (p.bot) brain(g, p);
+    if (p.id >= 100 && night(g.t) && p.id % 2 === 0) p.dx = p.dy = 0;
+    let n = Math.hypot(p.dx, p.dy),
+      fast = p.run && p.energy > 1 && n > 0.01,
+      speed =
+        ((p.id >= 100 ? 49 : p.f ? 165 : 150) * (fast ? 1.52 : 1) * dt) /
+        Math.max(1, n);
+    p.energy = Math.max(0, Math.min(100, p.energy + (fast ? -24 : 11) * dt));
+    p.walk = n > 0.01;
+    let x = p.x + p.dx * speed,
+      y = p.y + p.dy * speed;
+    if (free(x, p.y, p.r)) p.x = x;
+    if (free(p.x, y, p.r)) p.y = y;
+    if (p.f && (!p.trail.length || g.t - p.trail[0].t >= 2))
+      record(g, p, "활동");
+    if (!p.f && p.id < 100) p.points = Math.min(6, p.points + dt / 9);
+  }
+  if (g.winner) return;
+  for (let f of g.ps.filter((p) => p.f && !p.out)) {
+    if (Math.floor(g.t / 20) > Math.floor(prev / 20)) {
+      let h = f.trail.find((h) => g.t - h.t >= 10) || f.trail.at(-1);
+      if (h)
+        log(g, "자동 감지 · " + zones[B[h.b].z] + " 구역 / " + h.event, h.t);
+    }
+    let c = g.ps.find((p) => !p.f && g.t >= 20 && see(f, p, 25));
+    if (c) {
+      f.out = true;
+      c.catches++;
+      log(g, c.name + " 체포 성공");
+      tell(c, "체포 성공!");
+    }
+  }
+  if (!g.ps.some((p) => p.f && !p.out)) finish(g, "수사관", "도망자 전원 체포");
+  else if (g.t >= 740) {
+    let f = g.ps.find((p) => p.f && !p.out && !p.m);
+    if (f) f.success = true;
+    finish(g, f ? "도망자" : "수사관", f ? "제한 시간 생존" : "임무 시간 초과");
+  }
+}
+function view(g, p) {
+  let { trail, goal, ...me } = p;
+  let actors = [...g.ps, ...g.npcs]
+    .filter(
+      (o) => o !== p && !o.out && !p.out && see(p, o, night(g.t) ? 190 : 315),
+    )
+    .map((o) => ({
+      id: o.id,
+      x: o.x,
+      y: o.y,
+      walk: o.walk,
+      avatar: o.avatar,
+      kind: o.id >= 100 ? "civil" : o.f ? "f" : "c",
+    }));
+  return {
+    me,
+    actors,
+    t: g.t,
+    winner: g.winner,
+    reason: g.reason,
+    logs: p.f ? [] : g.logs,
+    team: g.ps
+      .filter((o) => p.f === o.f && !o.out)
+      .map((o) => ({ x: o.x, y: o.y, r: o.r, id: o.id })),
+    chat: g.chat.filter((c) => p.f === c.f),
+    scores: g.winner
+      ? g.ps.map(({ name, f, reward, badges, win, catches }) => ({
+          name,
+          f,
+          reward,
+          badges,
+          win,
+          catches,
+        }))
+      : [],
+  };
+}
+if (typeof module !== "undefined")
+  module.exports = {
+    B,
+    desk,
+    door,
+    newGame,
+    tick,
+    act,
+    scan,
+    view,
+    finish,
+    free,
+  };
+/* ENGINE_END */
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      cv = $("city"),
+      c = cv.getContext("2d"),
+      box = $("box"),
+      veil = $("veil"),
+      panel = $("panel"),
+      safe = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[x],
+        );
+    let g,
+      S,
+      sock,
+      host,
+      full = false,
+      mode = "",
+      keys = {},
+      jx = 0,
+      jy = 0,
+      boost = false,
+      receipt = "",
+      anim = 0,
+      selected = -1,
+      local = false;
+    const get = (k) => {
+        try {
+          return localStorage.getItem(k);
+        } catch {}
+      },
+      name0 = get("guildPlayer") || "신입 요원";
+    let avatar = {};
+    try {
+      avatar = JSON.parse(get("guildAvatar") || "{}");
+    } catch {}
+    const scale = () => Math.min(1.5, Math.max(0.78, innerWidth / 1000)),
+      palette = [
+        "#50958b",
+        "#bb696c",
+        "#627cac",
+        "#a47298",
+        "#ad8050",
+        "#477e92",
+      ];
+    function resize() {
+      cv.width = innerWidth;
+      cv.height = innerHeight;
+      c.imageSmoothingEnabled = false;
+    }
+    onresize = resize;
+    resize();
+    function rect(x, y, w, h, a) {
+      c.fillStyle = a;
+      c.fillRect(Math.floor(x), Math.floor(y), w, h);
+    }
+    function label(s, x, y, color = "#fff", size = 13) {
+      c.font = "bold " + size + "px system-ui";
+      c.textAlign = "center";
+      c.fillStyle = "#08141e";
+      c.fillText(s, x + 1, y + 2);
+      c.fillStyle = color;
+      c.fillText(s, x, y);
+    }
+    function glow(x, y, r, a) {
+      let d = c.createRadialGradient(x, y, 1, x, y, r);
+      d.addColorStop(0, a);
+      d.addColorStop(1, "transparent");
+      rect(x - r, y - r, 2 * r, 2 * r, d);
+    }
+    function block(b, n) {
+      let { l: x, t: y, w, h, i } = b,
+        col = palette[b.z];
+      rect(x + 10, y + 12, w, h, "#111c3260");
+      rect(x, y, w, h, "#182536");
+      rect(x + 4, y + 55, w - 8, 111, col);
+      for (let k = 0; k < 8; k++) {
+        let X = x + 9 + k * 27;
+        rect(X, y + 89, 24, 63, "#172839");
+        rect(X + 3, y + 92, 18, 55, n && (k + i) % 3 ? "#ffd984" : "#75b8c1");
+        rect(X + 3, y + 118, 18, 3, "#234550");
+        rect(X + 5, y + 96, 4, 16, "#ffffff50");
+      }
+      rect(x, y + 3, w, 69, "#a9b8ae");
+      rect(x + 5, y + 8, w - 10, 58, "#596b76");
+      rect(x + 9, y + 12, w - 18, 49, "#768792");
+      for (let k = 0; k < (i % 3) + 1; k++) {
+        let X = x + 15 + k * 37;
+        rect(X, y + 19, 30, 30, "#455463");
+        rect(X, y + 16, 29, 28, "#b3c2c0");
+        for (let j = 0; j < 5; j++)
+          rect(X + 4, y + 20 + j * 4, 20, 2, "#566675");
+      }
+      rect(x + 153, y + 21, 53, 24, col);
+      label(String(i + 1).padStart(2, "0"), x + 179, y + 39);
+      rect(x - 4, y + 70, w + 8, 14, "#293744");
+      for (let k = 0; k < 16; k++)
+        rect(x - 4 + k * 15, y + 68, 15, 12, k % 2 ? col : "#f9dfbd");
+      rect(x + 90, y + 114, 52, 58, "#162839");
+      rect(x + 95, y + 116, 42, 52, "#385566");
+      rect(x + 115, y + 117, 3, 52, "#8cacac");
+      rect(x + 60, y + 80, 112, 29, "#112738");
+      label(b.name, b.x, y + 100, "#fff2ca", 16);
+      rect(x + 89, y + 171, 54, 6, "#80ffde");
+      for (let side of [x + 7, x + w - 22]) {
+        rect(side, y + h - 14, 16, 20, "#724c43");
+        rect(side - 7, y + h - 35, 30, 23, "#205545");
+        rect(side - 3, y + h - 42, 23, 20, "#428767");
+        rect(side, y + h - 42, 12, 6, "#8ab966");
+      }
+    }
+    function outside(x, y, n) {
+      rect(0, 0, W, H, "#354652");
+      for (let b of B) {
+        if (
+          Math.abs(b.x - x) > cv.width / scale() / 2 + 330 ||
+          Math.abs(b.y - y) > cv.height / scale() / 2 + 330
+        )
+          continue;
+        let X = b.x - 180,
+          Y = b.t - 54;
+        for (let k = 0; k < 8; k++) rect(X + 45 * k, Y, 20, 3, "#cfc599");
+        for (let k = 0; k < 6; k++) rect(X, Y + 46 * k, 3, 21, "#d8d5b4");
+        rect(X + 37, Y + 30, 286, 221, "#70868c");
+        rect(X + 41, Y + 34, 278, 213, "#93a3a3");
+        for (let k = 0; k < 7; k++)
+          rect(X + 45 + k * 40, Y + 34, 1, 213, "#718a8e");
+        for (let k = 0; k < 6; k++)
+          rect(X + 39, Y + 48 + k * 37, 279, 1, "#718a8e");
+        for (let k = 0; k < 6; k++) {
+          rect(X - 25, Y + 35 + k * 8, 54, 4, "#c4cecb");
+          rect(X + 43 + k * 8, Y - 22, 4, 44, "#c4cecb");
+        }
+        block(b, n);
+        rect(X + 300, Y + 199, 5, 40, "#263341");
+        rect(X + 295, Y + 190, 15, 13, "#fff2bc");
+      }
+      if (n) {
+        rect(0, 0, W, H, "#10164670");
+        for (let b of B) {
+          if (Math.abs(b.x - x) > 1200 || Math.abs(b.y - y) > 1000) continue;
+          glow(b.x + 122, b.y - 65, 99, "#ffd996a0");
+          glow(b.x, b.y - 84, 83, "#ffd38460");
+        }
+      }
+    }
+    function inside(b) {
+      rect(-9, -9, 658, 438, "#718893");
+      rect(0, 0, 640, 420, "#394856");
+      for (let i = 0; i < 16; i++)
+        for (let j = 0; j < 11; j++)
+          rect(i * 40, j * 40, 39, 39, (i + j) % 2 ? "#536475" : "#596a79");
+      rect(0, 0, 640, 36, palette[b.z]);
+      label(b.name + "   /   " + (b.i + 1), 320, 24, "white", 18);
+      for (let f of furniture(b.i)) {
+        rect(f.l, f.t, f.w, f.h, "#222d38");
+        rect(f.l, f.t, f.w, f.h - 9, palette[b.z]);
+        for (let k = 0; k < 4; k++) {
+          rect(f.l + 6 + k * 27, f.t + 6, 20, 25, "#162839");
+          rect(
+            f.l + 8 + k * 27,
+            f.t + 6,
+            16,
+            20,
+            ["#878e9e", "#b4d1c8", "#dfb883"][(k + b.i) % 3],
+          );
+        }
+      }
+      rect(295, 43, 50, 29, "#142a36");
+      rect(299, 47, 42, 18, "#74ffcf");
+      label("단말기 E", 320, 94);
+      rect(282, 397, 76, 21, "#152637");
+      label("출구 E", 320, 412, "#96ffce");
+    }
+    const sprites = new Map();
+    function actor(p, k, me) {
+      let x = Math.round(p.x),
+        y = Math.round(p.y),
+        step = p.walk ? Math.sin(anim * 16) * 3 : 0,
+        col = k === "f" ? "#ff895e" : k === "c" ? "#63c6ff" : "#b6ac94";
+      rect(x - 14, y + 5, 28, 6, "#08151766");
+      let el;
+      if (p.avatar && window.GangminiCharacter) {
+        let key = p.id + "-" + JSON.stringify(p.avatar);
+        el = sprites.get(key);
+        if (!el) {
+          el = document.createElement("div");
+          el.style =
+            "position:fixed;pointer-events:none;width:64px;height:64px;transform-origin:50% 80%;";
+          el.innerHTML = window.GangminiCharacter.render(p.avatar);
+          document.body.insertBefore(el, $("hud"));
+          sprites.set(key, el);
+        }
+        let m = c.getTransform();
+        el.hidden = false;
+        el.style.left = m.a * x + m.e - 32 + "px";
+        el.style.top = m.d * y + m.f - 50 + step + "px";
+        el.style.transform = "scale(" + m.a + ")";
+      }
+      if (!el) {
+        rect(x - 10, y - 13, 20, 17, "#202533");
+        rect(x - 8, y - 12, 16, 13, col);
+        rect(x - 9, y + 1 + step, 7, 8, "#1a2733");
+        rect(x + 2, y + 1 - step, 7, 8, "#1a2733");
+        rect(x - 14, y - 37, 28, 25, "#262437");
+        rect(x - 12, y - 32, 24, 19, "#f7c6a0");
+        rect(x - 14, y - 36, 28, 9, "#423040");
+        rect(x - 10, y - 40, 20, 7, "#423040");
+        rect(x - 14, y - 30, 6, 8, "#423040");
+        rect(x - 7, y - 25, 3, 6, "#342937");
+        rect(x + 4, y - 25, 3, 6, "#342937");
+        rect(x - 3, y - 17, 6, 2, "#ad6660");
+      }
+      if (me || k !== "civil")
+        label(
+          me ? "▼ 나" : k === "f" ? "◆" : "●",
+          x,
+          y - 54,
+          me ? "#afffdb" : col,
+          16,
+        );
+    }
+    function pin(p) {
+      return p.r < 0 ? p : B[p.r];
+    }
+    let mapGeo;
+    function map(big) {
+      let w = big
+          ? Math.min(cv.width - 20, ((cv.height - 155) * W) / H, 850)
+          : 112,
+        h = (w * H) / W,
+        x = big ? (cv.width - w) / 2 : cv.width - w - 12,
+        y = big ? (cv.height - h) / 2 : 12,
+        s = w / W;
+      if (big) {
+        rect(0, 0, cv.width, cv.height, "#04101be0");
+        mapGeo = { x, y, s };
+        label("건물을 눌러 길 안내 설정", cv.width / 2, y - 13);
+      }
+      rect(x, y, w, h, "#132638");
+      for (let b of B) {
+        rect(
+          x + s * b.l,
+          y + s * b.t,
+          b.w * s,
+          b.h * s,
+          b.i === target() ? "#e5754a" : palette[b.z],
+        );
+        if (big)
+          label(
+            b.name,
+            x + b.x * s,
+            y + (b.y - 95) * s,
+            "white",
+            Math.min(14, w / 37),
+          );
+      }
+      for (let o of [...S.team, S.me]) {
+        let q = pin(o);
+        rect(
+          x + q.x * s - 4,
+          y + q.y * s - 4,
+          8,
+          8,
+          o.id === S.me.id ? "#fff" : "#66dfff",
+        );
+      }
+    }
+    function target() {
+      return selected >= 0 ? selected : (S.me.targets[S.me.done] ?? -1);
+    }
+    function draw() {
+      anim = performance.now() / 1000;
+      for (let el of sprites.values()) el.hidden = true;
+      let p = S?.me || { x: 870 + Math.sin(anim * 0.1) * 180, y: 830, r: -1 },
+        n = S ? night(S.t) : true,
+        z = scale(),
+        x = p.x,
+        y = p.y;
+      rect(0, 0, cv.width, cv.height, "#0b1926");
+      c.save();
+      c.translate(cv.width / 2, cv.height / 2);
+      c.scale(z, z);
+      c.translate(-x, -y);
+      if (p.r < 0) outside(x, y, n);
+      else inside(B[p.r]);
+      if (S && !full && !p.out) {
+        for (let o of S.actors) actor(o, o.kind, false);
+        actor(p, p.f ? "f" : "c", true);
+      }
+      c.restore();
+      if (S) {
+        let b = B[target()];
+        if (!full && b) {
+          let q = p.r < 0 ? b : p.r === b.i ? desk : door,
+            a = Math.atan2(q.y - y, q.x - x),
+            d = Math.min(cv.width * 0.32, cv.height * 0.22, dist(p, q) * z);
+          label(
+            "◆ " +
+              (p.r >= 0 && p.r !== b.i ? "출구" : b.name) +
+              " " +
+              Math.round(dist(p, q) / 10) +
+              "m",
+            cv.width / 2 + Math.cos(a) * d,
+            cv.height / 2 + Math.sin(a) * d + 24,
+            "#ffdf79",
+            14,
+          );
+        }
+        map(full);
+      }
+      requestAnimationFrame(draw);
+    }
+    function menu() {
+      box.innerHTML =
+        '<em>GANGMINI　 /　 CITY UNIT</em><h1>TRACE<span style="color:#97ffd6">.</span></h1><em>M A N H U N T</em><p>건물 36곳, 단 한 번의 접촉.<br>흔적을 따라 체포하거나 비밀 임무를 완수해.</p><div class="row"><button class="hot" id="cop">수사관 연습</button><button class="red" id="fug">도망자 연습</button></div><small>봇 3명과 연습 · 20초 선출발 후 12분</small><hr style="border:0;border-top:1px solid #314651;margin:19px 0"><b>친구와 대전　3–12명</b><div class="row"><input id="nick" maxlength="12" placeholder="닉네임"><input id="code" inputmode="numeric" maxlength="6" placeholder="참가 코드"></div><div class="row"><button id="create">방 만들기</button><button id="join">코드로 참가</button></div><small id="msg"></small><details><summary>조작법 · 서버 설정</summary><p>WASD / 방향키 이동 · Shift 질주 · E 문과 단말기 · M 지도 · Q 조사. 휴대폰에서는 왼쪽 패드로 이동해. 지도에서 목적지를 누르고 민트색 출입구 앞에서 입장해. 수사관이 도망자와 닿으면 즉시 체포돼.</p><input id="endpoint" style="width:100%" placeholder="wss://게임 서버 주소"><small>직접 입력한 서버에는 계정 토큰을 보내지 않아. 연습 점수는 이 기기에만 저장돼.</small></details><small id="total"></small>';
+      $("nick").value = name0;
+      $("cop").onclick = () => practice("c");
+      $("fug").onclick = () => practice("f");
+      $("create").onclick = () => connect("");
+      $("join").onclick = () =>
+        /^\d{6}$/.test($("code").value)
+          ? connect($("code").value)
+          : ($("msg").textContent = "6자리 코드를 입력하세요");
+      $("total").textContent =
+        "연습 누적 " + (get("tracePractice") || 0) + " P";
+    }
+    function practice(role) {
+      local = true;
+      g = newGame(
+        [
+          { id: 1, name: $("nick").value, avatar },
+          ...[2, 3, 4].map((id) => ({ id, bot: true, name: "BOT " + id })),
+        ],
+        role,
+      );
+      show(
+        view(
+          g,
+          g.ps.find((p) => p.id === 1),
+        ),
+      );
+    }
+    async function connect(code) {
+      let url =
+        $("endpoint").value.trim() ||
+        window.TRACE_SERVER ||
+        (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ||
+        location.port === "8787"
+          ? (location.protocol === "https:" ? "wss://" : "ws://") +
+            location.host
+          : "");
+      if (!/^wss?:\/\//.test(url))
+        return ($("msg").textContent =
+          "친구 대전은 서버 주소가 필요해. 아래 서버 설정을 열어줘.");
+      if (sock) return;
+      $("msg").textContent = "접속 중…";
+      try {
+        let token =
+          url === window.TRACE_SERVER && url.startsWith("wss://")
+            ? await window.traceToken?.()
+            : undefined;
+        sock = new WebSocket(url);
+        sock.onopen = () =>
+          send("join", { code, name: $("nick").value, avatar, token });
+        sock.onclose = (e) => {
+          sock = null;
+          reset();
+          $("msg").textContent =
+            e.reason || "서버와 연결이 끊어졌어. 주소를 확인해 줘.";
+        };
+        sock.onmessage = (e) => {
+          let a = JSON.parse(e.data);
+          if (a.receipt) {
+            receipt = a.receipt;
+            if ($("receipt")) $("receipt").textContent = receipt;
+            return;
+          }
+          host = a.host;
+          if (a.state) show(a.state);
+          else {
+            reset(false);
+            box.innerHTML =
+              "<em>TRACE / LOBBY</em><h2>참가 코드　" +
+              a.code +
+              "</h2><p>" +
+              a.names.map(safe).join(" · ") +
+              "</p><small>" +
+              a.names.length +
+              " / 12명 · " +
+              (a.rewarded ? "계정 경기" : "비보상 경기") +
+              '</small><div class="row"><button onclick="location.reload()">나가기</button>' +
+              (host && a.names.length >= 3
+                ? '<button class="hot" onclick="send(\'start\')">게임 시작</button>'
+                : "<small>3명 이상 모이면 방장이 시작해.</small>") +
+              "</div>";
+          }
+        };
+      } catch {
+        $("msg").textContent = "서버 주소 또는 로그인 상태를 확인해 줘.";
+      }
+    }
+    function reset(home = true) {
+      g = S = null;
+      local = full = false;
+      mode = receipt = "";
+      selected = -1;
+      veil.hidden = false;
+      $("hud").hidden = panel.hidden = true;
+      if (home) menu();
+    }
+    function send(type, data = {}) {
+      if (sock?.readyState === 1) sock.send(JSON.stringify({ type, ...data }));
+      if (!g) return;
+      let p = g.ps.find((p) => p.id === 1);
+      if (type === "act") act(g, p);
+      if (type === "scan") scan(g, p, data.i);
+      if (type === "move")
+        Object.assign(p, { dx: data.x, dy: data.y, run: data.run });
+    }
+    function show(s) {
+      if (
+        S &&
+        (s.me.done !== S.me.done || (s.me.r >= 0 && s.me.r === selected))
+      )
+        selected = -1;
+      if (S?.winner) return;
+      S = s;
+      let p = s.me,
+        t = s.t,
+        sec = Math.ceil(t < 20 ? 20 - t : 740 - t),
+        b = p.r < 0 ? near(p) : B[p.r],
+        goal = p.targets[p.done];
+      if (s.winner) {
+        $("hud").hidden = true;
+        veil.hidden = false;
+        if (local)
+          try {
+            localStorage.setItem(
+              "tracePractice",
+              Number(get("tracePractice") || 0) + p.reward,
+            );
+          } catch {}
+        box.innerHTML =
+          "<em>TRACE / REPORT</em><h2>" +
+          s.winner +
+          " 승리</h2><p>" +
+          safe(s.reason) +
+          "</p>" +
+          s.scores
+            .map(
+              (o) =>
+                "<div>" +
+                safe(o.name) +
+                " · " +
+                (o.f ? "도망자" : "체포 " + o.catches) +
+                "　<b>" +
+                o.reward +
+                " P</b><small>" +
+                o.badges.join(" · ") +
+                "</small></div>",
+            )
+            .join("") +
+          '<p id="receipt">' +
+          (local ? "연습 점수 +" + p.reward + " P" : "계정 지급 여부 확인 중") +
+          '</p><div class="row"><button onclick="location.reload()">처음으로</button>' +
+          (!local && host
+            ? '<button class="hot" onclick="send(\'reset\')">대기방 복귀</button>'
+            : "") +
+          "</div>";
+        return;
+      }
+      veil.hidden = true;
+      $("hud").hidden = false;
+      $("clock").textContent =
+        (p.f ? "도망자" : "수사관") +
+        "　" +
+        (t < 20 ? "선출발 " : "") +
+        Math.floor(sec / 60) +
+        ":" +
+        String(sec % 60).padStart(2, "0") +
+        "　" +
+        Math.floor(hour(t)) +
+        "시 · " +
+        (p.r < 0 ? zones[b.z] + " 구역" : b.name);
+      $("objective").textContent = p.out
+        ? "체포됨 · 남은 팀의 결과 대기"
+        : p.f
+          ? p.m
+            ? missions[p.m] +
+              " " +
+              p.done +
+              "/" +
+              p.targets.length +
+              " · " +
+              names[goal] +
+              (p.m === 3
+                ? " 입구 E"
+                : p.m === 1
+                  ? p.done
+                    ? " 전달 E"
+                    : " 수령 E"
+                  : p.m === 5 && p.done === 2
+                    ? " 탈출 E"
+                    : " 단말기 E") +
+              (t < 40 + p.done * 20
+                ? " · " + Math.ceil(40 + p.done * 20 - t) + "초 후 활성"
+                : "")
+            : "12분 동안 생존해"
+          : t < 20
+            ? "출동 대기 · 지도를 확인해"
+            : "접촉하면 체포 · 조사 " + Math.floor(p.points) + "P";
+      $("latest").textContent = p.f
+        ? ""
+        : s.logs[0]?.s || "20초마다 활동 단서 수신";
+      $("bar").style.width = p.energy + "%";
+      $("use").textContent =
+        p.r < 0 ? "입장 E" : dist(p, desk) < 60 ? "조사 E" : "퇴장 E";
+      $("toast").hidden = !(p.ttl > 0 || p.out);
+      $("toast").textContent = p.out ? "체포됨 · 결과 대기" : p.hint;
+      $("scanbtn").textContent = p.f ? "임무 Q" : "수사 Q";
+      $("radio").hidden = local;
+      if (mode === "scan") updateLogs();
+      if (mode === "chat")
+        $("msgs").textContent = s.chat
+          .slice(-6)
+          .map((c) => c.text)
+          .join("\n");
+    }
+    function updateLogs() {
+      let p = S.me;
+      $("records").textContent = p.f
+        ? "임무 경로 · " +
+          (p.targets.map((i) => names[i]).join(" → ") || "끝까지 살아남아")
+        : "조사 " +
+          Math.floor(p.points) +
+          " / 6 P　9초마다 +1\n" +
+          S.logs
+            .slice(0, 7)
+            .map((l) => Math.floor(S.t - l.t) + "초 전　" + l.s)
+            .join("\n");
+    }
+    function popup(m) {
+      mode = mode === m ? "" : m;
+      full = false;
+      panel.hidden = !mode;
+      if (!mode) return;
+      panel.innerHTML =
+        '<button style="float:right" id="close">닫기</button><h2>' +
+        (m === "scan" ? (S.me.f ? "비밀 임무" : "수사 기록") : "팀 무전") +
+        "</h2>";
+      if (m === "scan") {
+        panel.innerHTML +=
+          '<div id="records" style="white-space:pre-line"></div>' +
+          (S.me.f
+            ? "<p>경유 임무는 입구에서 E로 확인해. 나머지는 초록색 출입구로 들어가. 안쪽 단말기 앞에서 E를 눌러 임무를 진행해.</p>"
+            : [
+                "CCTV 2P",
+                "근처 출입 기록 1P",
+                "시민 조사 1P",
+                "구역 감지 3P",
+                "기록 대조 2P",
+              ]
+                .map(
+                  (s, i) =>
+                    '<button style="margin:4px" onclick="send(\'scan\',{i:' +
+                    i +
+                    '})">' +
+                    s +
+                    "</button>",
+                )
+                .join(""));
+        updateLogs();
+      } else {
+        panel.innerHTML +=
+          '<div id="msgs" style="white-space:pre-wrap;overflow-wrap:anywhere"></div><form class="row"><input maxlength="80" id="text" placeholder="팀원에게 전송"><button>전송</button></form>';
+        panel.querySelector("form").onsubmit = (e) => {
+          e.preventDefault();
+          send("chat", { text: $("text").value });
+          $("text").value = "";
+        };
+        $("text").focus();
+      }
+      $("close").onclick = () => popup(mode);
+    }
+    $("scanbtn").onclick = () => popup("scan");
+    $("radio").onclick = () => popup("chat");
+    $("mapbtn").onclick = () => {
+      mode = "";
+      panel.hidden = true;
+      full = !full;
+    };
+    cv.onpointerdown = (e) => {
+      if (!full || !mapGeo) return;
+      let { x, y, s } = mapGeo;
+      let b = near({ x: (e.clientX - x) / s, y: (e.clientY - y) / s + 95 });
+      selected = b.i === selected ? -1 : b.i;
+      full = false;
+    };
+    $("quit").onclick = () => {
+      if (confirm("경기를 나갈까요?")) location.reload();
+    };
+    $("use").onclick = () => send("act");
+    onkeydown = (e) => {
+      if (!S || S.winner || e.target.tagName === "INPUT") return;
+      let k = e.key.toLowerCase();
+      keys[k] = true;
+      if (e.repeat) return;
+      if (k === "m") $("mapbtn").click();
+      if (k === "q") $("scanbtn").click();
+      if (k === "e") send("act");
+      if (k === "escape") {
+        if (mode) popup(mode);
+        full = false;
+      }
+    };
+    onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
+    onblur = () => {
+      keys = {};
+      jx = jy = 0;
+      boost = false;
+    };
+    let joy = $("joy");
+    joy.onpointerdown = (e) => {
+      joy.setPointerCapture(e.pointerId);
+      joy.onpointermove(e);
+    };
+    joy.onpointermove = (e) => {
+      if (!joy.hasPointerCapture(e.pointerId)) return;
+      let b = joy.getBoundingClientRect(),
+        x = e.clientX - b.left - 57,
+        y = e.clientY - b.top - 57,
+        n = Math.max(35, Math.hypot(x, y));
+      jx = x / n;
+      jy = y / n;
+      joy.firstChild.style.transform =
+        "translate(" + jx * 35 + "px," + jy * 35 + "px)";
+    };
+    joy.onlostpointercapture = () => {
+      jx = jy = 0;
+      joy.firstChild.style.transform = "";
+    };
+    $("sprint").onpointerdown = (e) => {
+      boost = true;
+      $("sprint").setPointerCapture(e.pointerId);
+    };
+    $("sprint").onlostpointercapture = () => (boost = false);
+    setInterval(() => {
+      if (!S || S.winner) return;
+      let k = (a, b) => +!!(keys[a] || keys[b]);
+      send("move", {
+        x: jx || k("d", "arrowright") - k("a", "arrowleft"),
+        y: jy || k("s", "arrowdown") - k("w", "arrowup"),
+        run: boost || keys.shift,
+      });
+      if (g) {
+        tick(g, 0.05);
+        show(
+          view(
+            g,
+            g.ps.find((p) => p.id === 1),
+          ),
+        );
+      }
+    }, 50);
+    menu();
+    draw();
+  </script>
+</html>
