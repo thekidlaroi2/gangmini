@@ -1,4 +1,4 @@
-import {setupReviews} from "./assets/reviews.js?v=14";
+import {setupReviews} from "./assets/reviews.js?v=14.0.1";
 import {createTestGame,prepareTestRound,testGuess,testWord,TEST_UID} from "./speed-quiz-test.mjs?v=9.7";
 
 const $ = selector => document.querySelector(selector);

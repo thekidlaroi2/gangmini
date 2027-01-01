@@ -106,7 +106,7 @@ export function setupReviews({profile,art,title,esc}){
     try{
       const result=await request(s.id,op,params)
       if(current!==s)return
-      s.items=result.items;s.ready=true
+      status.textContent='';s.items=result.items;s.ready=true
       if(['edit','create','delete'].includes(op))resetEditor()
       draw()
       if(op==='list')seen(s)
