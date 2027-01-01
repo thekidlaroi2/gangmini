@@ -279,7 +279,7 @@ const gmBasicAvatarOptions={
   hair:[["short","짧은 머리"],["long","긴 머리"],["curly","앞머리"]],
   face:[["smile","😊 미소"],["cute","🥰 귀여움"],["calm","😐 무표정"]],
   outfit:[["hoodie","후드"],["shirt","셔츠"],["sweater","니트"]],
-  hat:[["none","없음"],["cap","모자"],["crown","왕관"]],
+  hat:[["none","없음"],["cap","모자"],["crown","왕관"],["choco","초코 똥 모자"]],
   glasses:[["none","없음"],["round","동그란 안경"],["black","선글라스"]]
 };
 let gmAvatarBusy=false,gmAvatarNotice="",gmAvatarError=false,gmAvatarRevision=0;
@@ -324,7 +324,7 @@ window.GangminiAvatarShop = {
       const item = fb?.avatarCatalog?.find(i => i.id === id);
       if (!item) throw new Error("계정 연결 또는 아이템 정보를 확인해 줘.");
       const wallet = await fb.getMyEconomy();
-      if (wallet?.ownedItems?.[id]!==true) throw new Error("구매한 아이템만 장착할 수 있어.");
+      if (id!=="hat_choco" && wallet?.ownedItems?.[id]!==true) throw new Error("구매한 아이템만 장착할 수 있어.");
       if (remove && avatar[item.slot] !== item.value) return wallet;
       const next = {...avatar,[item.slot]:remove ? avatarDefaults[item.slot] : item.value};
       await gmCommitAvatar(next);
@@ -675,11 +675,11 @@ $("#lobbyChatForm").onsubmit = async event => {
   if (!message || !window.guildFirebase) return;
 
   try {
+    input.value="";input.focus();
     await window.guildFirebase.sendLobbyMessage(message);
-    input.value = "";
   } catch (error) {
     console.error(error);
-    alert("메시지를 보내지 못했어.");
+    if(!input.value)input.value=message;alert("메시지를 보내지 못했어.");
   }
 };
 
@@ -741,6 +741,7 @@ function renderMembers(presence, profiles = {}) {
 }
 
 function openWhisper(uid, name) {
+  if(currentWhisperUid!==uid)$("#whisperChatInput").value="";
   currentWhisperUid = uid;
 
   $("#whisperSection").hidden = false;
@@ -774,11 +775,11 @@ $("#whisperChatForm").onsubmit = async event => {
   if (!message || !currentWhisperUid) return;
 
   try {
+    input.value="";input.focus();
     await window.guildFirebase.sendWhisper(currentWhisperUid, message);
-    input.value = "";
   } catch (error) {
     console.error(error);
-    alert("귓속말 전송에 실패했어.");
+    if(!input.value)input.value=message;alert("귓속말 전송에 실패했어.");
   }
 };
 
@@ -1158,6 +1159,7 @@ function renderWaitingRoom(room) {
       catch(e){alert(e.message||"강제 퇴장 실패");}finally{b.disabled=false;}
     };
   });
+  window.addInvite?.($("#copyMafiaCode"),"mafia",room.roomId);
   $("#copyMafiaCode").onclick = async () => {
     try {
       await navigator.clipboard.writeText(room.roomId);
@@ -1204,7 +1206,7 @@ function renderWaitingRoom(room) {
       }
 
       currentRoomId = null;
-      mafiaHome();
+      closeGame();location.hash="lounge";
     } catch (error) {
       alert(error.message || "방 나가기 실패");
     } finally { gmLeavingRoom=false; }
@@ -1448,8 +1450,8 @@ function forestChatCollapse(collapsed){$('#forestChat').classList.toggle('collap
 $('#forestChatToggle').onclick=()=>forestChatCollapse(!$('#forestChat').classList.contains('collapsed'));
 if(matchMedia('(max-width:600px)').matches)forestChatCollapse(true);
 forestMap.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.target.closest("#forestChat,.forest-actor,[data-forest-control]"))return;
-  forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();
+  if(e.button!==0||e.target.closest("#forestChat,[data-forest-control]"))return;
+  if(e.pointerType==="mouse")e.preventDefault();forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();
   forestKeys.clear();
   forestTarget=forestLimit((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);
 });
@@ -1518,7 +1520,8 @@ function forestOpenProfile(uid){
   };
   if(!dialog.open)dialog.showModal();
 }
-forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor)forestOpenProfile(actor.dataset.uid);});
+forestActors.addEventListener("contextmenu",e=>{const actor=e.target.closest(".forest-actor");if(actor){e.preventDefault();forestStop();forestOpenProfile(actor.dataset.uid);}});
+forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor&&e.pointerType==="touch"){forestStop();forestOpenProfile(actor.dataset.uid);}});
 forestActors.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const actor=e.target.closest(".forest-actor");if(actor){e.preventDefault();forestOpenProfile(actor.dataset.uid);}}});
 $("#forestProfileClose").onclick=()=>$("#forestProfileDialog").close();
 $("#forestProfileDialog").addEventListener("close",()=>{$("#forestProfileContent").replaceChildren();});
@@ -1665,14 +1668,13 @@ function sqChatPaint(s,change){
 async function sqChatSend(s){
   if(sqChatState!==s||s.busy)return;
   const input=s.el.querySelector("input"),text=input.value.trim(),key=sqChatKey(s);if(!text)return;
-  s.busy=true;sqChatPaint(s,false);const status=s.el.querySelector(".sq-wait-status");status.textContent="";
+  input.value="";s.drafts[key]="";input.focus();s.busy=true;sqChatPaint(s,false);const status=s.el.querySelector(".sq-wait-status");status.textContent="";
   try{
     if(s.tab==="room")await sqApi().sendWaitingChat(s.room.roomId,s.epoch,text);
     else if(s.tab==="lobby")await window.guildFirebase.sendLobbyMessage(text);
     else if(s.target)await window.guildFirebase.sendWhisper(s.target,text);
     else throw Error("귓속말 상대를 선택해 줘.");
-    s.drafts[key]="";if(sqChatKey(s)===key&&input.value.trim()===text)input.value="";
-  }catch(e){status.textContent=e?.message||"메시지를 보내지 못했어.";}
+  }catch(e){if(sqChatKey(s)===key&&!input.value)input.value=text;status.textContent=e?.message||"메시지를 보내지 못했어.";}
   finally{s.busy=false;if(sqChatState===s){sqChatPaint(s,false);if(!input.disabled)input.focus();}}
 }
 
@@ -1809,7 +1811,7 @@ function sqRoomHeader(r){
   return '<div class="sq-room-bar"><div><small>방 코드</small><b>'+sqText(r.roomId)+'</b><button type="button" id="sqCopyCode">복사</button></div><span>'+Object.keys(r.slots||{}).length+'/'+r.maxPlayers+'명</span><button type="button" id="sqLeave">나가기</button></div>';
 }
 function sqWireHeader(){
-  const copy=$("#sqCopyCode");if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(sqRoomId);sqNotice("방 코드를 복사했어.");}catch{sqNotice("방 코드: "+sqRoomId);}};
+  const copy=$("#sqCopyCode");if(copy&&sqRoom?.status==="waiting")window.addInvite?.(copy,"speedquiz",sqRoomId);if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(sqRoomId);sqNotice("방 코드를 복사했어.");}catch{sqNotice("방 코드: "+sqRoomId);}};
   const leave=$("#sqLeave");if(leave)leave.onclick=sqLeave;
 }
 async function sqLeave(){
@@ -1901,12 +1903,17 @@ function sqBuildArena(r){
   if(r.testMode)sqTestMountControls();
   sqPlay("quizStart");sqBody.querySelectorAll("[data-sq-pose]").forEach(n=>sqAvatarPose(n,r.slots[n.dataset.sqPose],Number(n.dataset.sqPose.slice(1))%2===0));
   sqWireHeader();$("#sqForm").onsubmit=sqSubmit;
+  const side=document.createElement("aside");side.className="quizSide";
+  sqBody.append(side);side.append($("#sqPrompt"),$("#sqForm"),$("#sqFeedback"),$("#sqRoundEvent"),sqBody.querySelector(".sq-chatbox"));
+  if(matchMedia("(pointer:fine)").matches)$("#sqInput").focus({preventScroll:true});
 }
 function sqUpdatePrompt(){
   if(sqView!=="playing"||!sqRoom?.match)return;
   const p=$("#sqPrompt"),m=sqRoom.match;
   let text,klass;
-  if(!sqAmExplainer(sqRoom)){text=m.readyRound===m.round?"설명자들의 힌트를 보고 정답을 맞혀 줘! 자유 채팅도 가능해.":"다음 제시어 준비 중…";klass="sq-guess-prompt";}
+  if(!sqAmExplainer(sqRoom)){
+    const hint=m.hints?.["t"+sqIndex(sqKey(sqRoom))]
+    text=hint?.round===m.round?"우리 팀 힌트 · "+sqText(hint.text):m.readyRound===m.round?"설명자들의 힌트를 보고 정답을 맞혀 줘! 자유 채팅도 가능해.":"다음 제시어 준비 중…";klass="sq-guess-prompt";}
   else if(sqSecret?.round===m.round&&m.readyRound===m.round){text='<span>나와 다른 설명자만 보는 제시어</span><strong>'+sqText(sqSecret.word)+'</strong><small>금지 글자: '+sqText([...new Set([...sqSecret.word.replace(/\s/g,"")])].join(" · "))+'</small>';klass="sq-explain-prompt";}
   else{text="제시어 준비 중…";klass="sq-guess-prompt";}
   if(p&&p.innerHTML!==text){p.innerHTML=text;p.className="sq-prompt "+klass;}
@@ -1916,7 +1923,7 @@ function sqUpdateInput(){
   if(sqView!=="playing")return;
   const m=sqRoom?.match,valid=sqRoom?.status==="playing"&&m?.round===m?.readyRound&&(!sqAmExplainer(sqRoom)||sqSecret?.round===m?.round);
   const input=$("#sqInput"),send=$("#sqSend");if(!input||!send)return;
-  input.disabled=!valid;send.disabled=!valid||sqSending||!!sqPending;
+  input.disabled=false;send.disabled=!valid||sqSending||!!sqPending;
 }
 function sqUpdateArena(r){
   const m=r.match;$("#sqRound").textContent=m.round+"번째 문제";
@@ -1954,7 +1961,7 @@ function sqCelebrateAnswer(m){
   const winning=Number(e.team.slice(1)),towers=[...sqBody.querySelectorAll("[data-tower]")];
   if(!Number.isInteger(winning)||!towers.some(n=>Number(n.dataset.tower)===winning))return;
   const msg=$("#sqRoundEvent");msg.textContent=sqName(winning)+' 정답! "'+e.answer+'" · +1점';
-  const input=$("#sqInput");if(input)input.value="";
+  const input=$("#sqInput");if(input&&(!document.activeElement?.matches("input,textarea,select"))&&matchMedia("(pointer:fine)").matches)input.focus({preventScroll:true});
   for(const tower of towers)sqAnimate(tower,Number(tower.dataset.tower)===winning?"sq-hit":"sq-tray-hit");
   sqPlay("quizTray");
 }
@@ -1965,18 +1972,18 @@ function sqAnimate(n,c){
 }
 async function sqSubmit(event){
   event.preventDefault();const r=sqRoom,m=r?.match,input=$("#sqInput");
-  if(!m||!input||sqPending||sqSending||m.readyRound!==m.round)return;
+  if(!m||!input||$("#sqSend").disabled||sqPending||sqSending||m.readyRound!==m.round)return;
   const text=input.value.trim();if(!text)return;
   if(sqTest){input.value="";sqTestSubmit("t0",text);if(!input.disabled)input.focus();return;}
-  sqSending=true;sqUpdateInput();
+  input.value="";input.focus({preventScroll:true});sqSending=true;sqUpdateInput();
   const round=m.round,id=sqRoomId;
   try{
     const cmd=await sqApi().submit(id,m.id,round,sqAmExplainer(r)?"explain":"guess",text);
     if(sqRoomId!==id||sqView!=="playing")return;
     // A fast referee may acknowledge before set() resolves.
     if(sqRoom.match?.acks?.[sqMe()]?.id!==cmd)sqPending=cmd;
-    input.value="";if(sqPending)$("#sqFeedback").textContent="판정 중…";
-  }catch(e){if(sqRoom?.match?.round!==round)sqNotice("다른 팀이 먼저 맞혔어. 다음 문제를 풀어 줘.");else sqError(e);}
+    if(sqPending)$("#sqFeedback").textContent="판정 중…";
+  }catch(e){if(!input.value&&sqRoom?.match?.round===round)input.value=text;if(sqRoom?.match?.round!==round)sqNotice("다른 팀이 먼저 맞혔어. 다음 문제를 풀어 줘.");else sqError(e);}
   finally{sqSending=false;sqUpdateInput();if(input.isConnected&&!input.disabled)input.focus();}
 }
 function sqRequestPump(){
@@ -2040,6 +2047,14 @@ function sqRenderResult(r){
   if(r.testMode){const note=document.createElement("p");note.className="sq-test-result-note";note.textContent="테스트 게임 · 코인과 랭킹에 반영되지 않아.";sqBody.querySelector(".sq-result-table").after(note);}
   sqWireHeader();if($("#sqRematch"))$("#sqRematch").onclick=()=>r.testMode?sqTestStart(r.maxPlayers):sqAct(()=>sqApi().rematch(sqRoomId));
 }
+$("#mafiaPlaza").onclick=()=>{
+  if(currentRoomId&&$("#leaveMafiaRoom"))return $("#leaveMafiaRoom").click();
+  if(!currentRoomId){closeGame();location.hash="lounge";}
+};
+$("#sqPlaza").onclick=async()=>{
+  if(sqRoomId&&!sqTest){await sqLeave();if(sqRoomId)return;}
+  sqDialog.close();location.hash="lounge";
+};
 $("#sqClose").onclick=()=>{if(!sqTest&&sqRoom?.status==="playing"){sqNotice("게임이 진행 중이야. 창을 닫으려면 나가기를 눌러 줘.");return;}sqDialog.close();};
 sqDialog.addEventListener("cancel",e=>{if(!sqTest&&sqRoom?.status==="playing"){e.preventDefault();sqNotice("게임 중에는 나가기로 종료해 줘.");}});
 sqDialog.addEventListener("close",()=>sqStopAll());

@@ -1152,7 +1152,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     if(waitingChat!==s||!s.el.isConnected||!canUseWaitingChat(s.room)||!connected)return;
     const channel=s.channel,input=s.el.querySelector(".gm-wc-input"),raw=input.value,text=raw.trim().slice(0,300);
     if(!text||s.sending[channel]||!s.loaded[channel]||s.errors[channel])return;
-    s.drafts[channel]=raw;s.sending[channel]=true;s.status[channel]="";paintWaitingControls(s);
+    input.value="";input.focus();s.drafts[channel]="";s.sending[channel]=true;s.status[channel]="";paintWaitingControls(s);
     try{
       if(channel==="room"||isWaitingWhisper(channel)){
         const target=whisperTarget(channel),loc=channel==="room"?s.roomPath:waitingWhisperPath(s.room,target);
@@ -1164,10 +1164,9 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
         await root.guildFirebase.sendLobbyMessage(text);
       }
       if(waitingChat!==s)return;
-      if(s.drafts[channel]===raw)s.drafts[channel]="";
-      if(s.channel===channel&&input.value===raw)input.value="";
+
       paintWaitingLog(s,true);
-    }catch(err){if(waitingChat===s){s.status[channel]="메시지를 보내지 못했어. 방 상태와 연결을 확인해 줘.";console.error("대기방 채팅",err);}}
+    }catch(err){if(waitingChat===s){if(s.channel===channel&&!input.value)input.value=raw;s.status[channel]="메시지를 보내지 못했어. 방 상태와 연결을 확인해 줘.";console.error("대기방 채팅",err);}}
     finally{if(waitingChat===s){s.sending[channel]=false;paintWaitingControls(s);}}
   }
   function disposeWaitingChat(){
@@ -1443,7 +1442,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
          <p class="gmp-chat-hint">${esc(hint)}</p><div class="gmp-private-preview"><strong>🔒 내 능력 결과</strong><span>${esc(latest?.text||"아직 결과가 없어.")}</span></div>
          <div class="gmp-chat-log" id="gm-online-messages" role="log" aria-live="polite">${logMarkup()}</div>
          <form class="gmp-discuss" data-form="chat"><textarea name="message" data-chat-input maxlength="300" rows="2" autocomplete="off" enterkeyhint="send" aria-label="채팅 메시지" placeholder="${writable?"메시지 입력…":"현재 채팅에서는 보낼 수 없어."}" ${writable?"":"disabled"}>${esc(a.drafts[a.channel]||"")}</textarea><button type="submit" ${writable&&connected?"":"disabled"}>전송</button></form><small class="gmp-chat-keyhint">Enter 전송 · Shift+Enter 줄바꿈</small></aside></div>
-      </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">나가기 / 나중에 재접속</button></div>
+      </div><div class="gmp-toolrow"><span class="gmp-label">${connected?"연결됨":"연결 끊김 · 재접속 중"} · 방장 진행 방식</span><button type="button" data-action="close">🌳 광장으로 · 재접속 가능</button></div>
     </div>${verdict?`<section class="gmp-verdict-overlay" role="group" aria-label="최종 찬반 투표"><div class="gmp-verdict-card"><span class="gmp-label">FINAL VOTE</span><h2>최종 찬반 투표</h2><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div><div class="gmp-avatar">${safeAvatar(nominee?.avatar)}</div><h3>${esc(nominee?.name||"지목된 플레이어")}</h3><p>이 플레이어를 처형하시겠습니까?</p>${own.alive&&pub.nomineeUid!==uid&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" class="gmp-verdict-yes" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 처형</button><button type="button" class="gmp-verdict-no" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 생존</button></div><p>${submitted?"✓ "+(submitted==="yes"?"찬성":"반대")+" 제출 완료":"한 번만 투표할 수 있어."}</p>`:`<p>${dead?"관전 중":"반론 대상자는 투표할 수 없어."}</p>`}<small>시간이 끝나면 결과가 공개돼.</small></div></section>`:""}`;
     if(pub.phase==="extend")dialog.insertAdjacentHTML("beforeend",`<section class="gmp-verdict-overlay" role="dialog" aria-label="낮 시간 연장 투표"><div class="gmp-verdict-card"><span class="gmp-label">DAY ${pub.day} · 토론 시간 종료</span><h2>낮 시간을 연장하시겠습니까?</h2><p>과반수가 찬성하면 30초 연장됩니다.</p><div class="gmp-verdict-clock" id="gm-verdict-clock">7초</div>${own.alive&&eligible("yes")?`<div class="gmp-verdict-buttons"><button type="button" style="background:#205747" data-action="verdict" data-choice="yes" ${connected&&!submitted&&!a.submitting?"":"disabled"}>찬성 · 30초 연장</button><button type="button" style="background:#a72b43" data-action="verdict" data-choice="no" ${connected&&!submitted&&!a.submitting?"":"disabled"}>반대 · 지목 투표</button></div><p>${submitted?"✓ 제출 완료":"한 번만 투표할 수 있어."}</p>`:"<p>관전 중</p>"}<small>오늘의 연장 기회 1/1</small></div></section>`);
     if(introRemaining(pub))dialog.insertAdjacentHTML("beforeend",`<section id="gm-role-intro" class="gmp-verdict-overlay" role="dialog" aria-modal="true" aria-label="내 직업 공개"><div class="gmp-verdict-card" style="--role-color:${r.team==="mafia"?"#ff526e":"#8cdcb6"};border-color:var(--role-color)"><span class="gmp-label">YOUR ROLE · 당신의 직업은</span><div style="font-size:72px;line-height:1.3">${r.icon}</div><h2 style="font-size:36px;color:var(--role-color)">${esc(r.name)}</h2><strong style="color:var(--role-color)">${r.team==="mafia"?"마피아 팀":"시민 팀"}</strong><p>${esc(r.help)}</p><small>잠시 후 밤이 시작됩니다.</small><div class="gmp-verdict-clock" id="gm-role-intro-clock">${introRemaining(pub)}초</div></div></section>`);
@@ -1478,13 +1477,13 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
           b.disabled=true;a.leaving=true;
           (async()=>{if(!a.rewardDone){await claimReward(a);if(!a.rewardDone)throw Error(a.rewardStatus||"보상 저장을 확인한 후 다시 시도해 줘.");}await leaveWaitingRoom(a.id);if(active===a&&dialog.open)dialog.close();})().catch(report).finally(()=>{b.disabled=false;a.leaving=false;});
         }break;
-        case "close":dialog.close();break;
+        case "close":dialog.close();location.hash="lounge";break;
       }return;
     }
     if(introRemaining(a.pub))return;
     switch(b.dataset.action){
       case "reward":if(a.pub.phase==="ended")claimReward(a);break;
-      case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어."))dialog.close();break;
+      case "close":if(confirm("게임 화면을 닫을까? 같은 계정으로 이어서 들어올 수 있어.")){dialog.close();location.hash="lounge";}break;
       case "view":a.mobile=b.dataset.view;render();break;
       case "info":a.info=!a.info;render();break;
       case "channel":if(me().alive&&a.pub.phase==="night"&&b.dataset.channel!=="mafia")return;if(b.dataset.channel==="mafia"&&(!a.view.mafiaChat||a.pub.phase!=="night"||!me().alive))return;if(b.dataset.channel==="dead"&&me().alive)return;a.channel=b.dataset.channel;render();break;
@@ -1500,9 +1499,9 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     if(!connected||!canSend())return;
     const a=active,input=e.target.elements.message,text=input.value.trim().slice(0,300),ch=a.channel;
     if(!text||a.sending)return;
-    a.sending=true;
-    try{await push(ref(db,chatPath(a.id,ch)),{uid,text,at:serverTimestamp()});if(active===a){a.drafts[ch]="";const el=dialog.querySelector("textarea[data-chat-input]");if(el&&a.channel===ch){el.value="";el.focus({preventScroll:true});}}}
-    catch(err){report(err);}finally{a.sending=false;}
+    a.sending=true;a.drafts[ch]="";input.value="";input.focus({preventScroll:true});
+    try{await push(ref(db,chatPath(a.id,ch)),{uid,text,at:serverTimestamp()});}
+    catch(err){if(!a.drafts[ch]){a.drafts[ch]=text;if(a.channel===ch)input.value=text;}report(err);}finally{a.sending=false;}
   }
   async function submitTarget(target){
     const a=active;if(!a||introRemaining(a.pub)||!connected||a.submitting||!me()?.alive||!["night","vote","verdict","extend"].includes(a.pub.phase))return;

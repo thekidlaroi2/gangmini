@@ -449,7 +449,7 @@
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const findTitle = id => catalog.find(t => t.id === id && !t.locked) || null;
   const findItem = id => allItems.find(i=>i.id===id && !i.locked);
-  const isOwned = i=>i.type==="avatar" ? wallet?.ownedItems?.[i.id] === true : wallet?.ownedTitles?.[i.id]===true;
+  const isOwned = i=>i.type==="avatar" ? i.id==="hat_choco"||wallet?.ownedItems?.[i.id] === true : wallet?.ownedTitles?.[i.id]===true;
   const isEquipped = i=>i.type==="avatar" ? window.GangminiAvatarShop?.getAvatar()?.[i.slot]===i.value : wallet?.equippedTitle===i.id;
   const formatCoins = n => Number(n || 0).toLocaleString("ko-KR") + " C";
   const dayNow = () => Math.floor((Date.now() + 32400000) / 86400000);
@@ -457,11 +457,11 @@
   let unsubscribe = null, tab = "shop", errorText = "", notice = "";
   let panel, dialog, observer, ownedSignature=null;
   let page = 0, inventoryFilter = "all", lastLayout = "";
-  const newIds = new Set([...expansionCatalog.filter(t=>t.value.startsWith("nova")).map(item=>item.id),"hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
+  const newIds = new Set(["hat_choco",...expansionCatalog.filter(t=>t.value.startsWith("nova")).map(item=>item.id),"hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
   function layout() {
     const w = window.innerWidth, h = window.innerHeight;
     const cols = w >= 800 ? 4 : w >= 560 ? 3 : 2;
-    const rows = 5;
+    const rows = h<675?1:h<995?2:3;
     return {cols, size:cols*rows};
   }
   function shopItems() {
@@ -573,8 +573,20 @@
       dialog.id = "gm-shop-dialog";
       dialog.setAttribute("aria-label","GANGMINI 상점");
       dialog.addEventListener("click", clickAction);
+      let start;
+      dialog.addEventListener("touchstart",e=>{start=e.target.closest(".gm-title-grid")?e.touches[0]:null},{passive:true});
+      dialog.addEventListener("touchend",e=>{
+        if(!start)return;
+        const t=e.changedTouches[0],dx=t.clientX-start.clientX,dy=t.clientY-start.clientY;
+        start=null;
+        if(Math.abs(dx)>55&&Math.abs(dx)>1.6*Math.abs(dy))dialog.querySelector(dx<0?'[data-action="page-next"]':'[data-action="page-prev"]')?.click();
+      },{passive:true});
+      dialog.addEventListener("keydown",e=>{
+        if(e.target.matches("[data-jump]")&&e.key==="Enter")dialog.querySelector('[data-action="jumpInput"]').click();
+        if(!e.target.closest("input,select")&&["ArrowLeft","ArrowRight"].includes(e.key))dialog.querySelector(e.key==="ArrowLeft"?'[data-action="page-prev"]':'[data-action="page-next"]')?.click();
+      });
       dialog.addEventListener("change",e=>{
-        if(e.target.matches("[data-jump]")){page=Number(e.target.value);renderDialog();dialog.scrollTop=0;return;}
+        
         if(e.target.matches("[data-inventory-filter]")){inventoryFilter=e.target.value;page=0;renderDialog();}
       });
       dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -669,7 +681,8 @@
       </div>
       ${tab==="inventory"?`<label class="gm-inventory-filter">보유 아이템 보기 <select data-inventory-filter><option value="all">전체</option>${Object.entries(labels).filter(([k])=>k!=="inventory").map(([k,v])=>`<option value="${k}" ${inventoryFilter===k?"selected":""}>${v}</option>`).join("")}</select></label>`:""}
       ${visible.length ? `<div class="gm-title-grid">${visible.map(itemHTML).join("")}</div>` : '<div class="gm-empty">이 카테고리에 보유한 아이템이 없어.</div>'}
-      ${items.length?`<nav class="gm-pagebar" aria-label="상점 페이지"><button data-action="page-prev" ${page===0?"disabled":""}>‹ 이전</button><span class="gm-page-count" aria-live="polite">${total>1?`<select data-jump aria-label="페이지 선택">${Array.from({length:total},(_,n)=>`<option value="${n}" ${n===page?"selected":""}>${n+1} / ${total}</option>`).join("")}</select>`:"1 / 1"} · ${items.length}개</span><button data-action="page-next" ${page+1>=total?"disabled":""}>다음 ›</button></nav>`:""}
+      ${items.length?`<nav class="gm-pagebar" aria-label="상점 페이지"><button data-action="page-prev" ${page===0?"disabled":""}>‹ 이전</button><span class="gm-page-count" aria-live="polite">${[page-1,page,page+1].filter(i=>i>=0&&i<total).map(i=>`<button data-action="jump" data-id="${i}" ${i===page?'aria-current="page"':''}>${i+1}</button>`).join("")}
+      <input data-jump aria-label="페이지 번호" type="number" inputmode="numeric" min="1" max="${total}" value="${page+1}"> / ${total}<button data-action="jumpInput">이동</button></span><button data-action="page-next" ${page+1>=total?"disabled":""}>다음 ›</button></nav>`:""}
       ${statusHTML()}
       </div>`;
   }
@@ -715,6 +728,12 @@
     if (!button || button.disabled) return;
     const {action:name,id} = button.dataset;
     if (["shop","hair","outfit","face","hat","inventory"].includes(name)) return openTab(name);
+    if(name==="jump"||name==="jumpInput"){
+      const field=dialog.querySelector("[data-jump]");
+      if(name==="jumpInput"&&(!field.value||!field.reportValidity()))return;
+      page=name==="jump"?Number(id):field.valueAsNumber-1;
+      renderDialog();dialog.scrollTop=0;return;
+    }
     if (name === "page-prev" || name === "page-next") {
       page += name === "page-prev" ? -1 : 1;
       renderDialog(); dialog.scrollTop=0;

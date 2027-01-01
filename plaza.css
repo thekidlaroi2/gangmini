@@ -1,0 +1,75 @@
+.gm-cozy[data-tab=lounge] main{width:min(97%,1660px);max-width:none;margin:10px auto}
+.gm-cozy[data-tab=lounge] main>section:not(#lounge,#petBanner,#guildFeatures),
+.gm-cozy[data-tab=games] main>section:not(#games,#gm-guild-ranking),
+.gm-cozy[data-tab=gm-profile] main>section:not(#gm-profile,.stats,#petBanner),
+.gm-cozy[data-tab=gm-shop-panel] main>section:not(#gm-shop-panel,#petBanner){display:none!important}
+.gm-cozy[data-tab] main>:is(#gm-profile,#gm-shop-panel){grid-column:1/-1!important}
+.gm-cozy:not([data-tab=lounge]) main>#petBanner{order:3}
+.gm-cozy .topbar .gm-main-nav a[aria-current]{outline:2px solid var(--nav-ink);outline-offset:2px}
+#lounge .section-heading,.plazaBar,#launchers,#roomPortal header,#rooms>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#lounge .section-heading{justify-content:space-between;margin:0}
+#lounge .section-heading h2{font-size:clamp(18px,2vw,26px)}
+.gm-cozy :is(.plazaBar,#roomPortal,#roomAlert) button,#mafiaPlaza,#petMail button{border:1px solid #cdb8df;border-radius:12px;background:#f4ebff;color:#594375;font-size:14px;font-weight:800;padding:8px 12px;cursor:pointer;min-height:34px}
+.gm-cozy .plazaBar #portal,#rooms>div button:last-child,#petMail button{background:#6543a1;color:white}
+.gm-cozy #roomAlert button{display:block;width:100%;padding:4px;color:#643f16;background:#fff0b8;font-size:12px}
+#roomPortal{width:min(94vw,620px);border:2px solid #ddcdef;border-radius:22px;padding:20px;background:#fffcf7;color:#483955;max-height:85dvh;overflow:auto}
+#roomPortal::backdrop{background:#25213699}
+#roomPortal header{justify-content:space-between;font-size:22px;margin-bottom:16px}
+#rooms{margin:12px 0;font-size:14px}
+#rooms>div{padding:10px 0;border-bottom:1px solid #e2d7ef}
+#rooms span,#launchers button{flex:1}
+#rooms span{min-width:105px;overflow-wrap:anywhere}
+#rooms small{letter-spacing:1px}
+.gm-cozy main #lounge .forest-layout{max-width:none;grid-template-columns:minmax(0,1fr) clamp(217px,18vw,270px)}
+.gm-cozy main #lounge .forest-layout #forestMap{height:clamp(360px,calc(100dvh - 230px),900px);aspect-ratio:auto;background-size:100% 100%}
+.gm-cozy #lounge #chatMemberList .chat-member{grid-template-columns:42px minmax(0,1fr) auto;padding:7px;gap:5px;border-radius:12px;background:white;border:1px solid #d9e6d4}
+.gm-cozy #lounge #chatMemberList .chat-member>*{grid-row:1}
+.gm-cozy #lounge #chatMemberList :is(.whisper-open,.me-label){grid-column:3;font-size:11px;padding:6px 4px}
+#chatMemberList .member-info small{display:none}
+.gm-cozy.expanded{overflow:hidden}
+.expanded .topbar,.expanded footer,.gm-cozy.expanded main>section:not(#lounge){display:none!important}
+.gm-cozy.expanded main #lounge{position:fixed;inset:0;z-index:100;width:100%!important;height:100dvh;overflow:auto;border-radius:0;display:block!important;padding:8px!important}
+.expanded #lounge .section-heading{margin-bottom:6px}
+.gm-cozy.expanded main #lounge .forest-layout #forestMap{height:calc(100dvh - 123px)}
+#petMail{margin:8px 0;background:#fff0ca;border:1px solid #ecc988;border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#petMail:empty{display:none}
+#sqPlaza{margin-left:auto}
+#sqDialog:has(.quizSide){width:min(98vw,1450px);max-width:99vw;max-height:98dvh;padding:12px}
+#sqDialog:has(.quizSide) .sq-dialog-header{padding-bottom:5px;margin-bottom:5px}
+#sqDialog:has(.quizSide) :is(.sq-title-kicker,#sqStatus:empty){display:none}
+#sqBody:has(.quizSide){display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,34%);gap:8px;align-items:start}
+#sqBody:has(.quizSide)>:is(.sq-room-bar,.sq-game-heading,.sq-test-controls){grid-column:1/-1;padding:3px 8px;margin:0}
+#sqBody .sq-arena-wrap{grid-column:1;max-height:calc(100dvh - 190px)}
+#sqBody .sq-stage-avatar{height:clamp(52px,11vh,110px);width:clamp(58px,12vh,120px)}
+#sqBody .sq-pill{height:clamp(85px,18vh,185px)}
+#sqBody .sq-arena{padding:8px;min-height:0}
+#sqBody .sq-tower{padding:5px}
+.quizSide{grid-column:2;display:flex;flex-direction:column;gap:6px;height:clamp(340px,calc(100dvh - 190px),750px);min-width:0}
+.quizSide #sqPrompt{margin:0;padding:7px;flex-wrap:wrap}
+.quizSide #sqForm{margin:0}
+.quizSide #sqInput{font-size:16px}
+.quizSide :is(#sqFeedback,#sqRoundEvent){margin:0;min-height:0;font-size:13px}
+.quizSide .sq-chatbox{display:flex;flex-direction:column;min-height:0;flex:1}
+.quizSide #sqLog{flex:1;height:auto;min-height:0}
+#gm-shop-dialog .gm-pagebar .gm-page-count{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;color:#5e4471}
+#gm-shop-dialog .gm-page-count [aria-current]{background:#674196!important;color:white!important}
+#gm-shop-dialog .gm-page-count input{background:white;color:#4b305e;width:56px;border:1px solid #bca5d4;border-radius:7px;padding:6px}
+.gm-cozy #gm-shop-dialog .gm-title-grid{touch-action:pan-y;animation:arrive .15s ease-out}
+@keyframes arrive{from{opacity:.65;transform:translateX(6px)}}
+@media(max-height:850px){.gm-cozy #gm-shop-dialog .gm-avatar-preview{height:clamp(55px,11vh,90px)!important}.gm-cozy #gm-shop-dialog .gm-item{padding:7px;gap:4px}}
+@media(max-width:760px){
+ .gm-cozy main #lounge .forest-layout{grid-template-columns:1fr}
+ .gm-cozy main #lounge .forest-layout #forestMap{height:clamp(285px,75vw,430px)}
+ .gm-cozy.expanded main #lounge .forest-layout #forestMap{height:calc(100dvh - 160px)}
+ #lounge .plazaBar{order:4;gap:4px}
+ .gm-cozy .plazaBar button{font-size:12px;padding:6px}
+ #sqBody:has(.quizSide){display:flex;flex-direction:column;align-items:stretch}
+ .quizSide{order:2;height:clamp(250px,44dvh,350px)}
+ #sqBody .sq-arena-wrap{order:3;max-height:none}
+ #sqBody .sq-game-heading{order:1}
+ .gm-cozy #gm-shop-dialog .gm-pagebar{grid-template-columns:48px 1fr 48px;gap:2px;padding:4px}
+ .gm-cozy #gm-shop-dialog .gm-pagebar button{padding:4px;min-width:25px}
+}
+.quizSide #sqPrompt{white-space:normal;overflow-wrap:anywhere;max-height:18vh;overflow:auto}
+.gm-cozy #roomPortal #rooms button:disabled{opacity:.55}
+.gm-cozy main #lounge .forest-layout #forestMap:focus:not(:focus-visible){outline:none}
