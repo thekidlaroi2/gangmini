@@ -108,7 +108,9 @@ function createRoomCode() {
 }
 
 /* ===== GANGMINI SHOP / TITLE CATALOG ===== */
+const GALA = window.GangminiExpansion?.titles || [];
 const TITLE_CATALOG = Object.freeze([
+  ...GALA,
   Object.freeze({ id: "ddong", name: "똥", rarity: "일반", price: 100, color: "#b9b9c2" }),
   Object.freeze({ id: "eom", name: "엄", rarity: "고급", price: 200, color: "#76d49b" }),
   Object.freeze({ id: "yareureong", name: "야르렁", rarity: "희귀", price: 400, color: "#6baaff" }),
@@ -552,7 +554,7 @@ const AVATAR_CATALOG = Object.freeze([...LEGACY_AVATAR_CATALOG,...(window.Gangmi
 const SHOP_ITEM_IDS = AVATAR_CATALOG.map(item => item.id);
 // New ownership keys are created only when purchased; legacy wallets remain intact.
 const REQUIRED_SHOP_ITEM_IDS = LEGACY_AVATAR_CATALOG.map(item => item.id);
-const SHOP_TITLE_IDS = TITLE_CATALOG.filter(item => !item.locked).map(item => item.id);
+const SHOP_TITLE_IDS = TITLE_CATALOG.filter(item => !item.locked && !item.award).map(item => item.id);
 const SHOP_START_COINS = 300;
 const SHOP_DAILY_COINS = 100;
 const SHOP_STREAK_BONUS = 500;
@@ -576,7 +578,7 @@ function newEconomy() {
 
 // A return value of undefined aborts the transaction without a write.
 function economyBuy(state, id) {
-  const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked);
+  const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked && !entry.award);
   if (!state || !item || !Number.isSafeInteger(state.coins) ||
       state.coins < item.price || state.ownedTitles?.[id] === true) return;
   return { ...state, coins: state.coins - item.price,
@@ -588,13 +590,24 @@ function normalizeItems(state) {
 }
 function economyBuyAvatar(state,id) {
   const item = AVATAR_CATALOG.find(entry => entry.id === id);
-  if (!item || !state || !Number.isSafeInteger(state.coins) || state.coins < item.price || state.ownedItems?.[id] === true) return;
-  return {...normalizeItems(state),coins:state.coins-item.price,ownedItems:{...normalizeItems(state).ownedItems,[id]:true}};
+  if (!item || item.award || !state || !Number.isSafeInteger(state.coins) || state.coins < item.price || state.ownedItems?.[id] === true) return;
+  return {...normalizeItems(state),...(item.value.startsWith('nova') ? {novaSale:{id,price:item.price}} : {}),coins:state.coins-item.price,ownedItems:{...normalizeItems(state).ownedItems,[id]:true}};
 }
 function economyEquip(state, id) {
-  if (!state || (id !== "none" && (!SHOP_TITLE_IDS.includes(id) ||
+  if (!state || (id !== "none" && ((!SHOP_TITLE_IDS.includes(id) && !GALA.some(t=>t.id===id)) ||
       state.ownedTitles?.[id] !== true))) return;
   return { ...state, equippedTitle: id };
+}
+
+function galaPayment(state, grants) {
+  if (!state || !Number.isSafeInteger(state.coins)) return;
+  const outstanding=GALA.filter(t=>grants?.[t.id]===true && state.ownedTitles?.[t.id]!==true);
+  if(!outstanding.length)return;
+  const paid=outstanding.reduce((sum,t)=>sum+t.coins,0);
+  const titles={...state.ownedTitles};
+  for(const t of outstanding)titles[t.id]=true;
+  return {...state, coins:state.coins+paid, galaPaid:(state.galaPaid||0)+paid,
+    ownedTitles:titles, ...(titles.gala26_9?{ownedItems:{...state.ownedItems,hat_gala26:true}}:{})};
 }
 
 function economyClaim(state, day) {
@@ -1102,7 +1115,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     async function buyTitle(id) {
-      const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked);
+      const item = TITLE_CATALOG.find(entry => entry.id === id && !entry.locked && !entry.award);
       if (!item) throw new Error("현재 구매할 수 없는 칭호입니다.");
       await ensureMyEconomy();
       const result = await runTransaction(myEconomy,
@@ -1116,7 +1129,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     async function buyAvatarItem(id) {
-      if (!SHOP_ITEM_IDS.includes(id)) throw new Error("구매할 수 없는 아이템입니다.");
+      if (!SHOP_ITEM_IDS.includes(id) || AVATAR_CATALOG.find(t=>t.id===id)?.award) throw new Error("구매할 수 없는 아이템입니다.");
       await ensureMyEconomy();
       const result = await runTransaction(myEconomy,state => economyBuyAvatar(state,id), {applyLocally:false});
       if (!result.committed) throw new Error(result.snapshot.val()?.ownedItems?.[id] ? "이미 보유한 아이템입니다." : "코인이 부족합니다.");
@@ -1180,6 +1193,16 @@ onAuthStateChanged(auth, async user => {
       avatarCatalog: AVATAR_CATALOG,
       buyAvatarItem,
       getMyEconomy: ensureMyEconomy,
+      async redeemGala(){
+        const grant=(await get(ref(db,'awards2027Results/finale/grants/'+uid))).val();
+        if(!grant)return null;
+        await ensureMyEconomy();
+        const result=await runTransaction(myEconomy,s=>galaPayment(s,grant),{applyLocally:false});
+        const wallet=result.snapshot.val();
+        const earned=GALA.filter(t=>grant[t.id]===true);
+        if(!earned.length || earned.some(t=>wallet?.ownedTitles?.[t.id]!==true))throw Error('미지급');
+        return {fresh:result.committed,earned};
+      },
       listenMyEconomy,
       buyTitle,
       equipTitle,
@@ -1270,6 +1293,8 @@ onAuthStateChanged(auth, async user => {
     console.log("내 UID:", uid);
 
     window.dispatchEvent(new Event("guild-firebase-ready"));
+    if (GALA.length && !document.getElementById('votePanel'))
+      window.guildFirebase.redeemGala().catch(err=>console.warn("어워즈 보상 수령 대기",err));
 
   } catch (error) {
     console.error("Firebase 데이터 연결 오류:", error);

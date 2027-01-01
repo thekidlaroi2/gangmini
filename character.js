@@ -116,7 +116,7 @@ window.GangminiCharacter = (() => {
       element.dataset.gmProcessed = "true";
       recolor(element.dataset.gmFile, element.dataset.gmColor, element.dataset.gmType)
         .then(url => {
-          if (element.isConnected) element.setAttribute("href", url);
+          if (element.isConnected) { element.setAttribute("href", url); element.dataset.gmTinted="true"; }
         })
         .catch(error => console.error("GANGMINI 색상 변경 오류:", error));
     });
@@ -133,13 +133,15 @@ window.GangminiCharacter = (() => {
     const oc = safeColor(avatar.outfitColor, defaults.outfitColor, outfitColors);
     const fullOutfit = !["hoodie","shirt","sweater"].includes(outfit);
     const silver = hair === "silver";
+    const hood = hat === "nurse_cap" || hat === "kabuto";
+    const bucket = hat === "bucket_hat";
     return [
       // Rear hair always goes behind body and clothing.
-      { file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
+      ...(hood ? [] : [{ file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null }]),
       { file: fullOutfit ? "base-head.png" : "base.png" },
       ...(fullOutfit ? [{file:"outfit-"+outfit+"-set.png",type:"set",color:oc!==defaults.outfitColor?oc:null}] : [{file:"bottom.png"},{file:"outfit-"+outfit+"-lavender.png",type:"outfit",color:oc!==defaults.outfitColor?oc:null}]),
       { file: "face-" + face + ".png" },
-      { file: silver ? "hair-front-silver.png" : "hair-front-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
+      hood || bucket ? {file:hood?"hair-inside-purple.png":"hair-front-short-purple.png",type:"hair",color:hc!==defaults.hairColor?hc:null} : { file: silver ? "hair-front-silver.png" : "hair-front-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
       ...(glasses === "none" ? [] : [{ file: "glasses-" + glasses + ".png" }]),
       ...(hat === "none" ? [] : [{ file: "hat-" + hat + ".png" }]),
       ...(face === "ko" ? [{file:"effect-ko.png"}] : [])
@@ -149,7 +151,7 @@ window.GangminiCharacter = (() => {
     const avatar = { ...defaults, ...customAvatar };
     const safeClass = String(className).replace(/[^a-zA-Z0-9_\- ]/g, "");
     const layers = getLayers(avatar);
-    const frame = ({face:"384 0 1280 1280",hat:"320 0 1408 1408",hair:"192 0 1664 1664"})[previewSlot] || `0 0 ${SIZE} ${SIZE}`;
+    const frame = (previewSlot==="hat" && ["nurse_cap","kabuto"].includes(avatar.hat) ? "288 0 1472 1472":null) || ({face:"384 0 1280 1280",hat:"320 0 1408 1408",hair:"192 0 1664 1664"})[previewSlot] || `0 0 ${SIZE} ${SIZE}`;
     return `
       <svg class="${safeClass}" viewBox="${frame}"
         xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"

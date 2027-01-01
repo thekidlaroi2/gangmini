@@ -3,6 +3,7 @@
   "use strict";
   if (window.GangminiShop) return;
   const catalog = [
+    ...(window.GangminiExpansion?.titles || []),
     {id:"ddong", name:"똥", rarity:"일반", price:100, color:"#c4c5ce"},
     {id:"eom", name:"엄", rarity:"고급", price:200, color:"#76d49b"},
     {id:"yareureong", name:"야르렁", rarity:"희귀", price:400, color:"#6baaff"},
@@ -456,17 +457,17 @@
   let unsubscribe = null, tab = "shop", errorText = "", notice = "";
   let panel, dialog, observer, ownedSignature=null;
   let page = 0, inventoryFilter = "all", lastLayout = "";
-  const newIds = new Set([...expansionCatalog.map(item=>item.id),"hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
+  const newIds = new Set([...expansionCatalog.filter(t=>t.value.startsWith("nova")).map(item=>item.id),"hair_mohawk", "hair_undercut", "hair_braids", "hair_locs", "outfit_trench", "outfit_sailor", "outfit_overalls", "outfit_astronaut", "face_wink", "face_sleepy", "face_teary", "face_tongue", "hat_beret", "hat_witch", "hat_rabbit", "hat_headphones"]);
   function layout() {
     const w = window.innerWidth, h = window.innerHeight;
     const cols = w >= 800 ? 4 : w >= 560 ? 3 : 2;
-    const rows = h >= (w < 560 ? 750 : 700) + (tab==="inventory"?35:0) ? 2 : 1;
+    const rows = 5;
     return {cols, size:cols*rows};
   }
   function shopItems() {
     if (tab === "inventory") return allItems.filter(i=>isOwned(i) && (inventoryFilter==="all" || (inventoryFilter==="shop" ? i.type!=="avatar" : i.slot===inventoryFilter)));
-    if (tab === "shop") return catalog;
-    const list=avatarCatalog.filter(i=>i.slot===tab);
+    if (tab === "shop") return catalog.filter(i=>!i.award);
+    const list=avatarCatalog.filter(i=>i.slot===tab && !i.award);
     return [...list.filter(i=>newIds.has(i.id)), ...list.filter(i=>!newIds.has(i.id))];
   }
 
@@ -517,7 +518,7 @@
     #gm-shop-dialog .gm-empty{padding:36px 20px;text-align:center;color:#baa9c3;border:1px dashed #583b63;border-radius:12px}
     #gm-shop-dialog .gm-inventory-foot{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
     #gm-shop-dialog .gm-inventory-foot button{padding:5px 9px;font-size:12px;min-height:28px}
-    #gm-shop-dialog .gm-pagebar{display:grid;grid-template-columns:86px 1fr 86px;align-items:center;gap:8px;margin-top:10px}
+    #gm-shop-dialog .gm-pagebar select{border:1px solid #b79acb;border-radius:8px;background:#fff;color:#533469;padding:4px;font:inherit}#gm-shop-dialog .gm-pagebar{position:sticky;bottom:0;z-index:3;background:inherit;padding:7px;background-color:#f9f2ff;border-radius:12px;color:#533469;display:grid;grid-template-columns:86px 1fr 86px;align-items:center;gap:8px;margin-top:10px}
     #gm-shop-dialog .gm-pagebar button{font-size:12px;font-weight:750;min-height:33px;padding:6px 9px}
     #gm-shop-dialog .gm-page-count{color:#dbc9e7;text-align:center;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
     #gm-shop-dialog .gm-inventory-filter{display:flex;gap:6px;align-items:center;margin:0 0 10px;font-size:12px;color:#c7b7d0}
@@ -573,6 +574,7 @@
       dialog.setAttribute("aria-label","GANGMINI 상점");
       dialog.addEventListener("click", clickAction);
       dialog.addEventListener("change",e=>{
+        if(e.target.matches("[data-jump]")){page=Number(e.target.value);renderDialog();dialog.scrollTop=0;return;}
         if(e.target.matches("[data-inventory-filter]")){inventoryFilter=e.target.value;page=0;renderDialog();}
       });
       dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -636,7 +638,8 @@
     const equipped = isEquipped(item);
     const premium = item.type==="avatar";
     let action = "", label = "", disabled = busy || !wallet;
-    if (item.locked) { label = "출시 예정"; disabled = true; }
+    if (item.award && !owned) {label="시상식 한정"; disabled=true;}
+    else if (item.locked) { label = "출시 예정"; disabled = true; }
     else if (equipped) { action = premium ? "unequip-avatar" : "unequip"; label = "장착 해제"; }
     else if (owned) { action = premium ? "equip-avatar" : "equip"; label = "장착하기"; }
     else { action = "buy"; label = formatCoins(item.price) + " 구매"; disabled ||= !wallet || wallet.coins < item.price; if (wallet && wallet.coins < item.price) label = formatCoins(item.price) + " · 코인 부족"; }
@@ -666,7 +669,7 @@
       </div>
       ${tab==="inventory"?`<label class="gm-inventory-filter">보유 아이템 보기 <select data-inventory-filter><option value="all">전체</option>${Object.entries(labels).filter(([k])=>k!=="inventory").map(([k,v])=>`<option value="${k}" ${inventoryFilter===k?"selected":""}>${v}</option>`).join("")}</select></label>`:""}
       ${visible.length ? `<div class="gm-title-grid">${visible.map(itemHTML).join("")}</div>` : '<div class="gm-empty">이 카테고리에 보유한 아이템이 없어.</div>'}
-      ${items.length?`<nav class="gm-pagebar" aria-label="상점 페이지"><button data-action="page-prev" ${page===0?"disabled":""}>‹ 이전</button><span class="gm-page-count" aria-live="polite">${page+1} / ${total} 페이지 · ${items.length}개</span><button data-action="page-next" ${page+1>=total?"disabled":""}>다음 ›</button></nav>`:""}
+      ${items.length?`<nav class="gm-pagebar" aria-label="상점 페이지"><button data-action="page-prev" ${page===0?"disabled":""}>‹ 이전</button><span class="gm-page-count" aria-live="polite">${total>1?`<select data-jump aria-label="페이지 선택">${Array.from({length:total},(_,n)=>`<option value="${n}" ${n===page?"selected":""}>${n+1} / ${total}</option>`).join("")}</select>`:"1 / 1"} · ${items.length}개</span><button data-action="page-next" ${page+1>=total?"disabled":""}>다음 ›</button></nav>`:""}
       ${statusHTML()}
       </div>`;
   }
@@ -681,7 +684,7 @@
     tab = next;
     errorText = ""; notice = wallet?"":"코인 지갑을 불러오는 중…";
     renderDialog();
-    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0; if (!dialog.open) dialog.showModal();
   }
 
   // Do the same thing as the small shop button, but scroll to its card first.
