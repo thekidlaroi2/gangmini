@@ -43,7 +43,7 @@
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.4</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.5</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -71,13 +71,7 @@
       </div>
 
       <div class="forest-layout"><div id="forestMap" tabindex="0" aria-label="비밀의 숲 이동 공간"><div class="forest-caption">SECRET FOREST · 비밀의 숲 <span id="forestPhase" aria-live="off">☀️ 낮</span></div><canvas id="forestFx" aria-hidden="true"></canvas><canvas id="forestLights" aria-hidden="true" width="836" height="471"></canvas><div id="forestActors"></div>
-        <div id="forestPhotoTools" class="forest-photo-tools" data-forest-control hidden aria-label="사진 촬영 도구">
-          <button type="button" id="forestPhotoNames" aria-pressed="true">이름 숨기기</button>
-          <button type="button" id="forestPhotoInvite">📣 모여요!</button>
-          <button type="button" id="forestPhotoShoot" class="forest-photo-shoot">📷 3초 촬영</button>
-          <button type="button" id="forestPhotoExit">나가기</button>
-        </div>
-        <div id="forestPhotoCountdown" aria-live="polite" hidden></div>      <div class="forest-chat-overlay" id="forestChat">
+      <div class="forest-chat-overlay" id="forestChat">
         <div class="guild-chat-main">
           <h3>💬 전체 채팅 <button type="button" id="forestChatToggle" aria-expanded="true" aria-controls="lobbyMessages">접기</button></h3>
 
@@ -112,18 +106,6 @@
           </div>
         </div>
 </div>
-      <div class="forest-social-bar" aria-label="길드 광장 활동">
-        <div class="forest-social-group" aria-label="감정표현">
-          <button type="button" data-forest-emote="hello"><span aria-hidden="true">👋</span> 인사</button>
-          <button type="button" data-forest-emote="heart"><span aria-hidden="true">💗</span> 하트</button>
-          <button type="button" data-forest-emote="cheer"><span aria-hidden="true">😆</span> 기뻐요</button>
-          <button type="button" data-forest-emote="dance"><span aria-hidden="true">💃</span> 춤추기</button>
-        </div>
-        <div class="forest-social-group forest-social-activities">
-          <button type="button" id="forestRestButton" aria-pressed="false">🔥 모닥불에서 쉬기</button>
-          <button type="button" id="forestPhotoMode" aria-pressed="false">📷 사진 모드</button>
-        </div>
-      </div>
       <p id="forestActionStatus" role="status" aria-live="polite"></p>
       <div class="forest-tools"><span id="forestStatus" role="status">연결 중…</span><span>방향키 · WASD · 클릭 · 터치</span><button id="forestFxToggle" type="button" aria-pressed="false" disabled title="비밀의 숲 배경 애니메이션 켜기 또는 끄기">배경 효과 준비 중</button><button id="forestGame" type="button">마피아 입장</button></div>
       <section class="whisper-section" id="whisperSection" hidden>
@@ -242,12 +224,6 @@
     <header class="forest-dialog-head"><h2 id="forestProfileHeading">길드원 프로필</h2><button type="button" id="forestProfileClose" class="forest-dialog-close" aria-label="프로필 닫기">×</button></header>
     <div id="forestProfileContent"></div>
   </dialog>
-  <dialog id="forestPhotoDialog" class="forest-dialog forest-photo-dialog" aria-labelledby="forestPhotoHeading">
-    <header class="forest-dialog-head"><h2 id="forestPhotoHeading">비밀의 숲 추억 사진</h2><button type="button" id="forestPhotoClose" class="forest-dialog-close" aria-label="사진 닫기">×</button></header>
-    <img id="forestPhotoPreview" alt="촬영한 비밀의 숲과 길드원 캐릭터">
-    <div class="forest-photo-footer"><p>현재 광장에 모인 길드원들의 모습이 담겼어.</p><a id="forestPhotoDownload" class="forest-photo-download" download>사진 저장</a></div>
-  </dialog>
-
   <dialog id="sqDialog" class="sq-dialog" aria-labelledby="sqHeading">
     <header class="sq-dialog-header"><div><span class="sq-title-kicker">GANGMINI</span><h2 id="sqHeading">⚡ 스피드퀴즈</h2></div><button id="sqClose" type="button" aria-label="스피드퀴즈 닫기">×</button></header>
     <p id="sqStatus" role="status"></p>
@@ -293,7 +269,7 @@
 <script src="assets/characters/v111-catalog.js"></script>
 <script src="character.js?v=11.1"></script>
 <script type="module" src="firebase.js?v=13"></script>
-<script type="module" src="app.js?v=13.4"></script>
+<script type="module" src="app.js?v=13.5"></script>
 <script type="module" id="mount-liar">
   document.querySelector('#games .game-grid').append(document.getElementById('liar-card').content)
   if(location.hash==='#image-liar') document.getElementById('image-liar').scrollIntoView({block:'center'})

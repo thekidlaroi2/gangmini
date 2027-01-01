@@ -177,7 +177,6 @@ function startPublicTitleSync() {
       }
       #forestMap .forest-overhead .gm-public-title-hero{box-shadow:0 0 6px #c891ff99}
       #forestMap .forest-overhead .gm-public-title:not([hidden])~.forest-bubble{bottom:calc(100% + 4px)}
-      #forestMap.photo-no-names .forest-overhead{visibility:hidden}
       @media(max-width:600px){#forestMap .forest-overhead .gm-public-title{padding:1px 5px}}
       .gm-public-title-hero{text-shadow:0 0 9px #b680ed80}
       .mafia-player-slot .gm-public-title{font-size:10px!important;text-align:center}
@@ -645,22 +644,18 @@ function renderMessages(container, messages) {
   container.scrollTop = container.scrollHeight;
 }
 
-// v8.5: emotes still travel through the existing realtime channel, but only
-// ordinary messages and group-photo invitations appear in the public chat log.
 let forestLobbyVisibleSignature=null;
+// Ignore old activity events in saved lounge history.
+const legacyForestEvents=new Set(["🌿 👋 안녕하세요!","🌿 💗 좋아해요!","🌿 😆 신나요!","🌿 💃 춤추자!","🌿 📷 다 같이 사진 찍어요!"]);
 function forestVisibleLobbyMessages(messages){
-  return Object.fromEntries(Object.entries(messages||{}).filter(([,message])=>{
-    const emote=forestEmoteFromText(message?.text);
-    return !emote||emote.tone==="photo";
-  }));
+  return Object.fromEntries(Object.entries(messages||{}).filter(([,message])=>!legacyForestEvents.has(message?.text)));
 }
 function startLobbyChat() {
   if (!window.guildFirebase || lobbyUnsubscribe) return;
 
   lobbyUnsubscribe = window.guildFirebase.listenLobbyChat(messages => {
-    // Feed every event to the forest first, including hidden chat emotes.
-    forestReceiveChat(messages);
     const visible=forestVisibleLobbyMessages(messages);
+    forestReceiveChat(visible);
     const signature=JSON.stringify(visible);
     if(signature!==forestLobbyVisibleSignature){
       renderMessages($("#lobbyMessages"),visible);
@@ -1279,29 +1274,15 @@ setInterval(()=>renderMembers(currentPresence,currentProfiles),30000);
 
 /* v7.0 Secret Forest */
 const forestNodes=new Map();
-const forestSeenChat=new Set(), forestBubbles=new Map(),forestEmoteStates=new Map();
-const forestEmoteCatalog=Object.freeze({
-  hello:{icon:"👋",label:"안녕하세요!",message:"🌿 👋 안녕하세요!",tone:"hello",duration:4200},
-  heart:{icon:"💗",label:"좋아해요!",message:"🌿 💗 좋아해요!",tone:"heart",duration:4200},
-  cheer:{icon:"😆",label:"신나요!",message:"🌿 😆 신나요!",tone:"cheer",duration:4200},
-  dance:{icon:"♫",label:"춤추자!",message:"🌿 💃 춤추자!",tone:"dance",duration:6500},
-  photo:{icon:"📷",label:"사진 찍어요!",message:"🌿 📷 다 같이 사진 찍어요!",tone:"photo",duration:5000}
-});
-let forestChatReady=false,forestLastEmote=0;
-function forestEmoteFromText(text){
-  return Object.values(forestEmoteCatalog).find(e=>e.message===text)||null;
-}
+const forestSeenChat=new Set(), forestBubbles=new Map();
+let forestChatReady=false;
 function forestReceiveChat(messages){
   const entries=Object.entries(messages||{}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
   for(const [id,m] of entries){
     if(forestSeenChat.has(id))continue;
     forestSeenChat.add(id);
     if(!forestChatReady||!m?.uid||!m.text)continue;
-    const emote=forestEmoteFromText(m.text);
-    if(emote){
-      if(Number(m.createdAt)>0&&Date.now()-Number(m.createdAt)>15000)continue;
-      forestApplyEmote(m.uid,emote);
-    }else forestSetBubble(m.uid,{text:String(m.text),until:Date.now()+5000});
+    forestSetBubble(m.uid,{text:String(m.text),until:Date.now()+5000});
   }
   forestChatReady=true;
   while(forestSeenChat.size>200)forestSeenChat.delete(forestSeenChat.values().next().value);
@@ -1314,19 +1295,12 @@ function forestSetBubble(uid,bubble){
     }
   },Math.max(0,bubble.until-Date.now()));
 }
-function forestApplyEmote(uid,emote){
-  const until=Date.now()+emote.duration;
-  const state={tone:emote.tone,until};
-  forestEmoteStates.set(uid,state);
-  forestSetBubble(uid,{text:emote.icon+" "+emote.label,tone:emote.tone,until});
-  setTimeout(()=>{if(forestEmoteStates.get(uid)===state)forestEmoteStates.delete(uid);},emote.duration+100);
-}
 function forestShowBubble(uid){
   const n=forestNodes.get(uid), b=forestBubbles.get(uid);
   if(!n||!b||b.until<=Date.now())return;
   let el=n.querySelector(".forest-bubble");
   if(!el){el=document.createElement("span");n.querySelector(".forest-overhead").append(el);}
-  el.className="forest-bubble"+(b.tone?" forest-emote forest-emote-"+b.tone:"");
+  el.className="forest-bubble";
   if(el.textContent!==b.text)el.textContent=b.text;
 }
 function forestActionMessage(text){
@@ -1334,48 +1308,8 @@ function forestActionMessage(text){
   el.textContent=text;
   if(text)setTimeout(()=>{if(el.textContent===text)el.textContent="";},5500);
 }
-async function forestSendEmote(key){
-  const emote=forestEmoteCatalog[key],fb=window.guildFirebase;
-  if(!emote||!fb){forestActionMessage("숲에 연결될 때까지 기다려 줘.");return;}
-  if(Date.now()-forestLastEmote<1100)return;
-  forestLastEmote=Date.now();
-  try{await fb.sendLobbyMessage(emote.message);forestApplyEmote(fb.uid,emote);}
-  catch(error){forestActionMessage("감정표현 전송 실패: "+(error.message||"다시 시도해 줘."));}
-}
-
 /* Position updates and avatar appearance are tracked independently. */
-let forestPos=null, forestTarget=null, forestRestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
-const forestRestSeats=[
-  {x:40.6,y:40.5},{x:45.8,y:39.4},{x:55.5,y:39.4},{x:60.7,y:40.5},{x:48.6,y:41.45},{x:53.0,y:41.45}
-];
-function forestRestSeat(pos){
-  return pos&&forestRestSeats.find(s=>Math.abs(Number(pos.x)-s.x)<.008&&Math.abs(Number(pos.y)-s.y)<.008)||null;
-}
-function forestPickRestSeat(){
-  if(!forestPos)return null;
-  const me=window.guildFirebase?.uid;
-  const available=forestRestSeats.filter(s=>![...Object.entries(currentPresence||{})].some(([uid,data])=>uid!==me&&data?.online&&Date.now()-Number(data.lastSeen||0)<3600000&&forestRestSeat(data.forest)===s));
-  return available.sort((a,b)=>Math.hypot(a.x-forestPos.x,a.y-forestPos.y)-Math.hypot(b.x-forestPos.x,b.y-forestPos.y))[0]||null;
-}
-function forestUpdateRestButton(){
-  const button=$("#forestRestButton");if(!button)return;
-  const resting=!!forestRestSeat(forestPos)&&!forestTarget;
-  const text=resting?"🔥 일어나기":forestRestTarget?"🔥 이동 중 · 취소":"🔥 모닥불에서 쉬기";
-  if(button.textContent!==text)button.textContent=text;
-  const pressed=String(resting||!!forestRestTarget);if(button.getAttribute("aria-pressed")!==pressed)button.setAttribute("aria-pressed",pressed);
-}
-function forestToggleRest(){
-  if(!forestPos||!window.guildFirebase){forestActionMessage("숲에 연결될 때까지 기다려 줘.");return;}
-  if(forestRestTarget){forestStop();forestUpdateRestButton();return;}
-  if(forestRestSeat(forestPos)){
-    forestKeys.clear();forestRestTarget=null;
-    forestTarget={x:forestPos.x,y:43.5};forestMap.focus({preventScroll:true});forestUpdateRestButton();return;
-  }
-  const seat=forestPickRestSeat();
-  if(!seat){forestActionMessage("모닥불 주변이 가득 찼어. 잠시 뒤 다시 시도해 줘.");return;}
-  forestMap.focus({preventScroll:true});forestKeys.clear();
-  forestRestTarget=seat;forestTarget={...seat};forestUpdateRestButton();
-}
+let forestPos=null, forestTarget=null, forestKeys=new Set(), forestSent=0, forestDirty=false, forestPending=false;
 const forestMap=$("#forestMap"), forestActors=$("#forestActors");
 let forestSpriteSeq=0;
 const forestClamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -1456,42 +1390,6 @@ function forestAnimate(n,moving,dt){
     leg(r.left,900,stride);leg(r.right,1148,-stride);
   }
 }
-function forestPose(n,moving,dt,resting,uid){
-  const emote=forestEmoteStates.get(uid);
-  const liveEmote=emote&&emote.until>Date.now()?emote:null;
-  const dancing=!!liveEmote&&liveEmote.tone==="dance"&&!moving&&!resting;
-  const sitting=!!resting&&!moving;
-  const r=n._forestRig;
-  if(n._forestPose==="rest"&&(!sitting||n._poseRig!==r)&&r){r.active=true;forestAnimate(n,false,dt);}
-  if(sitting){
-    if(n._forestPose!=="rest"||n._poseRig!==r){
-      forestAnimate(n,false,dt);
-      if(r){
-        r.body.setAttribute("transform",r.steps?"translate(0 115)":"translate(0 180) translate(1024 1900) scale(1 .9) translate(-1024 -1900)");
-        if(r.steps){
-          r.idle.setAttribute("display","none");r.steps.removeAttribute("display");
-          r.left.setAttribute("transform","translate(900 "+r.hip+") rotate(22) scale(1 .55) translate(-900 "+(-r.hip)+")");
-          r.right.setAttribute("transform","translate(1148 "+r.hip+") rotate(-22) scale(1 .55) translate(-1148 "+(-r.hip)+")");
-        }
-      }
-    }
-    n._forestPose="rest";n._poseRig=r;
-  }else{
-    forestAnimate(n,moving||dancing,dt);
-    if(dancing&&r){
-      const phase=n._gait*Math.PI*2;
-      r.body.setAttribute("transform","translate("+ (Math.sin(phase)*76).toFixed(1)+" "+(-50-Math.abs(Math.cos(phase))*120).toFixed(1)+") rotate("+ (Math.sin(phase)*13).toFixed(1)+" 1024 1740)");
-    }else if(!moving&&r&&liveEmote&&(liveEmote.tone==="hello"||liveEmote.tone==="heart"||liveEmote.tone==="cheer")){
-      const time=Date.now()/1000;
-      r.body.setAttribute("transform","translate(0 "+(-Math.abs(Math.sin(time*8))*65).toFixed(1)+") rotate("+ (Math.sin(time*8)*4).toFixed(1)+" 1024 1800)");
-      r.active=true; // the normal idle path will reset the transform when the emote ends
-    }
-    n._forestPose=dancing?"dance":moving?"walk":"idle";n._poseRig=r;
-  }
-  n.classList.toggle("walking",moving);
-  n.classList.toggle("resting",sitting);
-  n.classList.toggle("dancing",dancing);
-}
 function forestRender(presence,profiles){
   if(!forestActors)return;
   const active=new Set();
@@ -1519,7 +1417,7 @@ function forestRender(presence,profiles){
     else forestPaint(n,forestPos);
     forestShowBubble(uid);
   }
-  for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);forestEmoteStates.delete(uid);forestBubbles.delete(uid);}
+  for(const [uid,n] of forestNodes)if(!active.has(uid)){n.remove();forestNodes.delete(uid);forestBubbles.delete(uid);}
   const status=$('#forestStatus');
   if(window.guildFirebase&&status.textContent==='연결 중…')status.textContent='숲에 연결됨';
 }
@@ -1530,11 +1428,11 @@ function forestPaint(n,p){
   n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);
 }
 const forestKeyMap={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};
-function forestStop(){forestKeys.clear();forestTarget=null;forestRestTarget=null;}
+function forestStop(){forestKeys.clear();forestTarget=null;}
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(!forestKeyMap[k]||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)||e.target.isContentEditable||modal.classList.contains('open')||document.querySelector('dialog[open]')||document.activeElement!==forestMap)return;
-  e.preventDefault();forestKeys.add(k);forestTarget=null;forestRestTarget=null;
+  e.preventDefault();forestKeys.add(k);forestTarget=null;
 });
 window.addEventListener('keyup',e=>forestKeys.delete(e.key.toLowerCase()));
 window.addEventListener('blur',forestStop);
@@ -1546,7 +1444,7 @@ if(matchMedia('(max-width:600px)').matches)forestChatCollapse(true);
 forestMap.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest("#forestChat,.forest-actor,[data-forest-control]"))return;
   forestMap.focus({preventScroll:true});const r=forestMap.getBoundingClientRect();
-  forestKeys.clear();forestRestTarget=null;
+  forestKeys.clear();
   forestTarget=forestLimit((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100);
 });
 $('#forestGame').onclick=()=>$('.game-grid [data-game="mafia"]')?.click();
@@ -1561,8 +1459,7 @@ function forestFrame(t){
     if(forestTarget&&!dx&&!dy){
       dx=forestTarget.x-forestPos.x;dy=(forestTarget.y-forestPos.y)*aspect;
       if(Math.hypot(dx,dy)<.20){
-        if(forestRestTarget){Object.assign(forestPos,forestRestTarget);forestDirty=true;}
-        forestRestTarget=null;forestTarget=null;dx=dy=0;
+        forestTarget=null;dx=dy=0;
       }
     }
     const len=Math.hypot(dx,dy), local=forestNodes.get(window.guildFirebase.uid);
@@ -1572,12 +1469,11 @@ function forestFrame(t){
       const next=forestLimit(forestPos.x+dx/len*step,forestPos.y+dy/len*step/aspect);
       moving=Math.hypot(next.x-forestPos.x,(next.y-forestPos.y)*aspect)>.0001;
       if(moving){Object.assign(forestPos,next);if(Math.abs(dx)>.01)forestPos.dir=dx<0?-1:1;forestDirty=true;forestPaint(local,forestPos);}
-      else if(forestTarget&&dt>0){forestTarget=null;forestRestTarget=null;}
+      else if(forestTarget&&dt>0){forestTarget=null;}
     }
     if(local){
       forestPaint(local,forestPos);
-      forestPose(local,moving,dt,!!forestRestSeat(forestPos)&&!forestTarget,window.guildFirebase.uid);
-      forestUpdateRestButton();
+      forestAnimate(local,moving,dt);
     }
     for(const [key,n] of forestNodes){
       if(key===window.guildFirebase.uid)continue;
@@ -1585,7 +1481,7 @@ function forestFrame(t){
       const dist=Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
       const f=dist<.07?1:Math.min(1,dt*13);
       a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f;a.dir=b.dir;
-      forestPose(n,dist>.12,dt,dist<=.12&&!!forestRestSeat(b),key);
+      forestAnimate(n,dist>.12,dt);
       forestPaint(n,a);
     }
     if(forestDirty&&!forestPending&&t-forestSent>180){
@@ -1615,13 +1511,10 @@ function forestOpenProfile(uid){
   };
   if(!dialog.open)dialog.showModal();
 }
-forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor&&!forestPhotoActive)forestOpenProfile(actor.dataset.uid);});
-forestActors.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const actor=e.target.closest(".forest-actor");if(actor&&!forestPhotoActive){e.preventDefault();forestOpenProfile(actor.dataset.uid);}}});
+forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor)forestOpenProfile(actor.dataset.uid);});
+forestActors.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const actor=e.target.closest(".forest-actor");if(actor){e.preventDefault();forestOpenProfile(actor.dataset.uid);}}});
 $("#forestProfileClose").onclick=()=>$("#forestProfileDialog").close();
 $("#forestProfileDialog").addEventListener("close",()=>{$("#forestProfileContent").replaceChildren();});
-document.querySelectorAll("[data-forest-emote]").forEach(b=>b.onclick=()=>{forestSendEmote(b.dataset.forestEmote);forestMap.focus({preventScroll:true});});
-$("#forestRestButton").onclick=forestToggleRest;
-
 // Everybody sees the same ten-minute cycle when their clocks agree.
 const forestDaySmooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 function forestDayState(ms){
@@ -1671,137 +1564,6 @@ function forestDrawLights(ms=Date.now()){
 forestDrawLights();
 setInterval(()=>{if(!document.hidden)forestDrawLights();},1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)forestDrawLights();});
-
-let forestPhotoActive=false,forestPhotoShowNames=true,forestPhotoTicket=0,forestPhotoUrl=null;
-function forestSetPhotoMode(on){
-  forestPhotoActive=!!on;forestPhotoTicket++;
-  forestMap.classList.toggle("photo-mode",forestPhotoActive);
-  forestMap.classList.toggle("photo-no-names",forestPhotoActive&&!forestPhotoShowNames);
-  $("#forestPhotoTools").hidden=!forestPhotoActive;
-  $("#forestPhotoMode").setAttribute("aria-pressed",String(forestPhotoActive));
-  $("#forestPhotoMode").textContent=forestPhotoActive?"📷 사진 모드 종료":"📷 사진 모드";
-  $("#forestPhotoCountdown").hidden=true;
-  $("#forestPhotoShoot").disabled=false;
-  forestStop();
-  if(on){forestMap.focus({preventScroll:true});forestActionMessage("길드원들과 원하는 위치에 모인 뒤 3초 촬영을 눌러 줘.");}
-}
-$("#forestPhotoMode").onclick=()=>forestSetPhotoMode(!forestPhotoActive);
-$("#forestPhotoExit").onclick=()=>forestSetPhotoMode(false);
-$("#forestPhotoNames").onclick=()=>{
-  forestPhotoShowNames=!forestPhotoShowNames;
-  forestMap.classList.toggle("photo-no-names",!forestPhotoShowNames);
-  $("#forestPhotoNames").textContent=forestPhotoShowNames?"이름 숨기기":"이름 표시";
-  $("#forestPhotoNames").setAttribute("aria-pressed",String(forestPhotoShowNames));forestMap.focus({preventScroll:true});
-};
-$("#forestPhotoInvite").onclick=()=>{forestSendEmote("photo");forestMap.focus({preventScroll:true});};
-$("#forestPhotoClose").onclick=()=>$("#forestPhotoDialog").close();
-$("#forestPhotoDialog").addEventListener("close",()=>{
-  $("#forestPhotoPreview").removeAttribute("src");
-  $("#forestPhotoDownload").removeAttribute("href");
-  if(forestPhotoUrl){URL.revokeObjectURL(forestPhotoUrl);forestPhotoUrl=null;}
-});
-function forestPhotoCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
-function forestPhotoImage(href){
-  return new Promise((resolve,reject)=>{
-    let url;try{url=new URL(href,document.baseURI);}catch(e){reject(e);return;}
-    if(url.origin!==location.origin&&!url.href.startsWith("data:image/")){reject(new Error("지원하지 않는 이미지 주소"));return;}
-    const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("사진용 이미지를 불러오지 못했어."));i.src=url.href;
-  });
-}
-function forestPhotoTransform(ctx,transform){
-  for(const match of (transform||"").matchAll(/([a-z]+)\(([^)]*)\)/gi)){
-    const a=match[2].trim().split(/[\s,]+/).map(Number);
-    if(match[1]==="translate")ctx.translate(a[0],a[1]||0);
-    else if(match[1]==="scale")ctx.scale(a[0],a[1]??a[0]);
-    else if(match[1]==="rotate"){const x=a[1]||0,y=a[2]||0;ctx.translate(x,y);ctx.rotate(a[0]*Math.PI/180);ctx.translate(-x,-y);}
-  }
-}
-function forestPhotoActorSnapshot(){
-  const map=forestMap.getBoundingClientRect();
-  const scaleX=1672/map.width,scaleY=941/map.height;
-  const rectOf=el=>{const r=el.getBoundingClientRect();return {x:(r.left-map.left)*scaleX,y:(r.top-map.top)*scaleY,w:r.width*scaleX,h:r.height*scaleY};};
-  return [...forestNodes.values()].map(n=>{
-    const sprite=n.querySelector(".forest-sprite"),name=n.querySelector(".forest-name"),rig=n._forestRig;
-    const badge=n.querySelector(".forest-overhead .gm-public-title:not([hidden])");
-    const title=badge?{...rectOf(badge),text:badge.textContent,color:badge.style.getPropertyValue("--gm-public-title-color")}:null;
-    return {title,sprite:rectOf(sprite),name:rectOf(name),label:name.textContent,dir:Number(sprite.style.getPropertyValue("--face"))===-1?-1:1,z:Number(n.style.zIndex)||0,
-      layers:[...sprite.querySelectorAll("svg image")].map(i=>i.getAttribute("href")).filter(Boolean),
-      body:rig?.body.getAttribute("transform")||"",steps:!!rig?.steps&&rig.steps.getAttribute("display")!=="none",
-      left:rig?.left?.getAttribute("transform")||"",right:rig?.right?.getAttribute("transform")||"",hip:rig?.hip||1615};
-  }).sort((a,b)=>a.z-b.z);
-}
-async function forestCapturePhoto(){
-  const all=forestPhotoActorSnapshot(),showNames=forestPhotoShowNames;
-  const output=forestPhotoCanvas(1672,941),ctx=output.getContext("2d");
-  const overlays=["forestFx","forestLights"].map(id=>{
-    const canvas=$("#"+id),copy=forestPhotoCanvas(1672,941);
-    if(canvas.width&&canvas.height)copy.getContext("2d").drawImage(canvas,0,0,1672,941);
-    return copy;
-  });
-  // Copy layers and poses at shutter time, before waiting for image decoding.
-  const cache=new Map(),load=url=>{if(!cache.has(url))cache.set(url,forestPhotoImage(url));return cache.get(url);};
-  const [background,characters]=await Promise.all([
-    load("./assets/secret-forest-v74.png"),
-    Promise.all(all.map(async a=>{
-      if(!a.layers.length)throw new Error("캐릭터 준비가 끝난 뒤 다시 촬영해 줘.");
-      const imgs=await Promise.all(a.layers.map(load)),art=forestPhotoCanvas(512,512),c=art.getContext("2d");
-      c.imageSmoothingEnabled=false;
-      imgs.forEach(img=>{const size=Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height),w=512*(img.naturalWidth||img.width)/size,h=512*(img.naturalHeight||img.height)/size;c.drawImage(img,(512-w)/2,(512-h)/2,w,h);});
-      return art;
-    }))
-  ]);
-  ctx.drawImage(background,0,0,1672,941);
-  overlays.forEach(c=>ctx.drawImage(c,0,0));
-  all.forEach((a,index)=>{
-    const {x,y,w,h}=a.sprite,art=characters[index];
-    ctx.save();ctx.fillStyle="rgba(23,38,22,.27)";ctx.beginPath();ctx.ellipse(x+w/2,y+h*.93,w*.20,h*.046,0,0,2*Math.PI);ctx.fill();ctx.restore();
-    ctx.save();ctx.translate(x+(a.dir<0?w:0),y);ctx.scale(a.dir*w/2048,h/2048);ctx.imageSmoothingEnabled=false;
-    forestPhotoTransform(ctx,a.body);
-    const draw=()=>ctx.drawImage(art,0,0,2048,2048);
-    if(a.steps){
-      const piece=(x,y,w,h,t)=>{ctx.save();forestPhotoTransform(ctx,t);ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();draw();ctx.restore();};
-      piece(0,a.hip,1024,2048-a.hip,a.left);piece(1024,a.hip,1024,2048-a.hip,a.right);piece(0,0,2048,a.hip+48,"");
-    }else draw();
-    ctx.restore();
-    if(showNames&&a.title){
-      const t=a.title,tw=Math.max(32,t.w),th=Math.min(45,t.h),tx=Math.max(1,Math.min(1671-tw,x+w/2-tw/2)),ty=Math.max(1,t.y+t.h-th);
-      ctx.save();ctx.beginPath();ctx.roundRect(tx,ty,tw,th,th/2);
-      ctx.fillStyle="rgba(34,24,48,.94)";ctx.fill();ctx.strokeStyle=t.color;ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle=t.color;ctx.font="900 "+Math.round(th*.56)+"px Noto Sans KR, sans-serif";
-      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t.text,tx+tw/2,ty+th/2,tw-12);ctx.restore();
-    }
-    if(showNames&&a.label){
-      const font=Math.max(14,Math.min(25,a.name.h*.64));ctx.save();ctx.font="bold "+font+"px Jua, Noto Sans KR, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-      const max=235,characters=[...a.label],lines=[];let line="";
-      for(const ch of characters){if(line&&ctx.measureText(line+ch).width>max-20){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);
-      const bw=Math.min(max,Math.max(...lines.map(s=>ctx.measureText(s).width))+18),bh=lines.length*(font+3)+10,cx=Math.max(bw/2+2,Math.min(1670-bw/2,x+w/2)),by=Math.max(2,Math.min(939-bh,a.name.y));
-      ctx.fillStyle="rgba(255,249,232,.94)";ctx.beginPath();ctx.roundRect(cx-bw/2,by,bw,bh,7);ctx.fill();
-      ctx.fillStyle="#344d39";lines.forEach((s,i)=>ctx.fillText(s,cx,by+5+font/2+i*(font+3)));ctx.restore();
-    }
-  });
-  return new Promise((resolve,reject)=>output.toBlob(b=>b?resolve(b):reject(new Error("PNG 저장에 실패했어.")),"image/png"));
-}
-async function forestTakePhoto(){
-  if(!forestPhotoActive||$("#forestPhotoShoot").disabled)return;
-  if(!forestNodes.size){forestActionMessage("숲에 연결된 다음 촬영해 줘.");return;}
-  const ticket=++forestPhotoTicket,button=$("#forestPhotoShoot"),count=$("#forestPhotoCountdown");
-  button.disabled=true;count.hidden=false;forestMap.focus({preventScroll:true});
-  // The countdown is local so no one else's movement or chat is interrupted.
-  try{
-    for(let i=3;i>0;i--){if(ticket!==forestPhotoTicket||!forestPhotoActive)return;count.textContent=String(i);await new Promise(r=>setTimeout(r,1000));}
-    if(ticket!==forestPhotoTicket||!forestPhotoActive)return;
-    count.textContent="📸";
-    const blob=await forestCapturePhoto();
-    if(ticket!==forestPhotoTicket||!forestPhotoActive)return;
-    if(forestPhotoUrl)URL.revokeObjectURL(forestPhotoUrl);
-    forestPhotoUrl=URL.createObjectURL(blob);
-    $("#forestPhotoPreview").src=forestPhotoUrl;
-    const link=$("#forestPhotoDownload");link.href=forestPhotoUrl;link.download="GANGMINI-forest-"+new Date().toISOString().replace(/[:.]/g,"-")+".png";
-    forestStop();$("#forestPhotoDialog").showModal();
-  }catch(error){if(ticket===forestPhotoTicket)forestActionMessage("촬영 실패: "+(error.message||"다시 시도해 줘."));}
-  finally{if(ticket===forestPhotoTicket){count.hidden=true;button.disabled=false;}}
-}
-$("#forestPhotoShoot").onclick=forestTakePhoto;
 
 const sqWordPool=Object.freeze(["사자","호랑이","치타","표범","재규어","코끼리","기린","하마","코뿔소","얼룩말","캥거루","코알라","판다","북극곰","불곰","반달가슴곰","늑대","여우","사막여우","하이에나","사슴","노루","고라니","순록","낙타","알파카","라마","염소","송아지","젖소","황소","당나귀","돼지","멧돼지","토끼","산토끼","다람쥐","청설모","햄스터","고슴도치","두더지","비버","수달","너구리","라쿤","스컹크","원숭이","침팬지","고릴라","오랑우탄","나무늘보","개미핥기","박쥐","오리너구리","펭귄","타조","독수리","부엉이","올빼미","까마귀","까치","참새","비둘기","제비","갈매기","백조","오리","거위","병아리","앵무새","공작","홍학","두루미","황새","딱따구리","문어","오징어","낙지","해파리","불가사리","해마","고래","돌고래","상어","가오리","거북이","악어","도마뱀","이구아나","카멜레온","개구리","두꺼비","잠자리","나비","무당벌레","사마귀","메뚜기","매미","귀뚜라미","개미","꿀벌","나방","거미","지렁이","달팽이","가재","새우","소라","조개","전복","멸치","참치","연어","고등어","갈치","광어","복어","아귀","장어","김밥","떡볶이","순대","어묵","라면","우동","짜장면","짬뽕","탕수육","볶음밥","비빔밥","삼계탕","갈비탕","설렁탕","곰탕","뼈해장국","순두부찌개","김치찌개","된장찌개","부대찌개","청국장","감자탕","육개장","미역국","콩나물국","떡국","만둣국","칼국수","수제비","냉면","막국수","잔치국수","비빔국수","잡채","불고기","제육볶음","삼겹살","목살","닭갈비","닭발","찜닭","치킨","돈가스","함박스테이크","햄버거","피자","핫도그","샌드위치","토스트","타코","부리토","파스타","리조또","스테이크","초밥","회덮밥","포케","카레","오므라이스","유부초밥","주먹밥","소떡소떡","튀김","만두","군만두","찐빵","호빵","붕어빵","호떡","풀빵","계란빵","꽈배기","도넛","와플","팬케이크","크루아상","바게트","식빵","베이글","모닝빵","소금빵","마카롱","케이크","쿠키","브라우니","푸딩","젤리","초콜릿","사탕","솜사탕","팝콘","아이스크림","빙수","요거트","그릭요거트","주스","우유","두유","코코아","커피","녹차","홍차","보리차","수정과","식혜","누룽지","잡곡밥","달걀말이","계란찜","오징어볶음","낙지볶음","김치전","해물파전","감자전","동그랑땡","떡갈비","계란후라이","군고구마","군밤","꽃게탕","간장게장","양념게장","소갈비찜","오리구이","막창","곱창","닭꼬치","꼬치어묵","물냉면","비빔냉면","사과","바나나","딸기","포도","수박","참외","멜론","복숭아","자두","살구","체리","파인애플","키위","망고","오렌지","레몬","자몽","블루베리","라즈베리","석류","무화과","홍시","곶감","대추","유자","용과","코코넛","아보카도","토마토","방울토마토","오이","호박","단호박","가지","피망","파프리카","고추","양파","마늘","대파","쪽파","부추","상추","깻잎","양배추","배추","브로콜리","콜리플라워","당근","감자","고구마","옥수수","버섯","느타리버섯","팽이버섯","표고버섯","양송이버섯","우엉","연근","도라지","콩나물","숙주나물","시금치","미나리","고사리","완두콩","강낭콩","검은콩","땅콩","아몬드","호두","캐슈넛","도토리","민들레","장미","튤립","해바라기","백합","코스모스","국화","벚꽃","매화","개나리","진달래","수국","연꽃","무궁화","라벤더","안개꽃","선인장","다육식물","대나무","소나무","은행나무","단풍나무","버드나무","자작나무","느티나무","참나무","야자나무","전나무","연필","샤프","볼펜","만년필","지우개","형광펜","색연필","크레파스","물감","팔레트","스케치북","공책","일기장","노트북","책꽂이","책상","의자","가위","테이프","스테이플러","클립","계산기","복사기","프린터","칠판","분필","화이트보드","지구본","지도","나침반","망원경","현미경","돋보기","일회용컵","종이컵","텀블러","물병","주전자","냄비","프라이팬","국자","뒤집개","도마","수저","젓가락","포크","나이프","접시","밥그릇","공기","컵받침","쟁반","전자레인지","오븐","밥솥","토스터","믹서기","냉장고","냉동고","정수기","식기세척기","세탁기","건조기","청소기","다리미","선풍기","에어컨","가습기","제습기","공기청정기","헤어드라이어","전기장판","보일러","전화기","리모컨","텔레비전","스피커","헤드폰","이어폰","마이크","키보드","마우스","모니터","충전기","보조배터리","랜턴","손전등","알람시계","손목시계","벽시계","거울","칫솔","치약","비누","샴푸","린스","수건","휴지","면봉","손톱깎이","우산","장우산","우비","장화","슬리퍼","운동화","구두","부츠","샌들","양말","장갑","목도리","모자","야구모자","안경","선글라스","지갑","가방","배낭","손가방","캐리어","열쇠","자물쇠","옷걸이","빨래집게","커튼","이불","베개","매트리스","소파","쿠션","방석","카펫","깔개","쓰레기통","빗자루","걸레","양동이","대야","바구니","장난감","인형","봉제인형","로봇","퍼즐","블록","주사위","트럼프카드","보드게임","액자","꽃병","화분","유리병","물뿌리개","호루라기","풍선","리본","양초","성냥","라이터","자전거헬멧","안전모","보호대","운동복","수영복","한복","정장","코트","패딩","후드티","티셔츠","셔츠","니트","조끼","재킷","청바지","반바지","치마","원피스","운동화끈","단추","지퍼","벨트","반지","목걸이","팔찌","귀걸이","머리핀","머리띠","손거울","버스","택시","기차","지하철","전철","고속열차","비행기","헬리콥터","열기구","범선","요트","페리","잠수함","카누","뗏목","자동차","구급차","소방차","경찰차","트럭","덤프트럭","포클레인","지게차","불도저","오토바이","자전거","킥보드","전동킥보드","스쿠터","인라인스케이트","스케이트보드","케이블카","곤돌라","승강기","에스컬레이터","엘리베이터","정류장","역무실","공항","항구","선착장","터미널","횡단보도","신호등","건널목","육교","지하도","철길","터널","다리","고가도로","고속도로","주차장","주유소","휴게소","세차장","기차역","지하철역","도로표지판","운전면허","교통카드","안전벨트","핸들","타이어","와이퍼","브레이크","내비게이션","엔진","번호판","기름통","우체국","소방서","경찰서","구청","시청","동사무소","주민센터","법원","도서관","학교","유치원","어린이집","대학교","체육관","운동장","수영장","병원","약국","보건소","치과","은행","편의점","슈퍼마켓","백화점","마트","시장","빵집","카페","음식점","식당","분식집","횟집","보드게임카페","사진관","미용실","이발소","세탁소","목욕탕","찜질방","미술관","박물관","갤러리","영화관","공연장","콘서트장","놀이공원","동물원","수족관","식물원","공원","산책로","캠핑장","펜션","호텔","모텔","게스트하우스","정원","광장","분수대","전망대","놀이시설","롤러코스터","회전목마","관람차","범퍼카","바이킹","귀신의집","워터파크","스키장","볼링장","당구장","탁구장","축구장","야구장","농구장","테니스장","골프장","의사","간호사","치과의사","약사","수의사","간호조무사","경찰관","소방관","군인","해군","공군","구조대원","판사","검사","변호사","기자","아나운서","방송작가","감독","영화배우","배우","가수","래퍼","작곡가","피아니스트","바이올리니스트","지휘자","댄서","화가","조각가","디자이너","패션디자이너","건축가","사진작가","만화가","소설가","시인","번역가","통역사","성우","유튜버","스트리머","프로게이머","심판","축구선수","야구선수","농구선수","배구선수","테니스선수","수영선수","마라톤선수","스키선수","스케이트선수","코치","운동선수","마술사","광대","코미디언","모델","요리사","제빵사","바리스타","영양사","식당주인","농부","어부","양봉가","목수","정원사","미용사","이발사","재단사","수선사","보석세공사","청소부","택배기사","배달원","버스기사","택시기사","기관사","조종사","승무원","선장","항해사","잠수부","정비사","전기기사","용접공","건설노동자","연구원","과학자","천문학자","기상캐스터","교수","선생님","교장선생님","학생","대학생","사서","은행원","회계사","세무사","보험설계사","공무원","회사원","비서","경비원","안내원","가이드","호텔리어","상담사","프로그래머","개발자","게임기획자","엔지니어","로봇공학자","발명가","고고학자","탐정","우주비행사","축구","야구","농구","배구","족구","테니스","배드민턴","탁구","골프","볼링","당구","수영","다이빙","서핑","스키","스노보드","스케이트","피겨스케이팅","쇼트트랙","스피드스케이팅","아이스하키","컬링","하키","럭비","핸드볼","펜싱","태권도","유도","레슬링","복싱","검도","양궁","사격","승마","체조","리듬체조","육상","마라톤","높이뛰기","멀리뛰기","원반던지기","창던지기","철봉","평행봉","뜀틀","줄넘기","달리기","걷기","산책","조깅","등산","자전거타기","캠핑","낚시","요가","필라테스","플랭크","스쿼트","팔굽혀펴기","윗몸일으키기","턱걸이","덤벨","바벨","러닝머신","훌라후프","줄다리기","릴레이","계주","숨바꼭질","술래잡기","무궁화꽃이피었습니다","사방치기","공기놀이","딱지치기","팽이치기","구슬치기","고무줄놀이","윷놀이","제기차기","연날리기","종이접기","색칠하기","그림그리기","독서","글쓰기","일기쓰기","사진촬영","노래부르기","춤추기","악기연주","뜨개질","자수","바느질","요리","베이킹","정리정돈","설거지","청소","빨래","장보기","영화감상","관람","관측","수집","피크닉","산림욕","여행","드라이브","운동회","체육대회","학교축제","체험학습","졸업식","입학식","생일파티","소풍","결혼식","돌잔치","생일케이크","새해인사","크리스마스","어린이날","어버이날","추석","설날","할로윈","한라산","백두산","지리산","설악산","북한산","무등산","남산","에베레스트","알프스","로키산맥","후지산","태평양","대서양","인도양","북극","남극","제주도","울릉도","독도","한강","낙동강","영산강","금강","섬진강","백록담","경복궁","덕수궁","창덕궁","남산타워","광화문","광안대교","한강공원","해운대","광안리","남이섬","전주한옥마을","숭례문","석굴암","불국사","첨성대","독립기념관","에펠탑","개선문","루브르박물관","오페라하우스","피사의사탑","콜로세움","만리장성","자금성","타지마할","피라미드","스핑크스","자유의여신상","빅벤","타임스스퀘어","그랜드캐니언","나이아가라폭포","아마존","사하라사막","사막","오아시스","바닷가","해변","모래사장","바다","호수","계곡","폭포","연못","샘물","개울","밀림","정글","초원","평야","목장","농장","논밭","언덕","산꼭대기","동굴","반도","해협","항만","절벽","협곡","빙하","빙산","화산","분화구","사화산","온천","모래언덕","바위","돌멩이","자갈","모래","진흙","잔디","이끼","나뭇잎","나뭇가지","나무뿌리","솔방울","열매","천둥","번개","소나기","장마","태풍","폭우","폭설","우박","눈송이","안개","이슬","서리","구름","무지개","바람","돌풍","허리케인","회오리바람","햇빛","일출","일몰","노을","보름달","초승달","반달","별똥별","은하수","별자리","혜성","우주","블랙홀","천왕성","해왕성","토성","목성","화성","금성","수성","지구","태양","행성","인공위성","우주선","로켓","우주정거장","두통","감기","독감","치통","복통","멀미","코피","재채기","딸꾹질","하품","기침","콧물","열사병","상처","반창고","붕대","체온계","주사기","청진기","엑스레이","안대","마스크","체중계","소독약","비타민","건강검진","예방접종","양치질","세수","목욕","샤워","손씻기","가글","낮잠","잠꼬대","악몽","알람","기상","취침","기지개","숨쉬기","심장","박동","맥박","위장","소장","대장","간장","콩팥","갈비뼈","척추","무릎","발목","손목","팔꿈치","어깨","허리","목덜미","발가락","손가락","엄지","검지","중지","약지","새끼손가락","이마","눈썹","속눈썹","콧등","입술","앞니","송곳니","어금니","머리카락","손톱","발톱","주근깨","보조개","점퍼","여드름","눈물","웃음","미소","울음","분노","행복","슬픔","공포","질투","설렘","긴장","자신감","용기","우정","사랑","감사","약속","비밀","소원","희망","추억","기억","꿈나라","상상력","호기심","집중력","순발력","기억력","승리","패배","무승부","응원","박수","우승","은메달","금메달","동메달","트로피","상장","졸업장","기념사진","눈사람","눈싸움","눈썰매","얼음썰매","빙판","썰매","스노우볼","벚꽃놀이","단풍놀이","불꽃놀이","불꽃","별빛","달빛","햇살","나무그늘","그림자","오로라","유리창","유리구슬","비눗방울","비행기모형","종이비행기","종이배","종이학","종이인형","종이왕관","물총","물풍선","공기총","물레방아","풍차","풍향계","바람개비","종소리","초인종","문손잡이","창문","현관문","담벼락","벽돌","기와","지붕","다락방","지하실","거실","침실","욕실","화장실","부엌","주방","베란다","발코니","복도","계단","현관","현관등","식탁","조명등","전구","스탠드","전등","형광등","샹들리에","테이블","식물","화단","텐트","침낭","캠핑카","모닥불","바비큐","숯불","불판","캠프파이어","돗자리","피크닉바구니","아이스박스","해먹","등산복","등산화","등산스틱","낚싯대","낚싯바늘","낚시줄","어항","낚시터","뜰채","그물","물고기","거울방","도서카드","학생증","여권","신분증","자동차키","카드지갑","명함","지폐","동전","저금통","금고","봉투","편지","우표","엽서","택배","상자","포장지","선물상자","쇼핑백","비닐봉지","장바구니","바느질바늘","실타래","자석","초시계","저울","줄자","체력장","모래시계","숫자판","비밀번호","바코드","암호","열쇠고리","트램펄린","실내놀이터","색종이","악보","리코더","하모니카","오카리나","기타","전자기타","우쿨렐레","피아노","바이올린","첼로","콘트라베이스","트럼펫","트롬본","클라리넷","플루트","색소폰","장구","꽹과리","가야금","거문고","대금","단소","탬버린","캐스터네츠","실로폰","멜로디언","드럼","심벌즈","마림바","메트로놈","지휘봉","오케스트라","합창단","공연","무대","조명","음표","박자","멜로디","리듬","가사","악기","콘서트","축제","음악회","연극","뮤지컬","서커스","마임","인형극","그림자극","가면","가면무도회","연주회","예매","연습실","녹음실","수학","국어","영어","과학","사회","역사","지리","도덕","음악","미술","체육","기술가정","정보","한문","한국사","물리","화학","생물","지구과학","산수","구구단","덧셈","뺄셈","곱셈","나눗셈","분수","소수","원주율","사각형","삼각형","직사각형","정사각형","오각형","육각형","타원","원기둥","정육면체","각도기","컴퍼스","격자무늬","가로줄","세로줄","대각선","평행선","수직선","도형","그래프","좌표","정답지","오답노트","시험지","답안지","시험공부","숙제","과제","교과서","참고서","문제집","사전","백과사전","소설","동화","만화책","그림책","위인전","수필","시집","잡지","신문","도서대출","독후감","발표","토론","연설","말하기","읽기","듣기","쓰기","받아쓰기","단어장","암기","창작","과학실","미술실","음악실","교무실","교실","급식실","교장실","양호실","보건실","도서실","사물함","신발장","시간표","책가방","도시락","필통","연필깎이","책갈피","이름표","교복","체육복","급식","우유팩","방학","숙제장","개학","수업","종례","조회","쉬는시간","점심시간","교실청소","짝꿍","반장","부반장","학급회","동아리","동문회","수능","중간고사","기말고사","모의고사","학원","독서실","스터디카페","장학금","수료증","성적표","학교종","학교버스","체험활동","수련회","수학여행"]);
 
