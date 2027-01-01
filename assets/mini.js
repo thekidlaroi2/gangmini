@@ -1,3 +1,4 @@
+import {landscape} from './mini-scenes.js?v=16.1'
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
 import {music,youtube} from './mini-music.js?v=16'
 const $=(s,r=document)=>r.querySelector(s)
@@ -56,8 +57,9 @@ function scene(s,src,portrait,edit=false){
   const img=el('img');img.src=src;img.alt='프로필 배경';img.draggable=false
   img.style.objectPosition=s.x+'% '+s.y+'%';pic.append(img)
  }else{
-  const [l,m,r]=Array.from(scenes[s.bg].replaceAll('\ufe0f',''))
-  pic.append(el('i',l),el('i',m),el('i',r))
+  const background=el('img')
+  background.alt='';background.src=landscape(s.bg);background.style.imageRendering='pixelated';background.draggable=false
+  pic.append(background)
   for(let i=0;i<10;i++){
    const star=el('span',s.bg===2?'🌸':s.bg===5?'❄':'✦')
    star.style.cssText='left:'+((i*47+8)%98)+'%;top:'+(i*37%82)+'%;animation-delay:-'+i*.8+'s'
@@ -122,7 +124,7 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
    pic.dataset.petUser=id
    left.replaceChildren(pic,el('strong',nick(id)),el('small',statuses[s.status]),el('p',s.bio||'나를 소개해 봐!'),el('div',s.badges.map(i=>badges[i][0]).join(' · '),'miBadges'))
    let start
-   pic.onpointerdown=e=>{if(!src)return;pic.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY,s.x,s.y]}
+   pic.onpointerdown=e=>{if(!src&&s.zoom===100)return;pic.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY,s.x,s.y]}
    pic.onpointermove=e=>{
     if(!start)return
     const clamp=v=>Math.max(0,Math.min(100,Math.round(v)))
@@ -312,6 +314,7 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   },'miLike')
   heart.disabled=!!(mine||data.liked||warning);heart.title=mine?'받은 좋아요':data.liked?'오늘 좋아요 완료':'하루 한 번 좋아요'
   row.append(el('b','TODAY '+(data.today||0)+'   /   TOTAL '+(data.total||0)),heart)
+  if(mine)social.append(btn('🧸 아바타',()=>{dialog.close();$('.gm-nav-character').click()}))
   const action=btn(mine?'🎨 프로필 꾸미기':'💌 귓속말',()=>{
    dialog.close()
    if(mine)edit()
@@ -322,6 +325,11 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   if(!mine)social.append(btn('게임 초대',()=>invite(id)))
   reviews.preview(id,name,social)
   const box=el('div',null,'miMusic');social.append(box)
+  if(!s.video){
+   const guide=el('div',null,'miEmpty')
+   guide.append(el('b',mine?'내 취향을 담아 봐':'방명록에 인사를 남겨 봐'),el('small',mine?'사진과 GIF를 배경으로 쓰고, 유튜브 링크로 음악을 설정할 수 있어.':'공개글과 두 사람만 읽을 수 있는 비밀글을 남길 수 있어.'))
+   social.append(guide)
+  }
   dispose=music(box,s)
   if(!mine)social.append(btn('프로필 신고',async b=>{
    const reason=prompt('운영자에게 신고할 사유를 적어 줘. (120자 이내)')
