@@ -1,3 +1,4 @@
+import {setupReviews} from "./assets/reviews.js?v=14";
 import {createTestGame,prepareTestRound,testGuess,testWord,TEST_UID} from "./speed-quiz-test.mjs?v=9.7";
 
 const $ = selector => document.querySelector(selector);
@@ -443,7 +444,7 @@ function renderDashboard() {
       <div class="profile-info">
         <span class="profile-label">MY PROFILE</span>
         <strong>${escapeHTML(player)} <button type="button" class="gmRename" aria-label="닉네임 수정">수정</button></strong>
-        <small>나만의 픽셀 캐릭터</small>
+        <button type="button" id="rvMine">💬 받은 한줄평</button>
       </div>
 
       <button type="button" id="editAvatarButton" class="avatar-edit-button" aria-controls="gmAvatarEditor" aria-expanded="${isEditing}">
@@ -516,6 +517,7 @@ function renderDashboard() {
     $("#playerName").value=value;
     $("#saveName").click();
   });
+  $("#rvMine").onclick=()=>guildReviews.openMine();
   $("#editAvatarButton").onclick = () => {
     if(dashboard.dataset.editing==="true"){
       dashboard.dataset.editing="false";
@@ -1263,6 +1265,10 @@ function connectGuildFirebase() {
    시작
 ================================= */
 
+const guildReviews=setupReviews({
+  profile:id=>currentProfiles[id],art:av=>pixelCharacter({...avatarDefaults,...av}),
+  title:gmTitleSlot,esc:escapeHTML
+});
 window.addEventListener("guild-firebase-ready", connectGuildFirebase);
 
 renderDashboard();
@@ -1492,7 +1498,7 @@ function forestFrame(t){
   requestAnimationFrame(forestFrame);
 }
 
-/* v8.4: social interactions, shared lighting and group photos. */
+/* Guild profiles and shared lighting */
 function forestOpenProfile(uid){
   const data=currentPresence[uid];if(!data?.online||Date.now()-Number(data.lastSeen||0)>=3600000)return;
   const mine=uid===window.guildFirebase?.uid,name=data.nickname||"플레이어";
@@ -1503,10 +1509,11 @@ function forestOpenProfile(uid){
   const dialog=$("#forestProfileDialog"),content=$("#forestProfileContent");
   forestStop();
   content.innerHTML='<div class="forest-profile-avatar" data-pet-user="'+escapeHTML(uid)+'">'+pixelCharacter(av)+'</div><div class="forest-profile-name">'+escapeHTML(name)+'</div>'+gmTitleSlot(uid)+(level?'<div class="forest-profile-level">'+escapeHTML(level)+'</div>':'')+'<p class="forest-profile-online">● 접속 중'+(mine?' · 나':'')+'</p><button type="button" id="forestProfileAction">'+(mine?'🐻 아바타 꾸미기':'💌 귓속말 보내기')+'</button>';
+  guildReviews.preview(uid,name,content);
   $("#forestProfileAction").onclick=()=>{
     dialog.close();
-    if(mine){forestSetPhotoMode(false);gmScrollToProfile();}
-    else if(window.guildFirebase&&currentPresence[uid]?.online){forestSetPhotoMode(false);openWhisper(uid,name);}
+    if(mine){gmScrollToProfile();}
+    else if(window.guildFirebase&&currentPresence[uid]?.online){openWhisper(uid,name);}
     else forestActionMessage("길드원이 오프라인 상태야.");
   };
   if(!dialog.open)dialog.showModal();
