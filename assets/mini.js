@@ -224,45 +224,6 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   foot.append(note,btn('초기화',()=>{if(confirm('모든 설정을 초기화할까? 적용해야 저장돼.')){s=base();replace();show(active)}}),save)
   preview();show(0)
  }
- async function book(owner){
-  const {pane}=modal(nick(owner)+'의 방명록')
-  const list=el('section'),form=el('div',null,'miPost'),field=el('textarea'),label=el('label','비밀글 '),secret=el('input'),note=el('small')
-  field.rows=2;field.placeholder='방명록에 글 남기기 · 200자 이내';field.maxLength=200
-  secret.type='checkbox';label.append(secret)
-  let reply=null
-  function compose(p){
-   reply=p;note.textContent=p?nick(p.author)+'님에게 답글 작성 중':'최근 글 50개 · 비밀글은 두 사람만 볼 수 있어.'
-   secret.disabled=!!p;secret.checked=!!p?.private;cancel.hidden=!p
-   if(p)field.focus()
-  }
-  const cancel=btn('답글 취소',()=>compose(null))
-  const send=btn('등록',async()=>{
-   if(!field.value.trim())return
-   const text=field.value
-   const r=await api('post',owner,{body:text,id:reply?.id,secret:secret.checked})
-   if(field.value===text)field.value=''
-   compose(null);draw(r.items)
-  },'miPrimary')
-  compose(null);form.append(field,note,label,cancel,send);pane.append(form,list)
-  function draw(items){
-   list.replaceChildren()
-   if(!items.length)list.textContent='아직 방명록이 비어 있어.'
-   function line(p){
-    const a=el('article',null,'miEntry'+(p.parent?' miReply':'')),av=el('div')
-    av.innerHTML=portrait(p.author)
-    const card=el('div')
-    card.append(el('b',(p.private?'🔒 ':'')+nick(p.author)),el('small',time(p.created)),el('p',p.body))
-    if(!p.parent&&[owner,p.author].includes(me()))card.append(btn('답글',()=>compose(p)))
-    if([owner,p.author].includes(me()))card.append(btn('삭제',async()=>{
-     if(!confirm('이 글과 연결된 답글을 삭제할까?'))return
-     draw((await api('delete',owner,{id:p.id})).items);compose(null)
-    }))
-    a.append(av,card);list.append(a)
-   }
-   for(const root of items.filter(p=>!p.parent)){line(root);items.filter(p=>p.parent===root.id).reverse().forEach(line)}
-  }
-  draw((await api('book',owner)).items)
- }
  function invite(id){
   const {pane,d}=modal('게임 초대')
   const game=el('select'),code=el('input')
@@ -321,13 +282,13 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
    else{location.hash='lounge';setTimeout(()=>whisper(id,name),80)}
   },'miPrimary')
   action.id='forestProfileAction';action.disabled=!mine&&!online(id)
-  social.append(row,action,btn('📖 방명록',()=>book(id)))
+  social.append(row,action)
   if(!mine)social.append(btn('게임 초대',()=>invite(id)))
   reviews.preview(id,name,social)
   const box=el('div',null,'miMusic');social.append(box)
-  if(!s.video){
+  if(mine&&!s.video){
    const guide=el('div',null,'miEmpty')
-   guide.append(el('b',mine?'내 취향을 담아 봐':'방명록에 인사를 남겨 봐'),el('small',mine?'사진과 GIF를 배경으로 쓰고, 유튜브 링크로 음악을 설정할 수 있어.':'공개글과 두 사람만 읽을 수 있는 비밀글을 남길 수 있어.'))
+   guide.append(el('b','내 취향을 담아 봐'),el('small','사진과 GIF를 배경으로 쓰고, 유튜브 링크로 음악을 설정할 수 있어.'))
    social.append(guide)
   }
   dispose=music(box,s)
@@ -362,10 +323,12 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   }
   names.forEach((name,i)=>nav.append(btn(name,()=>render(i))));render(0)
  }
+ const visibleAlert=a=>a.kind==='like'||a.kind==='invite'
  async function inbox(){
   const {d,pane}=modal('프로필 알림')
   pane.textContent='알림 확인 중…'
-  const {items,reports}=await api('inbox')
+  const {items:all,reports}=await api('inbox')
+  const items=all.filter(visibleAlert)
   pane.replaceChildren();bell.textContent='🔔 알림'
   for(const r of reports){
    const row=el('div',null,'miPost')
@@ -378,13 +341,13 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   }
   if(!items.length)pane.append(el('p','아직 도착한 알림이 없어.'))
   for(const a of items){
-   const text={like:'좋아요를 눌렀어',book:'방명록을 남겼어',reply:'답글을 남겼어',invite:'게임에 초대했어'}[a.kind]
+   const text={like:'좋아요를 눌렀어',invite:'게임에 초대했어'}[a.kind]
    const b=btn((a.seen?'':'🟣 ')+nick(a.actor)+' 님이 '+text,()=>{
     if(a.kind==='invite'){
      if(!/^(mafia|speedquiz|image-liar)\/[A-Z0-9]{6}$/.test(a.extra))return
      const [game,room]=a.extra.split('/')
      if(confirm(room+' 방에 참가할까?')){d.close();window.miniJoin(game,room)}
-    }else{d.close();a.kind==='like'?open(a.actor):book(a.extra)}
+    }else{d.close();open(a.actor)}
    },'miContact')
    b.append(el('small',time(a.created)));pane.append(b)
   }
@@ -405,7 +368,7 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   try{
    const game=playing();const r=await api('pulse',me(),{playing:game,joined:Date.parse(getAuth().currentUser?.metadata.creationTime)})
    last=game
-   const count=r.items.filter(a=>!a.seen).length+r.reports.length
+   const count=r.items.filter(a=>visibleAlert(a)&&!a.seen).length+r.reports.length
    bell.textContent='🔔 알림'+(count?' '+count:'')
   }catch{}finally{pending=false}
  }
