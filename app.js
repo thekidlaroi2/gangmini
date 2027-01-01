@@ -167,6 +167,18 @@ function startPublicTitleSync() {
       .gm-public-title{color:var(--gm-public-title-color,#c4c5ce)!important;font-size:11px!important;line-height:1.4;font-weight:900!important;overflow-wrap:anywhere;max-width:100%}
       .gm-public-title.gm-title-block{display:block;text-align:inherit}
       .gm-public-title.gm-title-inline{display:inline-block;margin-right:6px}
+      #forestMap .forest-overhead{position:absolute;left:0;bottom:100%;width:100%;display:flex;justify-content:center;pointer-events:none;z-index:5}
+      #forestMap .forest-overhead .gm-public-title{
+        flex:none;width:max-content;max-width:min(155px,38vw);text-align:center;
+        background:rgba(34,24,48,.94);border:1px solid var(--gm-public-title-color);
+        color:var(--gm-public-title-color)!important;box-shadow:0 2px 3px #20152955;
+        font-size:clamp(10px,1vw,12px)!important;line-height:1.35;
+        padding:2px 8px;margin-bottom:2px;border-radius:12px;word-break:keep-all;
+      }
+      #forestMap .forest-overhead .gm-public-title-hero{box-shadow:0 0 6px #c891ff99}
+      #forestMap .forest-overhead .gm-public-title:not([hidden])~.forest-bubble{bottom:calc(100% + 4px)}
+      #forestMap.photo-no-names .forest-overhead{visibility:hidden}
+      @media(max-width:600px){#forestMap .forest-overhead .gm-public-title{padding:1px 5px}}
       .gm-public-title-hero{text-shadow:0 0 9px #b680ed80}
       .mafia-player-slot .gm-public-title{font-size:10px!important;text-align:center}
     `;
@@ -1313,7 +1325,7 @@ function forestShowBubble(uid){
   const n=forestNodes.get(uid), b=forestBubbles.get(uid);
   if(!n||!b||b.until<=Date.now())return;
   let el=n.querySelector(".forest-bubble");
-  if(!el){el=document.createElement("span");n.append(el);}
+  if(!el){el=document.createElement("span");n.querySelector(".forest-overhead").append(el);}
   el.className="forest-bubble"+(b.tone?" forest-emote forest-emote-"+b.tone:"");
   if(el.textContent!==b.text)el.textContent=b.text;
 }
@@ -1495,7 +1507,7 @@ function forestRender(presence,profiles){
     if(!n){
       n=document.createElement('div');n.className='forest-actor';
       n.dataset.uid=uid;n.setAttribute("role","button");n.tabIndex=0;
-      n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span>';
+      n.innerHTML='<div class="forest-sprite"></div><span class="forest-name"></span><div class="forest-overhead">'+gmTitleSlot(uid)+'</div>';
       n._display={...pos};n._target={...pos};forestActors.append(n);forestNodes.set(uid,n);
     }
     const av={...avatarDefaults,...profiles[uid]?.avatar};
@@ -1710,7 +1722,9 @@ function forestPhotoActorSnapshot(){
   const rectOf=el=>{const r=el.getBoundingClientRect();return {x:(r.left-map.left)*scaleX,y:(r.top-map.top)*scaleY,w:r.width*scaleX,h:r.height*scaleY};};
   return [...forestNodes.values()].map(n=>{
     const sprite=n.querySelector(".forest-sprite"),name=n.querySelector(".forest-name"),rig=n._forestRig;
-    return {sprite:rectOf(sprite),name:rectOf(name),label:name.textContent,dir:Number(sprite.style.getPropertyValue("--face"))===-1?-1:1,z:Number(n.style.zIndex)||0,
+    const badge=n.querySelector(".forest-overhead .gm-public-title:not([hidden])");
+    const title=badge?{...rectOf(badge),text:badge.textContent,color:badge.style.getPropertyValue("--gm-public-title-color")}:null;
+    return {title,sprite:rectOf(sprite),name:rectOf(name),label:name.textContent,dir:Number(sprite.style.getPropertyValue("--face"))===-1?-1:1,z:Number(n.style.zIndex)||0,
       layers:[...sprite.querySelectorAll("svg image")].map(i=>i.getAttribute("href")).filter(Boolean),
       body:rig?.body.getAttribute("transform")||"",steps:!!rig?.steps&&rig.steps.getAttribute("display")!=="none",
       left:rig?.left?.getAttribute("transform")||"",right:rig?.right?.getAttribute("transform")||"",hip:rig?.hip||1615};
@@ -1749,6 +1763,13 @@ async function forestCapturePhoto(){
       piece(0,a.hip,1024,2048-a.hip,a.left);piece(1024,a.hip,1024,2048-a.hip,a.right);piece(0,0,2048,a.hip+48,"");
     }else draw();
     ctx.restore();
+    if(showNames&&a.title){
+      const t=a.title,tw=Math.max(32,t.w),th=Math.min(45,t.h),tx=Math.max(1,Math.min(1671-tw,x+w/2-tw/2)),ty=Math.max(1,t.y+t.h-th);
+      ctx.save();ctx.beginPath();ctx.roundRect(tx,ty,tw,th,th/2);
+      ctx.fillStyle="rgba(34,24,48,.94)";ctx.fill();ctx.strokeStyle=t.color;ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle=t.color;ctx.font="900 "+Math.round(th*.56)+"px Noto Sans KR, sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t.text,tx+tw/2,ty+th/2,tw-12);ctx.restore();
+    }
     if(showNames&&a.label){
       const font=Math.max(14,Math.min(25,a.name.h*.64));ctx.save();ctx.font="bold "+font+"px Jua, Noto Sans KR, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
       const max=235,characters=[...a.label],lines=[];let line="";
