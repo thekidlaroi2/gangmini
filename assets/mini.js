@@ -179,9 +179,9 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
     if(src)fields.append(btn('⛶ 전체 맞춤',()=>{
      Object.assign(s,{zoom:100,x:50,y:50})
      preview();show(0);note.textContent='사진 전체를 가운데에 맞췄어.'
-    }),el('small','확대 100%에서 사진 전체가 보여. 캐릭터를 숨기려면 ‘사진만’을 선택해 줘.'))
+    }),el('small','100%에서 전체 사진이 보여. 확대 후 드래그로 위치를 조절해 봐.'))
     for(const [key,label,min,max] of [['zoom','확대',100,300],['light','밝기',40,150],['blur','흐림',0,12]]){
-     const row=el('label',label),r=el('input');r.type='range';r.min=min;r.max=max;r.value=s[key];r.oninput=()=>{s[key]=+r.value;preview()};row.append(r);fields.append(row)
+     const row=el('label',label),r=el('input');r.type='range';r.style.minWidth='0';r.min=min;r.max=max;r.value=s[key];const value=el('output');const refresh=()=>{value.textContent=r.value+(key==='blur'?'px':'%')};refresh();r.oninput=()=>{s[key]=+r.value;refresh();preview()};row.append(r,value);fields.append(row)
     }
     fields.append(btn('기본 배경으로',()=>{s.bg=s.mode=0;replace();show(0)}))
    }
