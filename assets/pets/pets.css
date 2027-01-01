@@ -44,3 +44,12 @@
 @keyframes petSpin{from{transform:rotate(-14deg) scale(.8)}to{transform:rotate(14deg) scale(1.08)}}
 @media(max-width:740px){#petBanner{padding:14px;flex-wrap:wrap;gap:6px}#petBanner button{font-size:14px;width:100%;padding:9px}#petLine img:nth-child(n+3){display:none}#petBanner small{font-size:9px}#petGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#petDialog{padding:0 10px 12px}#petBig img{width:85px}#petControls{gap:4px}#petControls button{padding:9px 7px}}
 @media(prefers-reduced-motion:reduce){#petBanner:before,#petBanner:after,#petLine img,.gmPet,#petBig img,.gmHeart{animation:none!important}}
+
+/* Keep the pet inside the square sprite area, independent of wrapping names. */
+#forestMap .forest-actor>.gmPet{width:43%;height:auto;aspect-ratio:1;object-fit:contain;top:0;bottom:auto;right:auto;left:79%;margin:0;translate:0 113%;transform-origin:50% 95%;transition:left .36s ease-out,translate .22s ease-out;animation:gmBreathe 2.1s ease-in-out infinite;filter:drop-shadow(0 3px 1px #30274338)}
+#forestMap .forest-actor[data-pet-side="left"]>.gmPet{left:-22%}
+#forestMap .forest-actor[data-pet-dir="-1"]>.gmPet{scale:-1 1}
+#forestMap .forest-actor.walking>.gmPet{animation:gmBound .36s ease-in-out infinite;translate:0 108%}
+@keyframes gmBreathe{50%{transform:translateY(-4%) scale(1.015,.98)}}
+@keyframes gmBound{0%,100%{transform:scale(1.07,.91) rotate(-3deg)}45%{transform:translateY(-22%) scale(.97,1.05) rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){#forestMap .forest-actor>.gmPet{transition:none;animation:none!important}}

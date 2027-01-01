@@ -747,9 +747,9 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
   const safeAvatar=a=>{try{return root.GangminiCharacter?.render(a||{})||"👤";}catch{return "👤";}};
   // Public progression is separate from the private coin wallet.
   const XP_REWARD={win:120,draw:90,loss:60};
-  const rankModes={xp:"레벨",wins:"승리",rate:"승률"};
+  const rankModes={rp:"포인트",xp:"레벨",wins:"승리",rate:"승률"};
   const RANK_PAGE_SIZE=10;
-  let rankStats=null,rankProfiles={},rankError="",rankMode="xp",rankPage=0,rankRev=0,rankPanel=null;
+  let rankStats=null,rankProfiles={},rankError="",rankMode="rp",rankPage=0,rankRev=0,rankPanel=null;
   const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
   function levelInfo(value){
     const xp=count(value);
@@ -758,18 +758,41 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     const current=Math.max(0,xp-floor);
     return {level,xp,current,need,remaining:Math.max(0,need-current),percent:Math.min(100,Math.max(0,100*current/need))};
   }
-  function progressOf(key){
-    const s=rankStats?.[key]||{},wins=count(s.wins),losses=count(s.losses),draws=count(s.draws);
+  const guildGames={all:"통합",mafia:"마피아",quiz:"스피드퀴즈",liar:"이미지 라이어"};
+  let gameFilter="all",extraStats={quiz:{},liar:{}},scoreWarning="",scoreSerial=0;
+  async function refreshScores(){
+    if(D.hidden)return;
+    const serial=++scoreSerial;
+    try{
+      const res=await fetch("https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/scores",{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});
+      if(!res.ok)throw Error();
+      const data=await res.json(),next={quiz:Object.create(null),liar:Object.create(null)};
+      if(serial!==scoreSerial)return;
+      for(const row of data)if(row.game==="quiz"||row.game==="liar")next[row.game][row.uid]=row;
+      extraStats=next;scoreWarning="";
+    }catch{if(serial!==scoreSerial)return;scoreWarning=" · 추가 전적 연결 지연"}
+    rankRev++;schedule();
+  }
+  function progressOf(key,game="mafia"){
+    const s=rankStats?.[key]||{},include=game==="all"||game==="mafia";
+    let wins=include?count(s.wins):0,losses=include?count(s.losses):0,draws=include?count(s.draws):0,xp=include?count(s.xp):0;
+    for(const kind of ["quiz","liar"]){
+      if(game!=="all"&&game!==kind)continue;
+      const row=extraStats[kind][key];
+      if(!row)continue;
+      wins+=count(row.wins);losses+=count(row.losses);
+      xp+=120*count(row.wins)+60*count(row.losses);
+    }
     const games=wins+losses+draws;
-    return {...levelInfo(s.xp),wins,losses,draws,games,rate:games?wins/games*100:0};
+    return {...levelInfo(xp),rp:wins*30+losses*5+draws*15,wins,losses,draws,games,rate:games?wins/games*100:0};
   }
   const formatNum=n=>count(n).toLocaleString("ko-KR");
   const rateText=p=>p.games?p.rate.toFixed(1)+"%":"—";
   const levelText=key=>rankStats===null?"":"Lv. "+progressOf(key).level;
   function rankedPlayers(mode=rankMode){
-    const rows=Object.keys(rankStats||{}).map(key=>({key,...progressOf(key)})).filter(p=>p.games>=(mode==="rate"?5:1));
+    const rows=Object.keys({...rankStats,...extraStats.quiz,...extraStats.liar}).map(key=>({key,...progressOf(key,gameFilter)})).filter(p=>p.games>=(mode==="rate"?5:1));
     // Stable ordering: primary metric, XP, wins, then UID (not changeable nickname).
-    rows.sort((a,b)=>(mode==="wins"?b.wins-a.wins:mode==="rate"?b.rate-a.rate:b.xp-a.xp)||b.xp-a.xp||b.wins-a.wins||a.key.localeCompare(b.key));
+    rows.sort((a,b)=>(mode==="rp"?b.rp-a.rp:mode==="wins"?b.wins-a.wins:mode==="rate"?b.rate-a.rate:b.xp-a.xp)||b.xp-a.xp||b.wins-a.wins||a.key.localeCompare(b.key));
     return rows;
   }
   function progressResult(pub,key){
@@ -884,16 +907,17 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     const signature=rankRev+":"+rankMode+":"+rankPage;
     if(!force&&rankPanel.dataset.rendered===signature)return;
     rankPanel.dataset.rendered=signature;
-    const mine=progressOf(uid),myRank=rows.findIndex(p=>p.key===uid)+1;
+    const mine=progressOf(uid,gameFilter),myRank=rows.findIndex(p=>p.key===uid)+1;
     let content;
     if(rankStats===null)content=`<p class="gm-rank-empty">${rankError?esc(rankError):"랭킹을 불러오는 중…"}</p>`;
-    else if(!rows.length)content=`<p class="gm-rank-empty">${rankMode==="rate"?"5판 이상 완료한 플레이어부터 승률 순위에 표시돼.":"아직 집계된 마피아 게임이 없어."}</p>`;
-    else content=`<table class="gm-rank-table"><thead><tr><th scope="col">순위</th><th scope="col">플레이어</th><th scope="col">레벨</th><th scope="col" class="gm-rank-xp">누적 XP</th><th scope="col">승리</th><th scope="col">승률</th></tr></thead><tbody>${rows.slice(rankPage*RANK_PAGE_SIZE,(rankPage+1)*RANK_PAGE_SIZE).map((row,i)=>{
+    else if(!rows.length)content=`<p class="gm-rank-empty">${rankMode==="rate"?"5판 이상 완료한 플레이어부터 승률 순위에 표시돼.":"아직 집계된 경기가 없어."}</p>`;
+    else content=`<table class="gm-rank-table"><thead><tr><th scope="col">순위</th><th scope="col">플레이어</th><th scope="col">RP</th><th scope="col" class="gm-rank-xp">누적 XP</th><th scope="col">승리</th><th scope="col">승률</th></tr></thead><tbody>${rows.slice(rankPage*RANK_PAGE_SIZE,(rankPage+1)*RANK_PAGE_SIZE).map((row,i)=>{
       const n=rankPage*RANK_PAGE_SIZE+i+1,profile=rankProfiles[row.key]||{},name=profile.nickname||"플레이어";
-      return `<tr class="${row.key===uid?"gm-rank-self":""}"><td class="gm-rank-place ${n===1?"first":n===2?"second":n===3?"third":""}">${n}</td><td><div class="gm-rank-name"><div class="gm-rank-avatar">${safeAvatar(profile.avatar)}</div><div><b>${esc(name)}${row.key===uid?" (나)":""}</b><small>${formatNum(row.games)}전 ${formatNum(row.wins)}승 ${formatNum(row.losses)}패${row.draws?" "+formatNum(row.draws)+"무":""}</small></div></div></td><td>Lv.${row.level}</td><td class="gm-rank-xp">${formatNum(row.xp)}</td><td>${formatNum(row.wins)}</td><td>${rateText(row)}</td></tr>`;
+      return `<tr class="${row.key===uid?"gm-rank-self":""}"><td class="gm-rank-place ${n===1?"first":n===2?"second":n===3?"third":""}">${n}</td><td><div class="gm-rank-name"><div class="gm-rank-avatar">${safeAvatar(profile.avatar)}</div><div><b>${esc(name)}${row.key===uid?" (나)":""}</b><small>${formatNum(row.games)}전 ${formatNum(row.wins)}승 ${formatNum(row.losses)}패${row.draws?" "+formatNum(row.draws)+"무":""}</small></div></div></td><td>${formatNum(row.rp)}</td><td class="gm-rank-xp">Lv.${row.level} · ${formatNum(row.xp)}</td><td>${formatNum(row.wins)}</td><td>${rateText(row)}</td></tr>`;
     }).join("")}</tbody></table>`;
-    rankPanel.innerHTML=`<header class="gm-rank-head"><div><h2>길드 랭킹</h2><p class="gm-rank-sub">${rankMode==="rate"?"5판 이상 · 승리 ÷ 전체 경기":"완료된 실시간 마피아 게임 기준"}</p></div><nav class="gm-rank-tabs" aria-label="랭킹 기준">${Object.entries(rankModes).map(([k,label])=>`<button type="button" data-rank-mode="${k}" aria-pressed="${rankMode===k}">${label}</button>`).join("")}</nav></header>
-      ${rankStats!==null?`<div class="gm-rank-me"><b>${myRank?"내 순위 "+myRank+"위":"내 순위 미집계"} · Lv. ${mine.level}</b><span class="gm-rank-me-stats">${formatNum(mine.xp)} XP · ${formatNum(mine.games)}전 ${formatNum(mine.wins)}승 ${formatNum(mine.losses)}패 ${formatNum(mine.draws)}무 · 승률 ${rateText(mine)}</span></div>`:""}
+    rankPanel.innerHTML=`<header class="gm-rank-head"><div><h2>길드 랭킹</h2><p class="gm-rank-sub">${rankMode==="rate"?"5판 이상 · 승리 ÷ 전체 경기":"승리 30 · 무승부 15 · 패배 5 RP"}${scoreWarning}</p></div><nav class="gm-rank-tabs" aria-label="랭킹 기준">${Object.entries(rankModes).map(([k,label])=>`<button type="button" data-rank-mode="${k}" aria-pressed="${rankMode===k}">${label}</button>`).join("")}</nav></header>
+      <nav class="gm-categories" aria-label="게임별 랭킹">${Object.entries(guildGames).map(([k,name])=>`<button type="button" data-rank-game="${k}" aria-pressed="${k===gameFilter}">${name}</button>`).join("")}</nav>
+      ${rankStats!==null?`<div class="gm-rank-me"><b>${myRank?"내 순위 "+myRank+"위":"내 순위 미집계"} · ${formatNum(mine.rp)} RP · Lv. ${mine.level}</b><span class="gm-rank-me-stats">${formatNum(mine.xp)} XP · ${formatNum(mine.games)}전 ${formatNum(mine.wins)}승 ${formatNum(mine.losses)}패 ${formatNum(mine.draws)}무 · 승률 ${rateText(mine)}</span></div>`:""}
       ${content}
       ${rows.length>RANK_PAGE_SIZE?`<nav class="gm-rank-footer" aria-label="랭킹 페이지"><button type="button" data-rank-page="-1" ${rankPage===0?"disabled":""}>‹ 이전</button><span>${rankPage+1} / ${pages} 페이지</span><button type="button" data-rank-page="1" ${rankPage+1>=pages?"disabled":""}>다음 ›</button></nav>`:""}`;
   }
@@ -907,6 +931,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
       rankPanel=D.createElement("section");rankPanel.id="gm-guild-ranking";rankPanel.setAttribute("aria-label","길드 랭킹");
       rankPanel.addEventListener("click",event=>{
         const b=event.target.closest("button");if(!b||b.disabled)return;
+        if(Object.hasOwn(guildGames,b.dataset.rankGame)){gameFilter=b.dataset.rankGame;rankPage=0;renderRanking(true);return}
         const mode=b.dataset.rankMode,step=b.dataset.rankPage;
         if(mode&&Object.prototype.hasOwnProperty.call(rankModes,mode)){
           rankMode=mode;rankPage=0;renderRanking(true);rankPanel.querySelector(`[data-rank-mode="${mode}"]`)?.focus({preventScroll:true});
@@ -918,6 +943,9 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
     renderRanking();
   }
   function connectProgress(){
+    refreshScores();setInterval(refreshScores,45000);
+    window.addEventListener("guild-score",refreshScores);
+    D.addEventListener("visibilitychange",refreshScores);
     onValue(ref(db,"mafiaStats"),snap=>{rankStats=snap.val()||{};rankError="";rankRev++;schedule();},err=>{rankError="랭킹 연결 오류 · Firebase 규칙을 확인해 줘.";rankRev++;schedule();console.error(err);});
     onValue(ref(db,"profiles"),snap=>{rankProfiles=snap.val()||{};rankRev++;schedule();},console.error);
     schedule();

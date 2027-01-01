@@ -104,7 +104,7 @@ async function run(type,data={}){
  if(draw){$('Stage').classList.add('drawing');timer=setInterval(()=>{$('Big').firstChild.src=art[1+Math.floor(Math.random()*100)]},95)}
  try{
  const send=async(action,body)=>{
-  if(!user||user.isAnonymous||user.uid!==window.guildFirebase?.uid||getAuth().currentUser?.uid!==user.uid)throw Error('계정을 연동하면 첫 뽑기가 무료야.')
+  if(!user||user.uid!==window.guildFirebase?.uid||getAuth().currentUser?.uid!==user.uid)throw Error('게스트 계정 연결 중이야. 잠시 후 다시 열어 줘.')
   const jwt=await user.getIdToken()
   const res=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',body:JSON.stringify({jwt,type:action,...body}),signal:AbortSignal.timeout(15000)})
   const result=await res.json()

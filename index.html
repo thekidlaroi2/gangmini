@@ -22,13 +22,18 @@
 }
 @media(max-width:960px){.gm-cozy #games .game-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<link rel="stylesheet" href="assets/pets/pets.css?v=12"></head>
+<link rel="stylesheet" href="assets/pets/pets.css?v=13"><style>
+.gmRename{border:1px solid #dac3ed;border-radius:10px;background:#f9f2ff;color:#674691;font-size:12px;font-weight:800;padding:4px 10px;vertical-align:middle;cursor:pointer}
+.gmRename:hover{background:#eaddfb}
+#gm-guild-ranking .gm-categories{margin:12px 0;display:flex;flex-wrap:wrap;gap:6px}
+#gm-guild-ranking .gm-categories button[aria-pressed=true]{background:#794fa5!important;color:white!important}
+</style></head>
 
 <body class="gm-cozy">
   <header class="topbar">
     <a class="brand" href="#" aria-label="GANGMINI 홈">
       <span class="brand-mark" aria-hidden="true">G<span>✦</span></span>
-      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v12.0</small></span>
+      <span class="brand-word">GANG<span class="accent">MINI</span><small class="gm-version">v13.0</small></span>
     </a>
     <nav class="gm-main-nav" aria-label="메인 메뉴">
       <a href="#games" class="gm-nav-game"><span class="gm-nav-icon" aria-hidden="true">🎮</span><span>게임</span></a>
@@ -256,8 +261,8 @@
 <script src="assets/characters/v111-outfit5.js"></script>
 <script src="assets/characters/v111-catalog.js"></script>
 <script src="character.js?v=11.1"></script>
-<script type="module" src="firebase.js?v=11.1"></script>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="firebase.js?v=13"></script>
+<script type="module" src="app.js?v=13"></script>
 <script type="module" id="mount-liar">
   document.querySelector('#games .game-grid').append(document.getElementById('liar-card').content)
   if(location.hash==='#image-liar') document.getElementById('image-liar').scrollIntoView({block:'center'})
@@ -571,7 +576,7 @@
 
 </script>
 <script src="shop.js?v=11.1" defer></script>
-<script type="module" src="mafia-online.js?v=9.3"></script>
+<script type="module" src="mafia-online.js?v=13"></script>
 
 <script>
 /* v5.4: retain Cozy Guild theme; variable 5–12-player matches. */
@@ -679,7 +684,7 @@ launch.addEventListener('click',async e=>{
   const api=window.guildFirebase,user=getAuth().currentUser
   if(!user||!api||api.uid!==user.uid)throw Error()
   if(user.isAnonymous){
-   if(confirm('현재 미연동 계정이야. 코인 보상 없이 게스트로 입장할까? 취소하면 강미니에서 로그인할 수 있어.'))location.assign(launch.href)
+   if(confirm('현재 미연동 계정이야. 코인 보상 없이 게스트로 입장할까? 취소하면 강미니에서 로그인할 수 있어.'))location.assign(launch.href+'?sound='+(window.guildSound===false?'off':'on'))
    return
   }
   const [profile]=await Promise.all([api.getMyProfile(),api.getMyEconomy()])
@@ -693,7 +698,7 @@ launch.addEventListener('click',async e=>{
   form.method='POST'
   form.action='https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/link'
   form.enctype='multipart/form-data'
-  for(const [name,value] of Object.entries({jwt,icon})){
+  for(const [name,value] of Object.entries({jwt,icon,sound:window.guildSound===false?'off':'on'})){
    const field=document.createElement('input')
    field.type='hidden';field.name=name;field.value=value;form.append(field)
   }
@@ -707,5 +712,5 @@ launch.addEventListener('click',async e=>{
 <script defer src="assets/pets/art1.js"></script>
 <script defer src="assets/pets/art2.js"></script>
 <script defer src="assets/pets/art3.js"></script>
-<script type="module" src="assets/pets/pets.js?v=12"></script></body>
+<script type="module" src="assets/pets/pets.js?v=13"></script></body>
 </html>

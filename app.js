@@ -213,7 +213,7 @@ modal.onclick = event => {
 };
 
 $("#soundBtn").onclick = () => {
-  sound = !sound;
+  window.guildSound = sound = !sound;
   $("#soundBtn").textContent = sound
     ? "♫ 사운드"
     : "♪ 사운드 OFF";
@@ -222,25 +222,17 @@ $("#soundBtn").onclick = () => {
 $("#saveName").onclick = async () => {
   const newName = $("#playerName").value.trim().slice(0, 12);
 
-  player = newName || "플레이어";
-  $("#playerName").value = player;
-
-  localStorage.setItem("guildPlayer", player);
-
-  if (window.guildFirebase) {
-    try {
-      await window.guildFirebase.updateNickname(player);
-      await window.guildFirebase.saveProfile({
-        nickname: player,
-        avatar
-      });
-    } catch (error) {
-      console.error(error);
-      alert("닉네임 저장 중 오류가 발생했어.");
-      return;
-    }
+  const next=newName||"플레이어";
+  try{
+    if(window.guildFirebase)await window.guildFirebase.updateNickname(next);
+    player=next;
+    $("#playerName").value=player;
+    localStorage.setItem("guildPlayer",player);
+  }catch(error){
+    $("#playerName").value=player;
+    console.error(error);
+    return alert("닉네임 저장 중 오류가 발생했어.");
   }
-
   renderDashboard();
   alert("닉네임을 저장했어!");
 };
@@ -439,7 +431,7 @@ function renderDashboard() {
 
       <div class="profile-info">
         <span class="profile-label">MY PROFILE</span>
-        <strong>${escapeHTML(player)}</strong>
+        <strong>${escapeHTML(player)} <button type="button" class="gmRename" aria-label="닉네임 수정">수정</button></strong>
         <small>나만의 픽셀 캐릭터</small>
       </div>
 
@@ -456,7 +448,7 @@ function renderDashboard() {
         </div>
         <div class="avatar-editor-preview">${pixelCharacter(avatar)}</div>
         <div class="gm-avatar-preview-meta">
-          <strong>${escapeHTML(player)}</strong>
+          <strong>${escapeHTML(player)} <button type="button" class="gmRename" aria-label="닉네임 수정">수정</button></strong>
           <p id="gmAvatarStatus" class="gm-avatar-status${gmAvatarError?" gm-avatar-error":""}" role="status" aria-live="polite">${escapeHTML(gmAvatarNotice)}</p>
         </div>
       </aside>
@@ -505,6 +497,14 @@ function renderDashboard() {
     </div>
   `;
 
+  dashboard.querySelectorAll(".gmRename").forEach(button=>button.onclick=e=>{
+    e.stopPropagation();
+    const value=prompt("변경할 닉네임을 입력해 줘. (1~12자)",player)?.trim();
+    if(!value||value===player)return;
+    if(value.length>12)return alert("닉네임은 12자까지 가능해.");
+    $("#playerName").value=value;
+    $("#saveName").click();
+  });
   $("#editAvatarButton").onclick = () => {
     if(dashboard.dataset.editing==="true"){
       dashboard.dataset.editing="false";
@@ -1512,6 +1512,9 @@ function forestRender(presence,profiles){
   if(window.guildFirebase&&status.textContent==='연결 중…')status.textContent='숲에 연결됨';
 }
 function forestPaint(n,p){
+  const side=p.x<9?"right":p.x>91?"left":p.dir===-1?"right":"left";
+  if(n.dataset.petSide!==side)n.dataset.petSide=side;
+  if(n.dataset.petDir!==String(p.dir))n.dataset.petDir=p.dir;
   n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.zIndex=String(Math.round(p.y));n.firstElementChild.style.setProperty('--face',p.dir);
 }
 const forestKeyMap={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]};

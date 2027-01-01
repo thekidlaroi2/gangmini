@@ -822,9 +822,28 @@ function sqCreateService(uid,nicknameFn,ensureWallet){
     try{await set(loc,proof);}catch(error){const latest=await get(loc);if(latest.exists())return latest.val();throw error;}
     return proof;
   }
+  // A verified payout is shared by both teams. Only store one result per player and match.
+  const scoreKey="gmQuizScores:"+uid;
+  let posting=false;
+  async function sendScores(){
+    if(posting||auth.currentUser?.uid!==uid)return;
+    posting=true;
+    try{
+      const pending=JSON.parse(localStorage.getItem(scoreKey)||"{}");
+      for(const [match,room] of Object.entries(pending)){
+        const jwt=await auth.currentUser.getIdToken();
+        const result=await fetch("https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/scores",{method:"POST",credentials:"omit",redirect:"error",body:JSON.stringify({room,match,jwt}),signal:AbortSignal.timeout(10000)});
+        if(!result.ok)continue;
+        const list=JSON.parse(localStorage.getItem(scoreKey)||"{}");delete list[match];localStorage.setItem(scoreKey,JSON.stringify(list));
+        window.dispatchEvent(new Event("guild-score"));
+      }
+    }catch(e){console.warn("전적 갱신 대기",e)}finally{posting=false}
+  }
+  sendScores();setInterval(sendScores,60000);
   async function claimReward(id,matchId){
     const proof=await ensurePayout(id,matchId),amount=proof.players?.[uid];
     if(![50,150].includes(amount)||!Number.isFinite(proof.createdAt))throw Error("보상을 받을 수 없는 경기야.");
+    try{const pending=JSON.parse(localStorage.getItem(scoreKey)||"{}");pending[matchId]=cleanRoomId(id);localStorage.setItem(scoreKey,JSON.stringify(pending));sendScores()}catch{}
     if(ensureWallet)await ensureWallet();
     const wallet=ref(db,"economy/"+uid),res=await trans(wallet,e=>{
       if(!e||!Number.isSafeInteger(e.coins)||Number(e.speedQuizRewardReceipt?.createdAt||0)>=proof.createdAt)return;
@@ -1220,19 +1239,15 @@ onAuthStateChanged(auth, async user => {
 
       /* 닉네임 변경 */
       async updateNickname(newNickname) {
-        nickname = cleanNickname(newNickname);
-
-        localStorage.setItem("guildPlayer", nickname);
-
-        await update(myProfile, {
-          nickname,
-          updatedAt: serverTimestamp()
+        const next=cleanNickname(newNickname);
+        await update(ref(db,"/"),{
+          ["profiles/"+uid+"/nickname"]:next,
+          ["profiles/"+uid+"/updatedAt"]:serverTimestamp(),
+          ["presence/"+uid+"/nickname"]:next,
+          ["presence/"+uid+"/lastSeen"]:serverTimestamp()
         });
-
-        await update(myPresence, {
-          nickname,
-          lastSeen: serverTimestamp()
-        });
+        nickname=next;
+        localStorage.setItem("guildPlayer",nickname);
       },
 
       /* 내 프로필 불러오기 */
