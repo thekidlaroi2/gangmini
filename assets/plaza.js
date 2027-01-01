@@ -64,6 +64,7 @@ function button(label,click){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=click;return b
 }
 const lists={},seen=new Set()
+window.miniJoin=openGame
 function openGame(game,code){
  portal.close()
  const card=$('[data-game="'+game+'"]')

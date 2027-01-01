@@ -1,3 +1,4 @@
+import {setupMini} from './assets/mini.js?v=16'
 import {setupReviews} from "./assets/reviews.js?v=14.0.1";
 import {createTestGame,prepareTestRound,testGuess,testWord,TEST_UID} from "./speed-quiz-test.mjs?v=9.7";
 
@@ -444,6 +445,7 @@ function renderDashboard() {
       <div class="profile-info">
         <span class="profile-label">MY PROFILE</span>
         <strong>${escapeHTML(player)} <button type="button" class="gmRename" aria-label="닉네임 수정">수정</button></strong>
+        <button type="button" data-mini-edit>🎨 프로필 꾸미기</button> <button type="button" data-mini-self>내 프로필</button>
         <button type="button" id="rvMine">💬 받은 한줄평</button>
       </div>
 
@@ -461,6 +463,7 @@ function renderDashboard() {
         <div class="avatar-editor-preview">${pixelCharacter(avatar)}</div>
         <div class="gm-avatar-preview-meta">
           <strong>${escapeHTML(player)} <button type="button" class="gmRename" aria-label="닉네임 수정">수정</button></strong>
+          <button type="button" data-mini-edit>🎨 프로필 꾸미기</button> <button type="button" data-mini-self>내 프로필</button>
           <p id="gmAvatarStatus" class="gm-avatar-status${gmAvatarError?" gm-avatar-error":""}" role="status" aria-live="polite">${escapeHTML(gmAvatarNotice)}</p>
         </div>
       </aside>
@@ -676,7 +679,7 @@ $("#lobbyChatForm").onsubmit = async event => {
 
   try {
     input.value="";input.focus();
-    await window.guildFirebase.sendLobbyMessage(message);
+    await window.guildFirebase.sendLobbyMessage(message);mini.chat();
   } catch (error) {
     console.error(error);
     if(!input.value)input.value=message;alert("메시지를 보내지 못했어.");
@@ -1501,25 +1504,12 @@ function forestFrame(t){
 }
 
 /* Guild profiles and shared lighting */
-function forestOpenProfile(uid){
-  const data=currentPresence[uid];if(!data?.online||Date.now()-Number(data.lastSeen||0)>=3600000)return;
-  const mine=uid===window.guildFirebase?.uid,name=data.nickname||"플레이어";
-  const profile=currentProfiles[uid]||{};
-  const av={...avatarDefaults,...(mine?avatar:profile.avatar)};
-  const row=[...document.querySelectorAll("#chatMemberList .chat-member")].find(n=>n.dataset.memberUid===uid);
-  const level=row?.querySelector(".gm-level-mini")?.textContent?.trim()||"";
-  const dialog=$("#forestProfileDialog"),content=$("#forestProfileContent");
-  forestStop();
-  content.innerHTML='<div class="forest-profile-avatar" data-pet-user="'+escapeHTML(uid)+'">'+pixelCharacter(av)+'</div><div class="forest-profile-name">'+escapeHTML(name)+'</div>'+gmTitleSlot(uid)+(level?'<div class="forest-profile-level">'+escapeHTML(level)+'</div>':'')+'<p class="forest-profile-online">● 접속 중'+(mine?' · 나':'')+'</p><button type="button" id="forestProfileAction">'+(mine?'🐻 아바타 꾸미기':'💌 귓속말 보내기')+'</button>';
-  guildReviews.preview(uid,name,content);
-  $("#forestProfileAction").onclick=()=>{
-    dialog.close();
-    if(mine){gmScrollToProfile();}
-    else if(window.guildFirebase&&currentPresence[uid]?.online){openWhisper(uid,name);}
-    else forestActionMessage("길드원이 오프라인 상태야.");
-  };
-  if(!dialog.open)dialog.showModal();
-}
+const mini=setupMini({
+  profiles:()=>currentProfiles,presence:()=>currentPresence,art:av=>pixelCharacter({...avatarDefaults,...av}),
+  title:gmTitleSlot,reviews:guildReviews,whisper:openWhisper,stop:forestStop,
+  playing:()=>$("#sqDialog[open] #sqInput")&&!$(".sq-test-controls")?"스피드퀴즈":$("#gm-online-dialog[open] .gmp-live:not(.gm-replay-waiting)")?"마피아":""
+})
+function forestOpenProfile(uid){mini.open(uid)}
 forestActors.addEventListener("contextmenu",e=>{const actor=e.target.closest(".forest-actor");if(actor){e.preventDefault();forestStop();forestOpenProfile(actor.dataset.uid);}});
 forestActors.addEventListener("click",e=>{const actor=e.target.closest(".forest-actor");if(actor&&e.pointerType==="touch"){forestStop();forestOpenProfile(actor.dataset.uid);}});
 forestActors.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const actor=e.target.closest(".forest-actor");if(actor){e.preventDefault();forestOpenProfile(actor.dataset.uid);}}});

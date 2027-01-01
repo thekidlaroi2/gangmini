@@ -788,6 +788,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
   }
   const formatNum=n=>count(n).toLocaleString("ko-KR");
   const rateText=p=>p.games?p.rate.toFixed(1)+"%":"—";
+  root.miniStats=key=>progressOf(key,"all");
   const levelText=key=>rankStats===null?"":"Lv. "+progressOf(key).level;
   function rankedPlayers(mode=rankMode){
     const rows=Object.keys({...rankStats,...extraStats.quiz,...extraStats.liar}).map(key=>({key,...progressOf(key,gameFilter)})).filter(p=>p.games>=(mode==="rate"?5:1));
@@ -1573,6 +1574,7 @@ import { getDatabase, ref as rawRef, refFromURL, get, set, update, push, onValue
   }
   async function claimReward(a){
     if(a.rewardBusy||a.rewardDone||!connected||a.pub?.phase!=="ended"||!a.pub.createdAt)return;
+    if(!a.miniSent){a.miniSent=true;root.dispatchEvent(new CustomEvent("mini-match",{detail:a.id}));}
     a.rewardBusy=true;
     a.nextRewardRetry=Date.now()+4500;
     const pub=a.pub,host=pub.hostUid===uid;
