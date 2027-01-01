@@ -154,10 +154,10 @@
       </div>
     </section>
 
-    <a href="https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:20px 22px;border:1px solid #8c78de;border-radius:18px;background:#28213f;color:#f4efff;text-decoration:none">
+    <a id="image-liar" href="https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:20px 22px;border:1px solid #8c78de;border-radius:18px;background:#28213f;color:#f4efff;text-decoration:none">
       <strong style="font-size:21px;color:#dcfc77">이미지 라이어</strong>
       <span>4~12인 · 사진을 보고 혼자 다른 단어를 받은 친구를 찾아봐!</span>
-      <b style="margin-left:auto">온라인 방 입장 ↗</b>
+      <b style="margin-left:auto">계정 연결하고 입장 →</b>
     </a>
 
     <!-- 캐릭터 / 접속자 / 랭킹은 app.js에서 생성 -->
@@ -585,5 +585,66 @@ function mountAccount(){
  d.onclick=e=>{const btn=e.target.closest('button');if(!btn||busy)return;const page=btn.dataset.page;if(page==='close')d.close();else if(page)view(page);else if(btn.dataset.mode)run(btn.dataset.mode);};view();d.showModal();};
 }
 window.addEventListener('guild-firebase-ready',mountAccount);if(window.guildFirebase)mountAccount();
+</script><script type="module">
+import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
+const launch=document.getElementById('image-liar')
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+async function portrait(avatar){
+ const mount=document.createElement('div')
+ mount.hidden=true
+ mount.innerHTML=window.GangminiCharacter.render(avatar||{})
+ document.body.append(mount)
+ try{
+  const layers=[...mount.querySelectorAll('image')]
+  if(!layers.length)throw Error()
+  for(let i=0;i<100&&layers.some(el=>el.hasAttribute('data-gm-color')&&!el.getAttribute('href').startsWith('data:'));i++)await delay(50)
+  const images=await Promise.all(layers.map(async el=>{
+   const image=new Image()
+   image.src=el.getAttribute('href')
+   await image.decode()
+   return image
+  }))
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=96
+  const ctx=canvas.getContext('2d')
+  for(const image of images)ctx.drawImage(image,0,0,96,96)
+  return canvas.toDataURL('image/png')
+ }finally{mount.remove()}
+}
+launch.addEventListener('click',async e=>{
+ e.preventDefault()
+ if(launch.dataset.busy)return
+ const label=launch.querySelector('b'),original=label.textContent
+ launch.dataset.busy='1'
+ label.textContent='계정 확인 중…'
+ try{
+  for(let i=0;i<60&&!window.guildFirebase;i++)await delay(100)
+  const api=window.guildFirebase,user=getAuth().currentUser
+  if(!user||!api||api.uid!==user.uid)throw Error()
+  if(user.isAnonymous){
+   if(confirm('현재 미연동 계정이야. 코인 보상 없이 게스트로 입장할까? 취소하면 강미니에서 로그인할 수 있어.'))location.assign(launch.href)
+   return
+  }
+  const [profile]=await Promise.all([api.getMyProfile(),api.getMyEconomy()])
+  if(!profile?.nickname)throw Error()
+  label.textContent='아바타 가져오는 중…'
+  let icon=''
+  try{icon=await portrait(profile.avatar)}catch{if(!confirm('아바타를 불러오지 못했어. 닉네임만 연결해서 들어갈까?'))return}
+  const jwt=await user.getIdToken()
+  if(getAuth().currentUser?.uid!==user.uid)throw Error()
+  const form=document.createElement('form')
+  form.method='POST'
+  form.action='https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/link'
+  form.enctype='multipart/form-data'
+  for(const [name,value] of Object.entries({jwt,icon})){
+   const field=document.createElement('input')
+   field.type='hidden';field.name=name;field.value=value;form.append(field)
+  }
+  document.body.append(form)
+  form.submit()
+  form.remove()
+ }catch{alert('계정 정보를 불러오지 못했어. 강미니 로그인과 프로필 저장을 확인해 줘.')}
+ finally{delete launch.dataset.busy;label.textContent=original}
+})
 </script></body>
 </html>
