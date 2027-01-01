@@ -9,6 +9,19 @@
   <title>GANGMINI | 우리 길드의 놀이터</title>
 
   <link rel="stylesheet" href="style.css?v=9.7">
+<style>
+.gm-cozy #games .game-grid{grid-auto-rows:1fr;grid-template-columns:repeat(3,minmax(0,1fr))}
+.gm-cozy #games .game-card{min-width:0;word-break:keep-all;overflow-wrap:break-word}
+.gm-cozy #image-liar{text-align:left;text-decoration:none;background:linear-gradient(125deg,#e4fbf2,#c8efdf);border-color:#95d3ba;scroll-margin-top:95px}
+.gm-cozy #image-liar .game-icon{background:#f8fffb;border-color:#b0dcc9;box-shadow:0 4px #a9d9c5}
+.gm-cozy #image-liar :is(.game-tag,b,i){color:#23634f}
+@media(max-width:1120px){
+.gm-cozy #games .game-card.available{grid-template-columns:62px minmax(0,1fr);column-gap:12px;padding:13px}
+.gm-cozy #games .game-card.available .game-icon{width:60px;height:60px;font-size:34px;border-radius:15px}
+.gm-cozy #games .game-card b{font-size:20px}
+}
+@media(max-width:960px){.gm-cozy #games .game-grid{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 
 <body class="gm-cozy">
@@ -154,11 +167,15 @@
       </div>
     </section>
 
-    <a id="image-liar" href="https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/" target="_blank" rel="noopener noreferrer" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0;padding:20px 22px;border:1px solid #8c78de;border-radius:18px;background:#28213f;color:#f4efff;text-decoration:none">
-      <strong style="font-size:21px;color:#dcfc77">이미지 라이어</strong>
-      <span>4~12인 · 사진을 보고 혼자 다른 단어를 받은 친구를 찾아봐!</span>
-      <b style="margin-left:auto">계정 연결하고 입장 →</b>
-    </a>
+    <template id="liar-card">
+      <a id="image-liar" class="game-card available" data-game="image-liar" href="https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/" target="_blank" rel="noopener noreferrer">
+        <span class="game-icon" aria-hidden="true">📸</span>
+        <span class="game-tag">4~12인 · 사진 추리</span>
+        <b>이미지 라이어</b>
+        <small>사진을 보고 다른 단어를 받은 친구를 찾아봐!</small>
+        <i>입장하기 →</i>
+      </a>
+    </template>
 
     <!-- 캐릭터 / 접속자 / 랭킹은 app.js에서 생성 -->
 
@@ -207,6 +224,10 @@
 <script src="character.js?v=13"></script>
 <script type="module" src="firebase.js?v=9.9"></script>
 <script type="module" src="app.js?v=9.9"></script>
+<script type="module" id="mount-liar">
+  document.querySelector('#games .game-grid').append(document.getElementById('liar-card').content)
+  if(location.hash==='#image-liar') document.getElementById('image-liar').scrollIntoView({block:'center'})
+</script>
 <script id="gm-forest-effects">
 /* GANGMINI v9.3 — Living Secret Forest, embedded in index.html. Original village art stays fixed;
    only water, flame, foliage and atmospheric details move. No network state. */
@@ -614,7 +635,7 @@ async function portrait(avatar){
 launch.addEventListener('click',async e=>{
  e.preventDefault()
  if(launch.dataset.busy)return
- const label=launch.querySelector('b'),original=label.textContent
+ const label=launch.querySelector('i'),original=label.textContent
  launch.dataset.busy='1'
  label.textContent='계정 확인 중…'
  try{
