@@ -2,6 +2,8 @@
 (() => {
   "use strict";
   if (window.GangminiShop) return;
+  let honorState=null, honorBound=false;
+  const equippedId=()=>honorState==="equipped" ? "honor2026" : wallet?.equippedTitle;
   const catalog = [
     ...(window.GangminiExpansion?.titles || []),
     {id:"ddong", name:"똥", rarity:"일반", price:100, color:"#c4c5ce"},
@@ -449,8 +451,8 @@
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const findTitle = id => catalog.find(t => t.id === id && !t.locked) || null;
   const findItem = id => allItems.find(i=>i.id===id && !i.locked);
-  const isOwned = i=>i.type==="avatar" ? i.id==="hat_choco"||wallet?.ownedItems?.[i.id] === true : wallet?.ownedTitles?.[i.id]===true;
-  const isEquipped = i=>i.type==="avatar" ? window.GangminiAvatarShop?.getAvatar()?.[i.slot]===i.value : wallet?.equippedTitle===i.id;
+  const isOwned = i=>i.id==="honor2026" ? ["owned","equipped"].includes(honorState) : i.type==="avatar" ? i.id==="hat_choco"||wallet?.ownedItems?.[i.id] === true : wallet?.ownedTitles?.[i.id]===true;
+  const isEquipped = i=>i.type==="avatar" ? window.GangminiAvatarShop?.getAvatar()?.[i.slot]===i.value : equippedId()===i.id;
   const formatCoins = n => Number(n || 0).toLocaleString("ko-KR") + " C";
   const dayNow = () => Math.floor((Date.now() + 32400000) / 86400000);
   let wallet = null, busy = false, connected = false, initializing = false;
@@ -598,7 +600,7 @@
   function updateProfileBadge() {
     const info = document.querySelector(".guild-profile-card .profile-info");
     if (!info) return;
-    const title = findTitle(wallet?.equippedTitle);
+    const title = findTitle(equippedId());
     const old = info.querySelector("[data-gm-own-title]");
     if (!title) { if (old) old.remove(); return; }
     if (old?.dataset.gmOwnTitle === title.id) return;
@@ -621,7 +623,7 @@
   function renderPanel() {
     ensureMounted();
     if (!panel) return;
-    const title = findTitle(wallet?.equippedTitle);
+    const title = findTitle(equippedId());
     const claimed = wallet && wallet.lastClaimDay >= dayNow();
     panel.innerHTML = `
       <div class="gm-panel-row">
@@ -769,10 +771,43 @@
       return action(() => window.guildFirebase.equipTitle("none"), "칭호를 해제했어.");
   }
 
+  function mountHonorMail(gift) {
+    const mailbox=document.getElementById("petMail"), open=document.getElementById("mailOpen");
+    if(!gift || honorBound || !mailbox || !open)return;
+    honorBound=true;
+    catalog.unshift(gift.title);
+    allItems.unshift(gift.title);
+    const card=document.createElement("section");
+    card.style.cssText="margin:8px 0;padding:14px;background:#fff4d9;color:#724616;border:1px solid #eac275;border-radius:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+    const message=document.createElement("strong"), claim=document.createElement("button");
+    message.textContent="🏅 "+gift.title.name+" · 영구 칭호";
+    claim.type="button";
+    claim.style.marginLeft="auto";
+    card.append(message,claim);
+    mailbox.before(card);
+    claim.disabled=true;claim.textContent="확인 중";
+    claim.onclick=async()=>{
+      claim.disabled=true;
+      try {await gift.claim()}
+      catch {claim.textContent="다시 받기";claim.disabled=false}
+    };
+    gift.listen(value=>{
+      honorState=value;
+      const received=isOwned(gift.title);
+      claim.disabled=received;
+      claim.textContent=received?"수령 완료":"받기";
+      if(received) open.removeAttribute("data-honor-mail");
+      else open.setAttribute("data-honor-mail","");
+      message.textContent="🏅 "+gift.title.name+(received?" · 상점 → 인벤토리에서 장착":" · 영구 칭호");
+      redraw();
+    },()=>{claim.textContent="수령 정보 확인 실패"});
+  }
+
   async function connect() {
     if (initializing || connected) return;
     const fb = window.guildFirebase;
     if (!fb) { notice = "Firebase 연결 대기 중…"; redraw(); return; }
+    mountHonorMail(fb.honorMail);
     if (typeof fb.getMyEconomy !== "function" || typeof fb.buyAvatarItem !== "function") {
       errorText = "새 firebase.js 교체 후 배포 및 새로고침이 필요해.";
       notice = ""; redraw(); return;
@@ -805,7 +840,7 @@
     openFromNavigation,
     getOwnedAvatarItems: () => avatarCatalog.filter(isOwned).map(item=>({...item})),
     isInventoryReady: () => Boolean(wallet),
-    getEquippedTitle: () => findTitle(wallet?.equippedTitle)
+    getEquippedTitle: () => findTitle(equippedId())
   };
 
   function init() {
