@@ -10,8 +10,11 @@
 
   <link rel="stylesheet" href="style.css?v=9.7">
 <style>
-.gm-cozy #games .game-grid{grid-auto-rows:1fr;grid-template-columns:repeat(3,minmax(0,1fr))}
+.gm-cozy #games .game-grid{grid-auto-rows:1fr;grid-template-columns:repeat(2,minmax(0,1fr))}
 .gm-cozy #games .game-card{min-width:0;word-break:keep-all;overflow-wrap:break-word}
+.gm-cozy #chase{text-align:left;text-decoration:none;background:linear-gradient(125deg,#fff7df,#ffe5ae);border-color:#ecbd64;scroll-margin-top:95px}
+.gm-cozy #chase .game-icon{background:#fffbee;border-color:#edc984;box-shadow:0 4px #dfb86e}
+.gm-cozy #chase :is(.game-tag,b,i){color:#814422}
 .gm-cozy #image-liar{text-align:left;text-decoration:none;background:linear-gradient(125deg,#e4fbf2,#c8efdf);border-color:#95d3ba;scroll-margin-top:95px}
 .gm-cozy #image-liar .game-icon{background:#f8fffb;border-color:#b0dcc9;box-shadow:0 4px #a9d9c5}
 .gm-cozy #image-liar :is(.game-tag,b,i){color:#23634f}
@@ -208,6 +211,13 @@
         <small>사진을 보고 다른 단어를 받은 친구를 찾아봐!</small>
         <i>입장하기 →</i>
       </a>
+      <a id="chase" class="game-card available" data-game="chase" href="https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/chase">
+        <span class="game-icon" aria-hidden="true">💼</span>
+        <span class="game-tag">4~12인 · 실시간 추격전</span>
+        <b>돈가방을 들고 튀어라!</b>
+        <small>진짜 가방을 찾아 남쪽 수령소까지 지켜 내세요.</small>
+        <i>입장하기 →</i>
+      </a>
     </template>
 
     <!-- 캐릭터 / 접속자 / 랭킹은 app.js에서 생성 -->
@@ -273,6 +283,7 @@
 <script type="module" src="app.js?v=16.2.4"></script>
 <script type="module" id="mount-liar">
   document.querySelector('#games .game-grid').append(document.getElementById('liar-card').content)
+  if(location.hash==='#chase') document.getElementById('chase').scrollIntoView({block:'center'})
   if(location.hash==='#image-liar') document.getElementById('image-liar').scrollIntoView({block:'center'})
 </script>
 <script id="gm-forest-effects">
@@ -655,7 +666,7 @@ function mountAccount(){
 window.addEventListener('guild-firebase-ready',mountAccount);if(window.guildFirebase)mountAccount();
 </script><script type="module">
 import {getAuth} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
-const launch=document.getElementById('image-liar')
+const launches=[document.getElementById('image-liar'),document.getElementById('chase')].filter(Boolean)
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function portrait(avatar){
  const mount=document.createElement('div')
@@ -682,7 +693,7 @@ async function portrait(avatar){
   return canvas.toDataURL('image/png')
  }finally{mount.remove()}
 }
-launch.addEventListener('click',async e=>{
+for(const launch of launches)launch.addEventListener('click',async e=>{
  e.preventDefault()
  if(launch.dataset.busy)return
  const room=launch.dataset.room||"";delete launch.dataset.room;const label=launch.querySelector('i'),original=label.textContent
@@ -707,7 +718,7 @@ launch.addEventListener('click',async e=>{
   form.method='POST'
   form.action='https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/link'
   form.enctype='multipart/form-data'
-  for(const [name,value] of Object.entries({jwt,icon,room,...(guest?{nickname}:{}),sound:window.guildSound===false?'off':'on'})){
+  for(const [name,value] of Object.entries({jwt,icon,room,game:launch.id,...(guest?{nickname}:{}),sound:window.guildSound===false?'off':'on'})){
    const field=document.createElement('input')
    field.type='hidden';field.name=name;field.value=value;form.append(field)
   }
