@@ -691,29 +691,29 @@ launch.addEventListener('click',async e=>{
   for(let i=0;i<60&&!window.guildFirebase;i++)await delay(100)
   const api=window.guildFirebase,user=getAuth().currentUser
   if(!user||!api||api.uid!==user.uid)throw Error()
-  if(user.isAnonymous){
-   if(confirm('현재 미연동 계정이야. 코인 보상 없이 게스트로 입장할까? 취소하면 강미니에서 로그인할 수 있어.'))location.assign(launch.href+'?room='+encodeURIComponent(room)+'&sound='+(window.guildSound===false?'off':'on'))
-   return
-  }
-  const [profile]=await Promise.all([api.getMyProfile(),api.getMyEconomy()])
-  if(!profile?.nickname)throw Error()
+  const guest=user.isAnonymous
+  const [profile]=await Promise.all([api.getMyProfile(),guest?null:api.getMyEconomy()])
+  const nickname=profile?.nickname||(guest&&localStorage.getItem('guildPlayer'))||(guest&&'플레이어')
+  if(!nickname)throw Error()
+  let avatar=profile?.avatar
+  if(guest&&!avatar)try{avatar=JSON.parse(localStorage.getItem('guildAvatar'))}catch{}
   label.textContent='아바타 가져오는 중…'
   let icon=''
-  try{icon=await portrait(profile.avatar)}catch{if(!confirm('아바타를 불러오지 못했어. 닉네임만 연결해서 들어갈까?'))return}
+  try{icon=await portrait(avatar)}catch{if(!confirm('아바타를 불러오지 못했어. 닉네임만 연결해서 들어갈까?'))return}
   const jwt=await user.getIdToken()
   if(getAuth().currentUser?.uid!==user.uid)throw Error()
   const form=document.createElement('form')
   form.method='POST'
   form.action='https://gangmini-image-liar.comfortingdrive8192.chatgpt.site/link'
   form.enctype='multipart/form-data'
-  for(const [name,value] of Object.entries({jwt,icon,room,sound:window.guildSound===false?'off':'on'})){
+  for(const [name,value] of Object.entries({jwt,icon,room,...(guest?{nickname}:{}),sound:window.guildSound===false?'off':'on'})){
    const field=document.createElement('input')
    field.type='hidden';field.name=name;field.value=value;form.append(field)
   }
   document.body.append(form)
   form.submit()
   form.remove()
- }catch{alert('계정 정보를 불러오지 못했어. 강미니 로그인과 프로필 저장을 확인해 줘.')}
+ }catch{alert('계정 정보를 불러오지 못했어. 강미니에서 닉네임을 저장한 뒤 다시 시도해 줘.')}
  finally{delete launch.dataset.busy;label.textContent=original}
 })
 </script><script defer src="assets/pets/art0.js"></script>
