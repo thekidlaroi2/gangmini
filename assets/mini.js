@@ -319,7 +319,15 @@ export function setupMini({profiles,presence,art,title,reviews,whisper,stop,play
   const query=el('input'),list=el('section');query.placeholder='닉네임 검색'
   function search(){
    list.replaceChildren()
-   for(const id of Object.keys(profiles()).filter(k=>nick(k).includes(query.value.trim())).sort((a,b)=>Number(!!online(b))-Number(!!online(a))||nick(a).localeCompare(nick(b),'ko')).slice(0,80)){
+   const members=profiles(), term=query.value.trim()
+   const visible=Object.keys(members).filter(id=>{
+    const name=members[id]?.nickname
+    if(typeof name!=='string'||!name.trim())return false
+    const key=name.normalize('NFKC').replace(/\s/g,'')
+    return !/^(?:플레이어|player|테스트(?:용)?(?:계정)?|test(?:account)?)(?:[-_#]?\d+)?$/i.test(key)&&name.includes(term)
+   })
+   if(!visible.length)list.append(el('small',term?'검색 결과가 없어.':'표시할 길드원이 없어.'))
+   for(const id of visible.sort((a,b)=>Number(!!online(b))-Number(!!online(a))||nick(a).localeCompare(nick(b),'ko')).slice(0,80)){
     list.append(btn((online(id)?'🟢 ':'⚪ ')+nick(id),()=>{d.close();open(id)},'miContact'))
    }
   }
