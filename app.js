@@ -1697,7 +1697,8 @@ function sqCorrectPopup(m,finished=false){
   const key=m.id+":"+e.seq;if(key===sqLastCorrectKey)return;sqLastCorrectKey=key;
   if(Number(e.at)&&Date.now()-Number(e.at)>8000)return;
   const popup=$("#sqCorrectPopup");clearTimeout(sqPopupTimer);
-  popup.hidden=false;popup.innerHTML='<span>🎉</span><strong>'+sqText(sqName(Number(e.team.slice(1))))+'이 맞혔습니다!</strong><small>정답: '+sqText(e.answer)+' · +1점</small>';
+  const winner=sqSpeaker(sqRoom,e);
+  popup.hidden=false;popup.innerHTML='<span>🎉</span><strong>'+sqText(sqName(Number(e.team.slice(1))))+(winner?' '+sqText(winner)+' 님이':'이')+' 맞혔습니다!</strong><small>정답: '+sqText(e.answer)+' · +1점</small>';
   if(!finished)sqPlay("quizCorrect");
   sqPopupTimer=setTimeout(()=>{popup.hidden=true;if(sqRoom?.status==="playing")sqRequestPump();},2000);
 }
@@ -1915,6 +1916,12 @@ function sqUpdateInput(){
   const input=$("#sqInput"),send=$("#sqSend");if(!input||!send)return;
   input.disabled=false;send.disabled=!valid||sqSending||!!sqPending;
 }
+function sqSpeaker(room,entry){
+  const seats=room?.slots||{};
+  const index=Number(entry.team.slice(1))*2+(entry.type==="hint"?0:1);
+  const player=entry.uid?Object.values(seats).find(p=>p?.uid===entry.uid):seats["s"+index];
+  return player?.nickname||"";
+}
 function sqUpdateArena(r){
   const m=r.match;$("#sqRound").textContent=m.round+"번째 문제";
   const ack=m.acks?.[sqMe()];
@@ -1938,7 +1945,14 @@ function sqUpdateArena(r){
   const log=Object.values(m.log||{}).sort((a,b)=>a.seq-b.seq);
   const sign=JSON.stringify(log);if(sign!==sqLogSign){
     sqLogSign=sign;const node=$("#sqLog"),follow=node.scrollHeight-node.scrollTop-node.clientHeight<45,top=node.scrollTop;
-    node.innerHTML=log.length?log.map(h=>'<div class="sq-log-line sq-'+sqColors[Number(h.team.slice(1))]+(h.type==="correct"?' sq-log-correct':'')+'"><b>'+sqName(Number(h.team.slice(1)))+'</b><small>'+h.round+'번 · '+(h.type==="correct"?"정답":h.type==="talk"?"정답자":"설명자")+'</small><span>'+(h.type==="correct"?"🎉 "+sqText(h.answer)+" · +1점":sqText(h.text))+'</span></div>').join(""):'<span class="sq-muted">첫 설명을 기다리는 중…</span>';node.scrollTop=follow?node.scrollHeight:top;
+    node.innerHTML=log.length?log.map(h=>{
+      const team=Number(h.team.slice(1)), correct=h.type==="correct";
+      const nickname=sqSpeaker(r,h);
+      const author=nickname?'<strong class="sq-author">'+sqText(nickname)+'</strong> ':'';
+      const message=correct?"🎉 "+sqText(h.answer)+" · +1점":sqText(h.text);
+      return '<div class="sq-log-line sq-'+sqColors[team]+(correct?' sq-log-correct':'')+'"><b>'+sqName(team)+'</b><small>'+sqText(h.round)+'번 · '+(h.type==="hint"?"설명자":"정답자")+'</small><span>'+author+message+'</span></div>';
+    }).join(""):'<span class="sq-muted">첫 설명을 기다리는 중…</span>';
+    node.scrollTop=follow?node.scrollHeight:top;
   }
   sqUpdatePrompt();
 }
