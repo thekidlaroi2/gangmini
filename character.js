@@ -43,6 +43,153 @@ window.GangminiCharacter = (() => {
     }
     return images.get(file);
   }
+  // Face-layer coordinates use the 512-unit reference grid. Move only the mouth,
+  // retaining the original eye, cheek and other expression pixels.
+  const mouthBoxes = Object.freeze({
+    "belly_laugh": [236,208,36,36,4],
+    "confused": [248,216,18,16,10],
+    "deadpan": [244,224,28,4,8],
+    "dizzy": [240,224,36,12,4],
+    "embarrassed": [248,220,16,8,8],
+    "exhausted": [245,204,26,23,18],
+    "frustrated": [244,224,23,8,6],
+    "grin_teeth": [232,200,48,24,24],
+    "heart_eyes": [240,224,28,12,4],
+    "mischief": [237,211,34,21,12],
+    "nervous": [238,224,38,8,6],
+    "nova01": [247,206,21,15,20],
+    "nova02": [244,209,27,11,20],
+    "nova03": [251,207,11,14,20],
+    "nova04": [251,218,11,2,15],
+    "nova05": [246,204,21,16,22],
+    "nova06": [245,205,23,17,20],
+    "nova07": [240,197,34,20,27],
+    "nova08": [247,216,19,6,15],
+    "nova09": [245,211,24,9,18],
+    "nova10": [243,211,28,18,14],
+    "nova11": [248,207,17,21,16],
+    "nova13": [248,213,21,7,18],
+    "nova14": [243,208,26,19,16],
+    "nova15": [245,212,23,8,18],
+    "nova16": [253,217,8,3,16],
+    "nova17": [246,202,21,8,28],
+    "nova18": [249,216,15,3,16],
+    "nova19": [243,205,28,12,23],
+    "nova20": [240,203,35,17,22],
+    "nova21": [247,210,19,20,14],
+    "nova22": [253,195,12,19,30],
+    "nova23": [246,201,23,11,28],
+    "nova24": [245,191,23,19,34],
+    "nova25": [251,212,11,5,20],
+    "nova26": [248,205,19,6,26],
+    "nova27": [251,204,11,13,24],
+    "nova28": [252,206,9,10,23],
+    "nova29": [248,206,19,14,21],
+    "nova30": [248,204,18,7,26],
+    "nova31": [244,208,28,6,23],
+    "nova32": [239,215,31,14,12],
+    "nova33": [241,201,31,22,22],
+    "nova34": [245,208,24,8,22],
+    "nova35": [248,213,24,19,12],
+    "nova36": [251,219,11,14,8],
+    "nova37": [255,204,18,26,17],
+    "nova38": [240,215,32,23,8],
+    "nova39": [241,205,35,28,15],
+    "nova40": [251,204,18,14,23],
+    "nova41": [249,209,23,14,18],
+    "nova42": [238,218,35,10,11],
+    "nova43": [239,210,38,22,13],
+    "nova44": [240,200,39,32,16],
+    "nova45": [241,213,33,19,12],
+    "nova46": [240,211,39,21,12],
+    "nova47": [239,204,41,28,16],
+    "nova48": [243,216,35,15,10],
+    "nova49": [244,207,27,23,16],
+    "nova50": [243,205,29,27,16],
+    "nova51": [243,207,29,24,15],
+    "nova52": [238,208,39,23,14],
+    "nova53": [244,215,30,10,14],
+    "nova54": [242,202,29,25,20],
+    "nova55": [239,218,43,20,6],
+    "nova56": [238,211,45,27,10],
+    "nova57": [243,214,31,24,8],
+    "nova58": [246,212,21,26,9],
+    "nova59": [227,220,50,18,5],
+    "nova60": [244,229,26,4,3],
+    "nova61": [238,205,40,24,17],
+    "nova62": [243,208,28,23,14],
+    "nova63": [232,203,48,26,18],
+    "nova64": [239,210,34,9,20],
+    "nova65": [245,206,29,23,16],
+    "nova66": [240,199,38,29,20],
+    "nova67": [237,205,39,33,10],
+    "nova68": [241,209,35,29,10],
+    "nova69": [230,205,50,33,10],
+    "nova70": [234,204,44,34,10],
+    "nova71": [237,203,34,35,10],
+    "nova72": [236,204,39,34,10],
+    "pout": [244,224,28,12,4],
+    "raised_brow": [237,214,38,18,11],
+    "shiver": [236,224,40,8,8],
+    "side_eye": [245,220,24,12,8],
+    "smug": [246,220,27,12,8],
+    "spiral": [240,212,36,20,12],
+    "wink": [239,211,33,21,12],
+    "smile": [230,225,52,22,5],
+    "calm": [239,228,32,10,4],
+    "glow": [232,224,48,22,5],
+    "ko": [219,223,76,24,2],
+    "rage": [225,222,59,25,2],
+    "sleepy": [244,220,28,24,2],
+    "teary": [236,220,44,16,6]
+  });
+  const adjustedFaces = new Map();
+  const faceSources = new Map();
+  function alignedFace(file) {
+    const face = file.replace(/^face-/, "").replace(/\.png$/, "");
+    const box = mouthBoxes[face];
+    if (!box && face !== "nova12") return Promise.resolve(source(file));
+    if (adjustedFaces.has(file)) return adjustedFaces.get(file);
+    const promise = loadImage(file).then(img => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0);
+      const scale = canvas.width / 512;
+      if (box) {
+        const [x,y,w,h,dy] = box.map(value => Math.round(value * scale));
+        ctx.clearRect(x,y,w,h);
+        ctx.drawImage(img,x,y,w,h,x,y+dy,w,h);
+      } else {
+        // The blush on nova12 crosses the center of the face. Retain it intact
+        // and place a small shy smile below it.
+        ctx.fillStyle = "#9b5a55";
+        for (const [x,y,w,h] of [[249,231,3,2],[252,233,8,2],[260,231,3,2]]) {
+          ctx.fillRect(Math.round(x*scale),Math.round(y*scale),Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+        }
+      }
+      const url = canvas.toDataURL("image/png");
+      faceSources.set(file,url);
+      return url;
+    });
+    adjustedFaces.set(file,promise);
+    promise.catch(() => adjustedFaces.delete(file));
+    return promise;
+  }
+  function alignMouths() {
+    document.querySelectorAll("image[data-gm-face]").forEach(element => {
+      if (element.dataset.gmFacePending) return;
+      element.dataset.gmFacePending = "true";
+      alignedFace(element.dataset.gmFace).then(url => {
+        if (element.isConnected) element.setAttribute("href",url);
+      }).catch(error => {
+        delete element.dataset.gmFacePending;
+        console.error("GANGMINI 표정 변경 오류:",error);
+      });
+    });
+  }
   function recolor(file, color, type) {
     const key = file + ":" + color + ":" + type;
     if (tints.has(key)) return tints.get(key);
@@ -121,7 +268,7 @@ window.GangminiCharacter = (() => {
         .catch(error => console.error("GANGMINI 색상 변경 오류:", error));
     });
   }
-  const observer = new MutationObserver(applyColors);
+  const observer = new MutationObserver(() => { alignMouths(); applyColors(); });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   function getLayers(avatar) {
     const hair = options.hair.includes(avatar.hair) ? avatar.hair : defaults.hair;
@@ -158,15 +305,16 @@ window.GangminiCharacter = (() => {
         role="img" aria-label="GANGMINI 캐릭터"
         style="display:block;width:100%;height:100%;image-rendering:pixelated;">
         ${layers.map(layer => `
-          <image href="${source(layer.file)}"
+          <image href="${faceSources.get(layer.file) || source(layer.file)}"
             x="0" y="0" width="${SIZE}" height="${SIZE}"
             preserveAspectRatio="xMidYMid meet"
             style="image-rendering:pixelated;"
+            ${layer.file.startsWith("face-") && (mouthBoxes[layer.file.slice(5,-4)] || layer.file === "face-nova12.png") ? `data-gm-face="${layer.file}"` : ""}
             ${layer.color ? `data-gm-file="${layer.file}" data-gm-color="${layer.color}" data-gm-type="${layer.type}"` : ""}
           />
         `).join("")}
       </svg>
     `;
   }
-  return { render, defaults, options, palettes };
+  return { render, defaults, options, palettes, alignedFace };
 })();
