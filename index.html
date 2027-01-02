@@ -268,7 +268,7 @@
 <script src="assets/characters/v111-outfit4.js"></script>
 <script src="assets/characters/v111-outfit5.js"></script>
 <script src="assets/characters/v111-catalog.js"></script>
-<script src="assets/plaza-art.js?v=15"></script><script src="character.js?v=11.1"></script>
+<script src="assets/plaza-art.js?v=15"></script><script src="character.js?v=16.2.5"></script>
 <script type="module" src="firebase.js?v=16.2.3"></script>
 <script type="module" src="app.js?v=16.2.4"></script>
 <script type="module" id="mount-liar">
@@ -668,7 +668,7 @@ async function portrait(avatar){
   for(let i=0;i<100&&layers.some(el=>el.hasAttribute('data-gm-color')&&!el.getAttribute('href').startsWith('data:'));i++)await delay(50)
   const images=await Promise.all(layers.map(async el=>{
    const image=new Image()
-   image.src=el.getAttribute('href')
+   image.src=el.dataset.gmFace ? await window.GangminiCharacter.alignedFace(el.dataset.gmFace) : el.getAttribute('href')
    await image.decode()
    return image
   }))
