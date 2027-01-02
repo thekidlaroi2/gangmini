@@ -108,6 +108,9 @@ function createRoomCode() {
 }
 
 /* ===== GANGMINI SHOP / TITLE CATALOG ===== */
+// A personal, non-purchasable mailbox title. Only this profile can store its receipt.
+const honorRecipient = "iawVxBeTwvbVOt68aPJg4fVFxNW2";
+const honorTitle = Object.freeze({id:"honor2026",name:"2026 명예 강미니",color:"#e5a02b",rarity:"전설",award:true});
 const GALA = window.GangminiExpansion?.titles || [];
 const TITLE_CATALOG = Object.freeze([
   ...GALA,
@@ -1155,12 +1158,28 @@ onAuthStateChanged(auth, async user => {
       return result.snapshot.val();
     }
 
+    const honorRef = ref(db, 'profiles/'+honorRecipient+'/honor2026');
+    const honorMail = uid === honorRecipient ? {
+      title: honorTitle,
+      listen: (callback, error) => onValue(honorRef, s=>callback(s.val()), error),
+      async claim() {
+        await runTransaction(honorRef, prior=>prior ?? "owned", {applyLocally:false});
+      }
+    } : null;
+
     async function equipTitle(id) {
       id = String(id || "none");
+      if (id === honorTitle.id) {
+        if (!honorMail || !["owned","equipped"].includes((await get(honorRef)).val()))
+          throw Error("우편함에서 칭호를 먼저 받아 줘.");
+        await set(honorRef,"equipped");
+        return (await get(myEconomy)).val();
+      }
       await ensureMyEconomy();
       const result = await runTransaction(myEconomy,
         state => economyEquip(state, id), { applyLocally: false });
       if (!result.committed) throw new Error("보유한 칭호만 장착할 수 있습니다.");
+      if (honorMail && (await get(honorRef)).val() === "equipped") await set(honorRef,"owned");
       return result.snapshot.val();
     }
 
@@ -1183,10 +1202,15 @@ onAuthStateChanged(auth, async user => {
       if (typeof otherUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(otherUid)) {
         throw new Error("사용자 ID가 올바르지 않습니다.");
       }
-      return onValue(ref(db, `economy/${otherUid}/equippedTitle`), snapshot => {
-        const id = snapshot.val() || "none";
-        callback(TITLE_CATALOG.find(item => item.id === id && !item.locked) || null);
+      let current=null, honorary=false;
+      const paint=()=>callback(honorary ? honorTitle : current);
+      const stop=onValue(ref(db, `economy/${otherUid}/equippedTitle`), snapshot => {
+        current=TITLE_CATALOG.find(item => item.id === snapshot.val() && !item.locked) || null;
+        paint();
       }, onError);
+      if(otherUid!==honorRecipient)return stop;
+      const stopHonor=onValue(honorRef,s=>{honorary=s.val()==="equipped";paint()},onError);
+      return ()=>{stop();stopHonor()};
     }
 
     /* ===== PUBLIC FIREBASE FUNCTIONS ===== */
@@ -1226,6 +1250,7 @@ onAuthStateChanged(auth, async user => {
       buyTitle,
       equipTitle,
       claimDailyCoins,
+      honorMail,
       listenEquippedTitle,
 
 
