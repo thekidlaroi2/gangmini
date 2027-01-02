@@ -268,8 +268,76 @@ window.GangminiCharacter = (() => {
         .catch(error => console.error("GANGMINI 색상 변경 오류:", error));
     });
   }
-  const observer = new MutationObserver(() => { alignMouths(); applyColors(); });
+  const observer = new MutationObserver(() => { alignMouths(); applyColors(); alignDuckParts(); });
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  // Per-item fittings on the 512-unit avatar reference grid. The original
+  // full-canvas sprites are retained, including their transparent margins.
+  const hatFits = {
+    frog_hood: [.90, 1.00, 0, 2],
+    mushroom_cap: [.96, .95, 0, 6],
+    bucket_hat: [.96, .96, 0, 5],
+    knight_helm: [.95, .95, 0, 7],
+    tricorn: [.97, .97, 0, 5],
+    viking: [.97, .97, 0, 5],
+    sunhat: [.97, .97, 0, 5]
+  };
+  // Raise only the garments whose neck openings sit unusually low.
+  // Anchor the bottom of each sprite so shoes stay on the same baseline.
+  const collarRaises = {
+    nova03: 10, nova11: 7, nova15: 9, nova17: 12, nova24: 6,
+    nova28: 4, nova29: 4, nova32: 4, nova34: 9, nova52: 7,
+    nova71: 5, dress: 4, work: 3, zip: 3
+  };
+  function fitLayer(file) {
+    const hat = file.match(/^hat-(.+)\.png$/)?.[1];
+    if (hatFits[hat]) {
+      const [sx,sy,dx,dy] = hatFits[hat];
+      return [(256*(1-sx)+dx)*4,dy*4,SIZE*sx,SIZE*sy];
+    }
+    const outfit = file.match(/^outfit-(.+)-set\.png$/)?.[1];
+    if (collarRaises[outfit]) {
+      const anchor = outfit.startsWith("nova") ? 472 : 476;
+      const sy = 1 + collarRaises[outfit]/(anchor-266);
+      return [0, anchor*(1-sy)*4, SIZE, SIZE*sy];
+    }
+    return [0,0,SIZE,SIZE];
+  }
+  // The duck raincoat artwork has a complete hood drawn above its bow.
+  // Separate the hood from the coat, fit the coat at the shoulders, and
+  // wear the hood on the head only when no separate hat is equipped.
+  const duckFile = "outfit-nova18-set.png";
+  const duckCache = new Map(), duckSources = new Map();
+  const duckMask = [[0,0],[512,0],[512,310],[330,310],[309,309],
+    [306,300],[299,295],[266,295],[256,299],[246,295],[216,295],
+    [210,300],[207,310],[180,310],[0,310]];
+  function duckPart(part, color = "") {
+    const key = part+":"+color;
+    if (duckCache.has(key)) return duckCache.get(key);
+    const promise = (color ? recolor(duckFile,color,"set").then(url => new Promise((resolve,reject)=>{
+      const img = new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;
+    })) : loadImage(duckFile)).then(img => {
+      const src = document.createElement("canvas");
+      src.width=src.height=512;
+      const sc=src.getContext("2d");sc.imageSmoothingEnabled=false;
+      sc.drawImage(img,0,0,512,512);
+      sc.globalCompositeOperation=part==="hood"?"destination-in":"destination-out";
+      sc.beginPath();duckMask.forEach(([x,y],i)=>i?sc.lineTo(x,y):sc.moveTo(x,y));sc.closePath();sc.fill();
+      const out=document.createElement("canvas");out.width=out.height=512;
+      const ctx=out.getContext("2d");ctx.imageSmoothingEnabled=false;
+      if(part==="hood") ctx.drawImage(src,0,0,512,512,256-256*1.53,20-252*1.53,512*1.53,512*1.53);
+      else ctx.drawImage(src,0,0,512,512,0,472-472*1.22,512,512*1.22);
+      const url=out.toDataURL("image/png");duckSources.set(key,url);return url;
+    });
+    duckCache.set(key,promise);promise.catch(()=>duckCache.delete(key));return promise;
+  }
+  function alignDuckParts() {
+    document.querySelectorAll("image[data-gm-duck]").forEach(el=>{
+      if(el.dataset.gmDuckPending)return;el.dataset.gmDuckPending="true";
+      duckPart(el.dataset.gmDuck,el.dataset.gmDuckColor||"").then(url=>{
+        if(el.isConnected)el.setAttribute("href",url);
+      }).catch(error=>{delete el.dataset.gmDuckPending;console.error("GANGMINI duck fit:",error);});
+    });
+  }
   function getLayers(avatar) {
     const hair = options.hair.includes(avatar.hair) ? avatar.hair : defaults.hair;
     const face = options.face.includes(avatar.face) ? avatar.face : defaults.face;
@@ -282,15 +350,16 @@ window.GangminiCharacter = (() => {
     const silver = hair === "silver";
     const hood = hat === "nurse_cap" || hat === "kabuto";
     const bucket = hat === "bucket_hat";
+    const duck = outfit === "nova18";
     return [
       // Rear hair always goes behind body and clothing.
       ...(hood ? [] : [{ file: silver ? "hair-back-silver.png" : "hair-back-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null }]),
       { file: fullOutfit ? "base-head.png" : "base.png" },
-      ...(fullOutfit ? [{file:"outfit-"+outfit+"-set.png",type:"set",color:oc!==defaults.outfitColor?oc:null}] : [{file:"bottom.png"},{file:"outfit-"+outfit+"-lavender.png",type:"outfit",color:oc!==defaults.outfitColor?oc:null}]),
+      ...(duck ? [{file:duckFile,duck:"coat",duckColor:oc!==defaults.outfitColor?oc:""}] : fullOutfit ? [{file:"outfit-"+outfit+"-set.png",type:"set",color:oc!==defaults.outfitColor?oc:null}] : [{file:"bottom.png"},{file:"outfit-"+outfit+"-lavender.png",type:"outfit",color:oc!==defaults.outfitColor?oc:null}]),
       { file: "face-" + face + ".png" },
       hood || bucket ? {file:hood?"hair-inside-purple.png":"hair-front-short-purple.png",type:"hair",color:hc!==defaults.hairColor?hc:null} : { file: silver ? "hair-front-silver.png" : "hair-front-" + hair + "-purple.png", type: silver?"silver":"hair", color: hc !== defaults.hairColor ? hc : null },
       ...(glasses === "none" ? [] : [{ file: "glasses-" + glasses + ".png" }]),
-      ...(hat === "none" ? [] : [{ file: "hat-" + hat + ".png" }]),
+      ...(hat === "none" ? (duck ? [{file:duckFile,duck:"hood",duckColor:oc!==defaults.outfitColor?oc:""}] : []) : [{ file: "hat-" + hat + ".png" }]),
       ...(face === "ko" ? [{file:"effect-ko.png"}] : [])
     ];
   }
@@ -304,17 +373,18 @@ window.GangminiCharacter = (() => {
         xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"
         role="img" aria-label="GANGMINI 캐릭터"
         style="display:block;width:100%;height:100%;image-rendering:pixelated;">
-        ${layers.map(layer => `
-          <image href="${faceSources.get(layer.file) || source(layer.file)}"
-            x="0" y="0" width="${SIZE}" height="${SIZE}"
-            preserveAspectRatio="xMidYMid meet"
+        ${layers.map(layer => { const [x,y,w,h] = layer.duck ? [0,0,SIZE,SIZE] : fitLayer(layer.file); return `
+          <image href="${layer.duck ? duckSources.get(layer.duck+":"+layer.duckColor) || "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" : faceSources.get(layer.file) || source(layer.file)}"
+            x="${x}" y="${y}" width="${w}" height="${h}"
+            preserveAspectRatio="none"
             style="image-rendering:pixelated;"
             ${layer.file.startsWith("face-") && (mouthBoxes[layer.file.slice(5,-4)] || layer.file === "face-nova12.png") ? `data-gm-face="${layer.file}"` : ""}
+            ${layer.duck ? `data-gm-duck="${layer.duck}" data-gm-duck-color="${layer.duckColor}"` : ""}
             ${layer.color ? `data-gm-file="${layer.file}" data-gm-color="${layer.color}" data-gm-type="${layer.type}"` : ""}
           />
-        `).join("")}
+        `}).join("")}
       </svg>
     `;
   }
-  return { render, defaults, options, palettes, alignedFace };
+  return { render, defaults, options, palettes, alignedFace, duckPart };
 })();
